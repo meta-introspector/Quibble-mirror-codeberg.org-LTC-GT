@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Legacy entrypoint retained for compatibility.
 // Runtime now loads:
 // - app.chat.rooms-messages.js

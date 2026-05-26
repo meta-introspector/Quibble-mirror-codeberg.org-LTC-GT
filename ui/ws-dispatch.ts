@@ -16,7 +16,7 @@ import {
   handleStartCall, handleJoinCall, handleCallSignal, handleEndCall
 } from './handlers/calls.js'
 import {
-  handleFriendRequest, handleFriendAccept, handleGetFriendLink, handleJoinFriendRoom
+  handleFriendRequest, handleFriendAccept, 
 } from './handlers/friends.js'
 
 export async function dispatchMessage (pctx: PipelineContext): Promise<void> {
@@ -36,8 +36,6 @@ export async function dispatchMessage (pctx: PipelineContext): Promise<void> {
     case 'unpin-message':             await handleUnpinMessage(pctx); break
     case 'friend-request':            await handleFriendRequest(pctx); break
     case 'friend-accept':             await handleFriendAccept(pctx); break
-    case 'get-friend-link':           handleGetFriendLink(pctx); break
-    case 'join-friend-room':          await handleJoinFriendRoom(pctx); break
     case 'kick-user-channel':         await handleKickUserChannel(pctx); break
     case 'ban-user':                  await handleBanUser(pctx); break
     case 'unban-user':                await handleUnbanUser(pctx); break

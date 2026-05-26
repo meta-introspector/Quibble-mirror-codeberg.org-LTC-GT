@@ -21,9 +21,12 @@ import { Room, parseLink, createLink } from './room.js'
 const require = createRequire(import.meta.url)
 const Protomux = require('protomux')
 const c = require('compact-encoding')
+const crypto = require('hypercore-crypto')
 
 const ROOM_SYNC_PROTOCOL = 'quibble-room-sync'
 const ROOM_SYNC_ID = b4a.from('room-writer-sync-v1')
+const FRIEND_PROTOCOL = 'quibble-friend'
+const FRIEND_PROTOCOL_ID = b4a.from('friend-v1')
 const HEX_KEY_RE = /^[a-f0-9]{64}$/i
 
 export class Quibble extends EventEmitter {
@@ -35,6 +38,8 @@ export class Quibble extends EventEmitter {
   _sockets: Set<unknown>
   _writerSyncBySocket: Map<unknown, { messages: { send(buf: Buffer): void }[]; open(): void; close(): void }>
   _writerGrantCache: Map<string, Set<string>>
+  _friendChannelsBySocket: Map<unknown, { messages: { send(buf: Buffer): void }[]; open(): void; close(): void }>
+  _pendingFriendMessages: Map<string, Buffer[]>
 
   constructor (opts: QuibbleOpts) {
     super()
@@ -46,6 +51,11 @@ export class Quibble extends EventEmitter {
     this._sockets = new Set()
     this._writerSyncBySocket = new Map()
     this._writerGrantCache = new Map()
+    this._friendChannelsBySocket = new Map()
+    this._pendingFriendMessages = new Map()
+
+    // Announce on own inbox topic so peers can send us friend requests
+    this.swarm.join(crypto.discoveryKey(this.identity.publicKey), { server: true, client: false })
 
     // Replicate Corestore over every Hyperswarm connection
     this.swarm.on('connection', (socket, info) => {
@@ -55,15 +65,21 @@ export class Quibble extends EventEmitter {
       if (!this._peersByKey.has(pkHex)) this._peersByKey.set(pkHex, new Set())
       this._peersByKey.get(pkHex)!.add(socket)
       this._attachWriterSync(socket)
+      this._attachFriendProtocol(socket)
       this._announceAllRoomsToSocket(socket)
       socket.on('close', () => {
         const s = this._peersByKey.get(pkHex)
         if (s) { s.delete(socket); if (s.size === 0) this._peersByKey.delete(pkHex) }
         this._sockets.delete(socket)
-        const channel = this._writerSyncBySocket.get(socket)
-        if (channel) {
-          try { channel.close() } catch {}
+        const writerChannel = this._writerSyncBySocket.get(socket)
+        if (writerChannel) {
+          try { writerChannel.close() } catch {}
           this._writerSyncBySocket.delete(socket)
+        }
+        const friendChannel = this._friendChannelsBySocket.get(socket)
+        if (friendChannel) {
+          try { friendChannel.close() } catch {}
+          this._friendChannelsBySocket.delete(socket)
         }
       })
       this.emit('connection', socket, info)
@@ -178,6 +194,82 @@ export class Quibble extends EventEmitter {
     this._writerSyncBySocket.set(socket, channel)
   }
 
+  _attachFriendProtocol (socket: unknown) {
+    if (this._friendChannelsBySocket.has(socket)) return
+
+    const mux = Protomux.from(socket)
+    const channel = mux.createChannel({
+      protocol: FRIEND_PROTOCOL,
+      id: FRIEND_PROTOCOL_ID,
+      messages: [
+        {
+          encoding: c.buffer,
+          onmessage: (buf: Buffer) => this._onFriendMessage(buf)
+        }
+      ]
+    })
+
+    channel.open()
+    this._friendChannelsBySocket.set(socket, channel)
+
+    // Flush any pending messages to this new peer
+    for (const messages of this._pendingFriendMessages.values()) {
+      for (const buf of messages) {
+        try { channel.messages[0].send(buf) } catch {}
+      }
+    }
+  }
+
+  _onFriendMessage (buf: Buffer) {
+    let msg: Record<string, unknown>
+    try { msg = JSON.parse(b4a.toString(buf)) } catch { return }
+
+    const ownKey = b4a.toString(this.identity.publicKey, 'hex')
+    if (msg.targetKey !== ownKey) return
+    if (msg.type !== 'friend-request' && msg.type !== 'friend-accept') return
+    if (!HEX_KEY_RE.test(String(msg.fromKey || ''))) return
+
+    if (msg.type === 'friend-accept') this._pendingFriendMessages.delete(String(msg.fromKey))
+
+    this.emit('friend-message', msg)
+  }
+
+  sendFriendMessage (targetKeyHex: string, payload: Record<string, unknown>) {
+    const buf = b4a.from(JSON.stringify(payload))
+
+    for (const channel of this._friendChannelsBySocket.values()) {
+      try { channel.messages[0].send(buf) } catch {}
+    }
+
+    this.swarm.join(crypto.discoveryKey(b4a.from(targetKeyHex, 'hex')), { server: false, client: true })
+
+    if (!this._pendingFriendMessages.has(targetKeyHex)) {
+      this._pendingFriendMessages.set(targetKeyHex, [])
+    }
+    this._pendingFriendMessages.get(targetKeyHex)!.push(buf)
+  }
+
+  sendFriendRequest (targetKeyHex: string, fromName: string) {
+    this.sendFriendMessage(targetKeyHex, {
+      type: 'friend-request',
+      fromKey: b4a.toString(this.identity.publicKey, 'hex'),
+      fromName: String(fromName || ''),
+      targetKey: targetKeyHex,
+      timestamp: Date.now()
+    })
+  }
+
+  sendFriendAccept (targetKeyHex: string, fromName: string) {
+    this._pendingFriendMessages.delete(targetKeyHex)
+    this.sendFriendMessage(targetKeyHex, {
+      type: 'friend-accept',
+      fromKey: b4a.toString(this.identity.publicKey, 'hex'),
+      fromName: String(fromName || ''),
+      targetKey: targetKeyHex,
+      timestamp: Date.now()
+    })
+  }
+
   _announceAllRoomsToSocket (socket: unknown) {
     for (const room of this.rooms.values()) {
       this._announceRoomToSocket(room, socket)
@@ -259,6 +351,11 @@ export class Quibble extends EventEmitter {
       try { channel.close() } catch {}
     }
     this._writerSyncBySocket.clear()
+    for (const channel of this._friendChannelsBySocket.values()) {
+      try { channel.close() } catch {}
+    }
+    this._friendChannelsBySocket.clear()
+    this._pendingFriendMessages.clear()
     this._sockets.clear()
     this._writerGrantCache.clear()
 

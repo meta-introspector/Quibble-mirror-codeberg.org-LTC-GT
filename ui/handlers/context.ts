@@ -8,7 +8,6 @@ export type Profile = {
   avatar?: string | null
   presenceStatus?: string
   setupDone?: boolean
-  friendRoomKey?: string | null
 }
 
 export function normalizePresenceStatus (value: unknown): string {
@@ -25,8 +24,8 @@ export interface SessionContext {
   identity: Identity
   profile: Profile
   senderHex: string
-  friendRoomLink: string | null
   saveProfile: (data: Partial<Profile> | null) => Profile
+  saveFriend: (key: string, name: string) => void
   persistRoom: (roomKey: string, link: string) => void
   unpersistRoom: (roomKey: string, link?: string | null) => void
   startWatching: (room: Room, keyHex: string) => void

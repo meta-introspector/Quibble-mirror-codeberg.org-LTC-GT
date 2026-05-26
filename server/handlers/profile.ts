@@ -1,0 +1,63 @@
+import { setName, getSeedPhrase } from '../../lib/identity.js'
+import { systemMsg } from '../../lib/messages.js'
+import { normalizePresenceStatus } from './context.js'
+import type { PipelineContext } from './context.js'
+// Note: downloadSeedPhrase, importSeedPhraseHandler, resetLocalDb live in identity.ts
+
+export async function handleSetProfile (ctx: PipelineContext) {
+  const { ws, identity, profile, saveProfile, msg } = ctx
+
+  const setupWasDone = Boolean(profile.setupDone)
+  const fullName = String(msg.fullName || '').trim()
+  const username = String(msg.username || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)
+
+  if (username) {
+    await setName(username, identity.dir)
+    identity.name = username
+  }
+
+  const updated = saveProfile({
+    fullName: fullName || profile.fullName,
+    username: username || profile.username,
+    avatar: msg.avatar !== undefined ? msg.avatar as string | null : profile.avatar,
+    presenceStatus: normalizePresenceStatus(msg.presenceStatus || profile.presenceStatus || identity.status),
+    setupDone: true
+  })
+  ctx.profile = updated
+  identity.avatar = updated.avatar || null
+  identity.status = normalizePresenceStatus(updated.presenceStatus)
+  ws.send(JSON.stringify({ type: 'profile-updated', ...updated }))
+
+  if (!setupWasDone && updated.setupDone) {
+    try {
+      const phrase = await getSeedPhrase({ dir: identity.dir, name: identity.name || username || 'anon' })
+      ws.send(JSON.stringify({
+        type: 'account-seed-created',
+        seedPhrase: phrase
+      }))
+    } catch (err) {
+      console.warn('Failed sending seed phrase backup payload:', (err as Error).message)
+    }
+  }
+}
+
+export async function handleSetPresenceStatus (ctx: PipelineContext) {
+  const { ws, identity, saveProfile, quibble, msg } = ctx
+
+  const nextStatus = normalizePresenceStatus(msg.status)
+  const activityAt = Number(msg.at) || Date.now()
+  identity.status = nextStatus
+  const updated = saveProfile({ presenceStatus: nextStatus })
+  ctx.profile = updated
+
+  ws.send(JSON.stringify({ type: 'profile-updated', ...updated }))
+
+  for (const [roomKey, room] of quibble.rooms) {
+    try {
+      const presenceMsg = systemMsg('presence-set', { status: nextStatus, at: activityAt }, identity)
+      await room.append(presenceMsg)
+    } catch (err) {
+      console.warn(`Failed broadcasting presence to room ${roomKey}:`, (err as Error).message)
+    }
+  }
+}

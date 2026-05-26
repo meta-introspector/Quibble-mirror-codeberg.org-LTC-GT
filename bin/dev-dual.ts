@@ -53,7 +53,7 @@ for (const instance of instances) {
     QUIBBLE_UI_STORAGE: instance.storageDir
   }
 
-  const child = spawn(process.execPath, ['dist/server/server.js'], {
+  const child = spawn(process.execPath, ['dist/ui/server.js'], {
     cwd: root,
     env,
     stdio: ['ignore', 'pipe', 'pipe']

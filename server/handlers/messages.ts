@@ -8,7 +8,7 @@ import {
   isRoomAdmin,
   getModerationError,
   channelIsModOnly
-} from '../server-room-helpers.js'
+} from '../helpers.js'
 import { waitForRoomWritable, findMessageById, getLatestUserReactionState } from './utils.js'
 import type { PipelineContext } from './context.js'
 

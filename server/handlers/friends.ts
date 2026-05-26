@@ -1,6 +1,6 @@
 import b4a from 'b4a'
 import { systemMsg } from '../../lib/messages.js'
-import { getModerationError } from '../server-room-helpers.js'
+import { getModerationError } from '../helpers.js'
 import type { PipelineContext } from './context.js'
 
 export async function handleFriendRequest (ctx: PipelineContext) {

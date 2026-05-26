@@ -6,7 +6,7 @@ import {
   getRoomAdmins,
   getRoomModerationState,
   resolveUserByUsername
-} from '../server-room-helpers.js'
+} from '../helpers.js'
 import { deterministicRoomEmoji } from './utils.js'
 import type { PipelineContext } from './context.js'
 

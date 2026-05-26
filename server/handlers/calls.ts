@@ -1,7 +1,7 @@
 import b4a from 'b4a'
 import type { Room } from '../../lib/room.js'
 import { systemMsg } from '../../lib/messages.js'
-import { isRoomAdmin, getModerationError, channelIsModOnly } from '../server-room-helpers.js'
+import { isRoomAdmin, getModerationError, channelIsModOnly } from '../helpers.js'
 import { waitForRoomWritable } from './utils.js'
 import type { PipelineContext } from './context.js'
 

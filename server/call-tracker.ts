@@ -1,4 +1,4 @@
-import { buildCallScopeKey } from './server-utils.js'
+import { buildCallScopeKey } from './utils.js'
 
 export function createCallTracker () {
   const activeCallsByScope = new Map<string, { callId: string; startedBy: string; startedAt: number }>()

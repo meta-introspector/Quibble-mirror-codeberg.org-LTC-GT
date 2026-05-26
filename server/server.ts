@@ -26,8 +26,8 @@ import { createRoomStore } from './room-store.js'
 import { initQuibble } from './quibble-init.js'
 import { createCallTracker } from './call-tracker.js'
 import { createRoomWatcher } from './room-watcher.js'
-import { findOpenPort } from './server-room-helpers.js'
-import { parseIceServersFromEnv, getDefaultIceServers, getLanUrls } from './server-utils.js'
+import { findOpenPort } from './helpers.js'
+import { parseIceServersFromEnv, getDefaultIceServers, getLanUrls } from './utils.js'
 import { createHttpHandler } from './http-handler.js'
 import { dispatchMessage } from './ws-dispatch.js'
 
@@ -105,7 +105,10 @@ const wss = new WebSocketServer({ server: httpServer })
 wss.on('error', (err) => {
   console.error('WebSocket server error:', err.message)
 })
-await new Promise<void>(resolve => httpServer.listen(listenPort, LISTEN_HOST, resolve))
+await new Promise<void>((resolve, reject) => {
+  httpServer.once('error', reject)
+  httpServer.listen(listenPort, LISTEN_HOST, resolve)
+})
 console.log(`\n  🚀 Quibble Web UI running at http://localhost:${listenPort}`)
 const lanUrls = getLanUrls(listenPort)
 for (const url of lanUrls) console.log(`  📱 LAN: ${url}`)

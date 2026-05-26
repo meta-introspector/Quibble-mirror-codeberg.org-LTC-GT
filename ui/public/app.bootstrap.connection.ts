@@ -337,6 +337,11 @@ interface ServerEnvelope {
   rooms?: number
   writers?: Record<string, number>
   message?: string
+  fromKey?: string
+  fromName?: string
+  timestamp?: number
+  friends?: { key: string; name: string }[]
+  key?: string
 }
 
 function send (msg: { type?: string; [key: string]: unknown }) {
@@ -443,18 +448,34 @@ function handleServerMessage (msg: ServerEnvelope) {
       requestRoomHistory(msg.roomKey, { count: 100 })
       break
 
-    case 'friend-link':
-      if (msg.link) {
-        (state as any).friendLink = msg.link
+    case 'friends-list':
+      if (!Array.isArray(msg.friends)) break
+      for (const f of msg.friends) {
+        if (f?.key && f?.name) state.friends.set(String(f.key), { name: String(f.name) })
       }
+      renderFriendsHome()
       break
 
-    case 'friend-room-joined':
-      if (!msg.roomKey || !msg.link) break
-      addRoom(msg.roomKey, msg.link, { writable: msg.writable })
-      send({ type: 'watch-room', roomKey: msg.roomKey })
-      requestRoomHistory(msg.roomKey, { count: 100 })
-      // Don't auto-select this room; stay on friends home view
+    case 'friend-saved':
+      if (!msg.key) break
+      state.friends.set(String(msg.key), { name: String(msg.name || msg.key) })
+      state.friendRequests.delete(String(msg.key))
+      openDmWithFriend(String(msg.key), String(msg.name || ''))
+      renderFriendsHome()
+      updateMemberList?.()
+      break
+
+    case 'friend-request-received':
+      if (!msg.fromKey) break
+      state.friendRequests.set(String(msg.fromKey), { name: String(msg.fromName || msg.fromKey), roomKey: '' })
+      renderFriendsHome()
+      break
+
+    case 'friend-accept-received':
+      if (!msg.fromKey) break
+      state.friends.set(String(msg.fromKey), { name: String(msg.fromName || msg.fromKey) })
+      state.friendRequests.delete(String(msg.fromKey))
+      renderFriendsHome()
       break
 
     case 'room-info':
@@ -515,7 +536,6 @@ function handleServerMessage (msg: ServerEnvelope) {
       rebuildRoomProfile(msg.roomKey)
       rebuildRoomEmojiMap(msg.roomKey)
       rebuildPinnedMap(msg.roomKey)
-      rebuildFriends(msg.roomKey)
       rebuildModerationState(msg.roomKey)
 
       if (state.activeRoom === msg.roomKey) {
@@ -563,7 +583,6 @@ function handleServerMessage (msg: ServerEnvelope) {
         if (action === 'message-pin' || action === 'message-unpin') rebuildPinnedMap(msg.roomKey)
         if (action === 'message-edit') applyMessageEdits(msg.roomKey)
         if (action === 'message-reaction') rebuildMessageReactions(msg.roomKey)
-        if (action === 'friend-request' || action === 'friend-accept') rebuildFriends(msg.roomKey)
         if (action === 'room-ban' || action === 'room-unban' || action === 'room-kick' || action === 'room-unkick' || action === 'channel-kick' || action === 'channel-unkick') rebuildModerationState(msg.roomKey)
         if (action === 'presence-set' && state.activeRoom === msg.roomKey) updateMemberList()
         if (action === 'room-disband') {

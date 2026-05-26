@@ -22,6 +22,7 @@ import b4a from 'b4a'
 
 import { loadIdentity } from '../lib/identity.js'
 import { createProfileStore } from './profile-store.js'
+import { createFriendsStore } from './friends-store.js'
 import { createRoomStore } from './room-store.js'
 import { initQuibble } from './quibble-init.js'
 import { createCallTracker } from './call-tracker.js'
@@ -128,6 +129,9 @@ storageDir = _storageDir
 // Profile persistence
 const { profilePath, loadProfile, saveProfile } = createProfileStore(identity)
 
+// Friends persistence
+const { loadFriends, saveFriend } = createFriendsStore(identity)
+
 // Room persistence
 const roomsPath = join(identity.dir!, 'rooms.json')
 const { persistRoom, unpersistRoom, restorePersistedRooms } = createRoomStore(roomsPath, quibble)
@@ -140,21 +144,6 @@ const { startWatching, stopWatching, cleanupConnection } = createRoomWatcher()
 
 await restorePersistedRooms()
 
-// Personal friend room
-let friendRoomLink: string | null = null
-{
-  const prof = loadProfile()
-  const existingKey = prof.friendRoomKey
-  if (existingKey && quibble.rooms.has(existingKey)) {
-    friendRoomLink = quibble.rooms.get(existingKey)!.inviteLink!
-  } else {
-    const friendRoom = (await quibble.createRoom())!
-    const friendKeyHex = b4a.toString(friendRoom.key!, 'hex')
-    persistRoom(friendKeyHex, friendRoom.inviteLink!)
-    saveProfile({ friendRoomKey: friendKeyHex })
-    friendRoomLink = friendRoom.inviteLink!
-  }
-}
 
 _resolveP2PReady!()
 console.log(`  Identity: ${identity.name} (${b4a.toString(identity.publicKey!, 'hex').slice(0, 16)}…)`)
@@ -187,9 +176,7 @@ wss.on('connection', async (ws) => {
     setupDone: profile.setupDone
   }))
 
-  if (friendRoomLink) {
-    ws.send(JSON.stringify({ type: 'friend-link', link: friendRoomLink }))
-  }
+  ws.send(JSON.stringify({ type: 'friends-list', friends: loadFriends() }))
 
   for (const [keyHex, room] of quibble.rooms) {
     ws.send(JSON.stringify({
@@ -215,12 +202,12 @@ wss.on('connection', async (ws) => {
     identity,
     profile,
     senderHex: pubKeyHex,
-    friendRoomLink,
     saveProfile: (data) => {
       const updated = saveProfile(data)
       ctx.profile = updated
       return updated
     },
+    saveFriend,
     persistRoom,
     unpersistRoom,
     startWatching: (room, keyHex) => startWatching(room, keyHex, ws),
@@ -295,6 +282,23 @@ quibble.swarm.on('connection', (socket: { on: (event: string, cb: () => void) =>
     broadcast({ type: 'peer-disconnected', peerKey })
     broadcastSwarmStats()
   })
+})
+
+// Friend message events
+quibble.on('friend-message', (msg: Record<string, unknown>) => {
+  if (msg.type === 'friend-accept') {
+    const key = String(msg.fromKey)
+    const name = String(msg.fromName || '')
+    saveFriend(key, name)
+    broadcast({ type: 'friend-saved', key, name: name || key.slice(0, 8) })
+  } else {
+    broadcast({
+      type: 'friend-request-received',
+      fromKey: msg.fromKey,
+      fromName: msg.fromName,
+      timestamp: msg.timestamp
+    })
+  }
 })
 
 // Broadcast helpers

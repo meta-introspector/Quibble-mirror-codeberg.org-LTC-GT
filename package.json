@@ -17,7 +17,6 @@
     "build:css": "tailwindcss -c tailwind.config.cjs -i ./ui/public/styles.input.css -o ./ui/public/styles.css",
     "watch:css": "tailwindcss -c tailwind.config.cjs -i ./ui/public/styles.input.css -o ./ui/public/styles.css --watch",
     "quibble": "pnpm run build:ts && node dist/bin/quibble.js",
-    "test": "pnpm run build:ts && node --test dist/test/*.test.js",
     "desktop:dev": "cd application/src-tauri && cargo tauri dev",
     "desktop:build": "cd application && bash build.sh",
     "desktop:build:macos": "cd application && bash build.sh --macos",

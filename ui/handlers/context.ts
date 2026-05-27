@@ -25,8 +25,9 @@ export interface SessionContext {
   profile: Profile
   senderHex: string
   saveProfile: (data: Partial<Profile> | null) => Profile
-  saveFriend: (key: string, name: string) => void
-  persistRoom: (roomKey: string, link: string) => void
+  saveFriend: (key: string, name: string, dmRoomKey?: string) => void
+  removeFriend: (key: string) => { key: string; name: string; dmRoomKey?: string } | null
+  persistRoom: (roomKey: string, link: string, encryptionKey?: string | null) => void
   unpersistRoom: (roomKey: string, link?: string | null) => void
   startWatching: (room: Room, keyHex: string) => void
   stopWatching: (keyHex: string) => void

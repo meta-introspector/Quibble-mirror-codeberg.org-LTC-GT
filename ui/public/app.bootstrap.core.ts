@@ -33,7 +33,6 @@ const state: ClientState = {
   messageReactionsByRoom: new Map(),
   friends: new Map(), // pubKey -> { name }
   friendRequests: new Map(), // pubKey -> { name, roomKey }
-  activeDmKey: null,
   linkPreviewCache: new Map(),
 
   activeCall: null, // { id, mode, roomKey, channelId }
@@ -234,6 +233,12 @@ const dom = {
 
   welcomeState: $('#welcomeState'),
   chatArea: $('#chatArea'),
+  dmArea: $('#dmArea'),
+  dmMessagesScroll: $('#dmMessagesScroll'),
+  dmMessages: $('#dmMessages'),
+  dmWelcomeAvatar: $('#dmWelcomeAvatar'),
+  dmWelcomeName: $('#dmWelcomeName'),
+  dmWelcomeDesc: $('#dmWelcomeDesc'),
   searchResultsView: $('#searchResultsView'),
   messagesScroll: $('#messagesScroll'),
   messages: $('#messages'),

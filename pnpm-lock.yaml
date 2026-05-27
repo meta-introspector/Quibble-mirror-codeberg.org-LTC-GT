@@ -9,44 +9,44 @@ importers:
   .:
     dependencies:
       autobase:
-        specifier: ^7.25.1
-        version: 7.25.1(bare-url@2.3.2)
+        specifier: ^7.28.1
+        version: 7.28.1(bare-url@2.4.3)
       b4a:
-        specifier: ^1.8.0
-        version: 1.8.0
+        specifier: ^1.8.1
+        version: 1.8.1
       bip39:
         specifier: ^3.1.0
         version: 3.1.0
       compact-encoding:
-        specifier: ^2.19.0
-        version: 2.19.0
+        specifier: ^2.19.2
+        version: 2.19.2
       compact-encoding-struct:
-        specifier: ^1.2.0
+        specifier: ^1.3.0
         version: 1.3.0
       corestore:
-        specifier: ^7.8.0
-        version: 7.8.0(bare-url@2.3.2)
+        specifier: ^7.9.2
+        version: 7.9.2(bare-events@2.8.3)(bare-url@2.4.3)
       hypercore:
-        specifier: ^11.26.0
-        version: 11.26.0(bare-url@2.3.2)
+        specifier: ^11.30.2
+        version: 11.30.2(bare-url@2.4.3)
       hypercore-crypto:
-        specifier: ^3.6.1
-        version: 3.6.1(bare-url@2.3.2)
+        specifier: ^3.7.0
+        version: 3.7.0(bare-events@2.8.3)(bare-url@2.4.3)
       hyperdht:
-        specifier: ^6.29.0
-        version: 6.29.0(bare-url@2.3.2)
+        specifier: ^6.32.0
+        version: 6.32.0(bare-url@2.4.3)
       hyperswarm:
         specifier: ^4.17.0
-        version: 4.17.0(bare-url@2.3.2)
+        version: 4.17.0(bare-url@2.4.3)
       protomux:
-        specifier: ^3.10.1
-        version: 3.10.1
+        specifier: ^3.11.0
+        version: 3.11.0
       sodium-universal:
         specifier: ^5.0.1
-        version: 5.0.1(bare-url@2.3.2)
+        version: 5.0.1(bare-events@2.8.3)(bare-url@2.4.3)
       ws:
-        specifier: ^8.19.0
-        version: 8.19.0
+        specifier: ^8.21.0
+        version: 8.21.0
       z32:
         specifier: ^1.1.0
         version: 1.1.0
@@ -55,19 +55,19 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
       '@types/node':
-        specifier: ^24.3.1
-        version: 24.11.0
+        specifier: ^24.12.4
+        version: 24.12.4
       autoprefixer:
-        specifier: ^10.4.24
-        version: 10.4.24(postcss@8.5.6)
+        specifier: ^10.5.0
+        version: 10.5.0(postcss@8.5.15)
       postcss:
-        specifier: ^8.5.6
-        version: 8.5.6
+        specifier: ^8.5.15
+        version: 8.5.15
       tailwindcss:
-        specifier: ^4.2.0
-        version: 4.2.0
+        specifier: ^4.3.0
+        version: 4.3.0
       typescript:
-        specifier: ^5.9.2
+        specifier: ^5.9.3
         version: 5.9.3
 
 packages:
@@ -124,36 +124,42 @@ packages:
     engines: {node: '>= 10.0.0'}
     cpu: [arm]
     os: [linux]
+    libc: [glibc]
 
   '@parcel/watcher-linux-arm-musl@2.5.6':
     resolution: {integrity: sha512-Ve3gUCG57nuUUSyjBq/MAM0CzArtuIOxsBdQ+ftz6ho8n7s1i9E1Nmk/xmP323r2YL0SONs1EuwqBp2u1k5fxg==}
     engines: {node: '>= 10.0.0'}
     cpu: [arm]
     os: [linux]
+    libc: [musl]
 
   '@parcel/watcher-linux-arm64-glibc@2.5.6':
     resolution: {integrity: sha512-f2g/DT3NhGPdBmMWYoxixqYr3v/UXcmLOYy16Bx0TM20Tchduwr4EaCbmxh1321TABqPGDpS8D/ggOTaljijOA==}
     engines: {node: '>= 10.0.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@parcel/watcher-linux-arm64-musl@2.5.6':
     resolution: {integrity: sha512-qb6naMDGlbCwdhLj6hgoVKJl2odL34z2sqkC7Z6kzir8b5W65WYDpLB6R06KabvZdgoHI/zxke4b3zR0wAbDTA==}
     engines: {node: '>= 10.0.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@parcel/watcher-linux-x64-glibc@2.5.6':
     resolution: {integrity: sha512-kbT5wvNQlx7NaGjzPFu8nVIW1rWqV780O7ZtkjuWaPUgpv2NMFpjYERVi0UYj1msZNyCzGlaCWEtzc+exjMGbQ==}
     engines: {node: '>= 10.0.0'}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@parcel/watcher-linux-x64-musl@2.5.6':
     resolution: {integrity: sha512-1JRFeC+h7RdXwldHzTsmdtYR/Ku8SylLgTU/reMuqdVD7CtLwf0VR1FqeprZ0eHQkO0vqsbvFLXUmYm/uNKJBg==}
     engines: {node: '>= 10.0.0'}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@parcel/watcher-win32-arm64@2.5.6':
     resolution: {integrity: sha512-3ukyebjc6eGlw9yRt678DxVF7rjXatWiHvTXqphZLvo7aC5NdEgFufVwjFfY51ijYEWpXbqF5jtrK275z52D4Q==}
@@ -219,24 +225,28 @@ packages:
     engines: {node: '>= 20'}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   '@tailwindcss/oxide-linux-arm64-musl@4.2.0':
     resolution: {integrity: sha512-XKcSStleEVnbH6W/9DHzZv1YhjE4eSS6zOu2eRtYAIh7aV4o3vIBs+t/B15xlqoxt6ef/0uiqJVB6hkHjWD/0A==}
     engines: {node: '>= 20'}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   '@tailwindcss/oxide-linux-x64-gnu@4.2.0':
     resolution: {integrity: sha512-/hlXCBqn9K6fi7eAM0RsobHwJYa5V/xzWspVTzxnX+Ft9v6n+30Pz8+RxCn7sQL/vRHHLS30iQPrHQunu6/vJA==}
     engines: {node: '>= 20'}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   '@tailwindcss/oxide-linux-x64-musl@4.2.0':
     resolution: {integrity: sha512-lKUaygq4G7sWkhQbfdRRBkaq4LY39IriqBQ+Gk6l5nKq6Ay2M2ZZb1tlIyRNgZKS8cbErTwuYSor0IIULC0SHw==}
     engines: {node: '>= 20'}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   '@tailwindcss/oxide-wasm32-wasi@4.2.0':
     resolution: {integrity: sha512-xuDjhAsFdUuFP5W9Ze4k/o4AskUtI8bcAGU4puTYprr89QaYFmhYOPfP+d1pH+k9ets6RoE23BXZM1X1jJqoyw==}
@@ -266,24 +276,24 @@ packages:
     resolution: {integrity: sha512-AZqQzADaj742oqn2xjl5JbIOzZB/DGCYF/7bpvhA8KvjUj9HJkag6bBuwZvH1ps6dfgxNHyuJVlzSr2VpMgdTQ==}
     engines: {node: '>= 20'}
 
-  '@types/node@24.11.0':
-    resolution: {integrity: sha512-fPxQqz4VTgPI/IQ+lj9r0h+fDR66bzoeMGHp8ASee+32OSGIkeASsoZuJixsQoVef1QJbeubcPBxKk22QVoWdw==}
+  '@types/node@24.12.4':
+    resolution: {integrity: sha512-GUUEShf+PBCGW2KaXwcIt3Yk+e3pkKwWKb9GSyM9WQVE+ep2jzmHdGsHzu4wgcZy5fN9FBdVzjpBQsYlpfpgLA==}
 
   adaptive-timeout@1.0.1:
     resolution: {integrity: sha512-+seGiBtHqbnyZ0Quq/ZGxxwP66153WBABawa07/QeyuPFzbduPBjiGQAyCiriiLDzt3dkbMBskSlfqtRwblK8Q==}
 
-  autobase@7.25.1:
-    resolution: {integrity: sha512-hYNv0Hdo4ADF91xyoFMsyPSqLwV/trQ2FGhYnBMWzsoB2jesgQ3lYMc3AeoYjFJueWbWK308x9/QdQnQEXZk8w==}
+  autobase@7.28.1:
+    resolution: {integrity: sha512-I8SHcJE/ru5Nun6NpqwRjenB8aK01b9z1qNeyx4XuG+BxeFUpXk0ZT2u3/nG+GZnObUTFMCKOo2fbAv7ipcaLw==}
 
-  autoprefixer@10.4.24:
-    resolution: {integrity: sha512-uHZg7N9ULTVbutaIsDRoUkoS8/h3bdsmVJYZ5l3wv8Cp/6UIIoRDm90hZ+BwxUj/hGBEzLxdHNSKuFpn8WOyZw==}
+  autoprefixer@10.5.0:
+    resolution: {integrity: sha512-FMhOoZV4+qR6aTUALKX2rEqGG+oyATvwBt9IIzVR5rMa2HRWPkxf+P+PAJLD1I/H5/II+HuZcBJYEFBpq39ong==}
     engines: {node: ^10 || ^12 || >=14}
     hasBin: true
     peerDependencies:
       postcss: ^8.1.0
 
-  b4a@1.8.0:
-    resolution: {integrity: sha512-qRuSmNSkGQaHwNbM7J78Wwy+ghLEYF1zNrSeMxj4Kgw6y33O3mXcQ6Ie9fRvfU/YnxWkOchPXbaLb73TkIsfdg==}
+  b4a@1.8.1:
+    resolution: {integrity: sha512-aiqre1Nr0B/6DgE2N5vwTc+2/oQZ4Wh1t4NznYY4E00y8LCt6NqdRv81so00oo27D8MVKTpUa/MwUUtBLXCoDw==}
     peerDependencies:
       react-native-b4a: '*'
     peerDependenciesMeta:
@@ -298,16 +308,27 @@ packages:
       bare-url:
         optional: true
 
-  bare-events@2.8.2:
-    resolution: {integrity: sha512-riJjyv1/mHLIPX4RwiK+oW9/4c3TEUeORHKefKAKnZ5kyslbN+HXowtbaVEqt4IMUB7OXlfixcs6gsFeo/jhiQ==}
+  bare-ansi-escapes@2.2.3:
+    resolution: {integrity: sha512-02ES4/E2RbrtZSnHJ9LntBhYkLA6lPpSEeP8iqS3MccBIVhVBlEmruF1I7HZqx5Q8aiTeYfQVeqmrU9YO2yYoQ==}
+    peerDependencies:
+      bare-buffer: '*'
+    peerDependenciesMeta:
+      bare-buffer:
+        optional: true
+
+  bare-assert@1.2.0:
+    resolution: {integrity: sha512-c6uvgvTJBspTDxtVnPgrBKmLgcpW3Fp72NVKDLg6oT4QjQbhGtvrkHMhGYMK1sh4vjBHOBmuUalyt9hSzV37fQ==}
+
+  bare-events@2.8.3:
+    resolution: {integrity: sha512-HdUm8EMQBLaJvGUdidNNbqpA1kYkwNcb+MYxkxCLAPJGQzlv9J0C24h8V65Z4c5GLd/JEALDvpFCQgpLJqc0zw==}
     peerDependencies:
       bare-abort-controller: '*'
     peerDependenciesMeta:
       bare-abort-controller:
         optional: true
 
-  bare-fs@4.5.4:
-    resolution: {integrity: sha512-POK4oplfA7P7gqvetNmCs4CNtm9fNsx+IAh7jH7GgU0OJdge2rso0R20TNWVq6VoWcCvsTdlNDaleLHGaKx8CA==}
+  bare-fs@4.7.1:
+    resolution: {integrity: sha512-WDRsyVN52eAx/lBamKD6uyw8H4228h/x0sGGGegOamM2cd7Pag88GfMQalobXI+HaEUxpCkbKQUDOQqt9wawRw==}
     engines: {bare: '>=1.16.0'}
     peerDependencies:
       bare-buffer: '*'
@@ -315,40 +336,51 @@ packages:
       bare-buffer:
         optional: true
 
-  bare-module-resolve@1.12.1:
-    resolution: {integrity: sha512-hbmAPyFpEq8FoZMd5sFO3u6MC5feluWoGE8YKlA8fCrl6mNtx68Wjg4DTiDJcqRJaovTvOYKfYngoBUnbaT7eg==}
+  bare-inspect@3.1.4:
+    resolution: {integrity: sha512-jfW5KRA84o3REpI6Vr4nbvMn+hqVAw8GU1mMdRwUsY5yJovQamxYeKGVKGqdzs+8ZbG4jRzGUXP/3Ji/DnqfPg==}
+    engines: {bare: '>=1.18.0'}
+
+  bare-module-resolve@1.12.2:
+    resolution: {integrity: sha512-j+hiD5k99qec4KjJvYsI67q5AOBifmy9JG3oeMVxTmvrhn2sIdp8StrUvZu4YNgwTpO+NhniQG16N1ETDe1k5w==}
     peerDependencies:
       bare-url: '*'
     peerDependenciesMeta:
       bare-url:
         optional: true
 
-  bare-os@3.6.2:
-    resolution: {integrity: sha512-T+V1+1srU2qYNBmJCXZkUY5vQ0B4FSlL3QDROnKQYOqeiQR8UbjNHlPa+TIbM4cuidiN9GaTaOZgSEgsvPbh5A==}
+  bare-os@3.9.1:
+    resolution: {integrity: sha512-6M5XjcnsygQNPMCMPXSK379xrJFiZ/AEMNBmFEmQW8d/789VQATvriyi5r0HYTL9TkQ26rn3kgdTG3aisbrXkQ==}
     engines: {bare: '>=1.14.0'}
 
   bare-path@3.0.0:
     resolution: {integrity: sha512-tyfW2cQcB5NN8Saijrhqn0Zh7AnFNsnczRcuWODH0eYAXBsJ5gVxAUuNr7tsHSC6IZ77cA0SitzT+s47kot8Mw==}
 
-  bare-semver@1.0.2:
-    resolution: {integrity: sha512-ESVaN2nzWhcI5tf3Zzcq9aqCZ676VWzqw07eEZ0qxAcEOAFYBa0pWq8sK34OQeHLY3JsfKXZS9mDyzyxGjeLzA==}
+  bare-semver@1.0.3:
+    resolution: {integrity: sha512-HS/A30bi2+PiRJfU6R4+Kp+6KeLSCSByjYM2iiobOKzLAvtu1CT+S8xWfiU7wz0erknjkUoC+yXy108tzIuP5Q==}
 
-  bare-stream@2.8.0:
-    resolution: {integrity: sha512-reUN0M2sHRqCdG4lUK3Fw8w98eeUIZHL5c3H7Mbhk2yVBL+oofgaIp0ieLfD5QXwPCypBpmEEKU2WZKzbAk8GA==}
+  bare-stream@2.13.1:
+    resolution: {integrity: sha512-Vp0cnjYyrEC4whYTymQ+YZi6pBpfiICZO3cfRG8sy67ZNWe951urv1x4eW1BKNngw3U+3fPYb5JQvHbCtxH7Ow==}
     peerDependencies:
+      bare-abort-controller: '*'
       bare-buffer: '*'
       bare-events: '*'
     peerDependenciesMeta:
+      bare-abort-controller:
+        optional: true
       bare-buffer:
         optional: true
       bare-events:
         optional: true
 
-  bare-url@2.3.2:
-    resolution: {integrity: sha512-ZMq4gd9ngV5aTMa5p9+UfY0b3skwhHELaDkhEHetMdX0LRkW9kzaym4oo/Eh+Ghm0CCDuMTsRIGM/ytUc1ZYmw==}
+  bare-type@1.1.0:
+    resolution: {integrity: sha512-LdtnnEEYldOc87Dr4GpsKnStStZk3zfgoEMXy8yvEZkXrcCv9RtYDrUYWFsBQHtaB0s1EUWmcvS6XmEZYIj3Bw==}
+    engines: {bare: '>=1.2.0'}
 
-  baseline-browser-mapping@2.10.0:
-    resolution: {integrity: sha512-lIyg0szRfYbiy67j9KN8IyeD7q7hcmqnJ1ddWmNt19ItGpNN64mnllmxUNFIOdOm6by97jlL6wfpTTJrmnjWAA==}
+  bare-url@2.4.3:
+    resolution: {integrity: sha512-Kccpc7ACfXaxfeInfqKcZtW4pT5YBn1mesc4sCsun6sRwtbJ4h+sNOaksUpYEJUKfN65YWC6Bw2OJEFiKxq8nQ==}
+
+  baseline-browser-mapping@2.10.32:
+    resolution: {integrity: sha512-wbPvpyjJPC0zdfdKXxqEL3Ea+bOMD/87X4lftiJkkaBiuG6ALQy1SLmEd7BSmVCuwCQsBrCamgBoLyfFDD1EPg==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
@@ -361,40 +393,43 @@ packages:
   bits-to-bytes@1.3.0:
     resolution: {integrity: sha512-OJoHTpFXS9bXHBCekGTByf3MqM8CGblBDIduKQeeVVeiU9dDWywSSirXIBYGgg3d1zbVuvnMa1vD4r6PA0kOKg==}
 
-  blind-relay@1.4.0:
-    resolution: {integrity: sha512-6xt7fDfCs6eGmNNym6I9N42jmjcMQn2qwwOVnkP9ZnrkXFk6c4/tdO1xqRmDEzKzV8gigd+DVdCUG/RUYnen7Q==}
+  blind-relay@1.6.1:
+    resolution: {integrity: sha512-38YmKCl/m9NcTkwueBbcGIt9Zx3IT/Q9Nsluu6C5Gur6PqfE0zWPhPwCzia1hri/g0ICYxrqkgLtEaoWD5WeSQ==}
 
-  bogon@1.2.0:
-    resolution: {integrity: sha512-FqOBr/1VMzCOsoJd+fzNUMarUYki2+TKt07A2+xaulsNx4r53iJ7MV5k0jbqg7W2U0CsLqxCZOrFibdG6h6HSg==}
+  bogon@1.3.0:
+    resolution: {integrity: sha512-04tu0G/v0f2HPuQlSfhO635WwHDBCaITJ490rhxH9ttUlgPqOirZVKV02YB6NvPf5VkmbqJCm3bnZwrPk/eDSg==}
 
-  browserslist@4.28.1:
-    resolution: {integrity: sha512-ZC5Bd0LgJXgwGqUknZY/vkUQ04r8NXnJZ3yYi4vDmSiZmC/pdSN0NbNRPxZpbtO4uAfDUAFffO8IZoM3Gj8IkA==}
+  browserslist@4.28.2:
+    resolution: {integrity: sha512-48xSriZYYg+8qXna9kwqjIVzuQxi+KYWp2+5nCYnYKPTr0LvD89Jqk2Or5ogxz0NUMfIjhh2lIUX/LyX9B4oIg==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
     hasBin: true
 
-  caniuse-lite@1.0.30001770:
-    resolution: {integrity: sha512-x/2CLQ1jHENRbHg5PSId2sXq1CIO1CISvwWAj027ltMVG2UNgW+w9oH2+HzgEIRFembL8bUlXtfbBHR1fCg2xw==}
+  caniuse-lite@1.0.30001793:
+    resolution: {integrity: sha512-iwSsYWaCOoh26cV8NwNRViHlrfUvYsHDfRVcbtmw0Kg6PJIZZXwMkj1442FYLBGkeUf1juAsU3DTfxW579mrPA==}
 
   codecs@3.1.0:
     resolution: {integrity: sha512-Dqx8NwvBvnMeuPQdVKy/XEF71igjR5apxBvCGeV0pP1tXadOiaLvDTXt7xh+/5wI1ASB195mXQGJbw3Ml4YDWQ==}
 
-  compact-encoding-bitfield@1.0.0:
-    resolution: {integrity: sha512-3nMVKUg+PF72UHfainmCL8uKvyWfxsjqOtUY+HiMPGLPCTjnwzoKfFAMo1Ad7nwTPdjBqtGK5b3BOFTFW4EBTg==}
+  compact-encoding-bitfield@1.1.0:
+    resolution: {integrity: sha512-F6wliSKHi50BsBStmnsRJAzJgYSIYzdfSe3M0oHj4uQ1RcctJK/NQVD7wF51bj/DBMne2i5gUxrGUFkNZQns5w==}
 
-  compact-encoding-net@1.2.0:
-    resolution: {integrity: sha512-LVXpNpF7PGQeHRVVLGgYWzuVoYAaDZvKUsUxRioGfkotzvOh4AzoQF1HBH3zMNaSnx7gJXuUr3hkjnijaH/Eng==}
+  compact-encoding-net@1.3.0:
+    resolution: {integrity: sha512-HIYjL3aMiSENApR691aMLngXt6rkTHb9HUkEukcx3YwIZpoMUVXHXyjBzoo9kVwC7KakooBA1RRWb46Cu6qtAQ==}
 
   compact-encoding-struct@1.3.0:
     resolution: {integrity: sha512-8wgarWCGjtTQlpLu7ebVeeW0hEterei/D8MoIASBiZIUKV2RtzEaViAK+EMemOOOaHQFbp6yRH/k4Q2I94Qpxg==}
 
-  compact-encoding@2.19.0:
-    resolution: {integrity: sha512-bPQlzwxgzsuOp0wB6G9TVoZ2tGFANJckQfM10xLKUS2fbLe+fFZG6Gi1wYehcMMTcjvtil8oOJSsToMOlCSu4g==}
+  compact-encoding@2.19.2:
+    resolution: {integrity: sha512-/YjhHQE/5L4F7l5Bht69dRbP9RV6zoJPeowi8bMKQxNKe3Nh6hOY8pBGoVE9fz5GaWfEd8fWJ2aU9sB4KZuMYg==}
+
+  compact-encoding@3.1.0:
+    resolution: {integrity: sha512-HcXBKXucAr+rqCAzS+SmOgqXXkvbrUqLrqc4FSBGQ6Ifh8SCVTDiIcSfML92ZGK1ARePJIyug0698gnmaAwlBw==}
 
   core-coupler@2.0.0:
     resolution: {integrity: sha512-FJuEvsdCMwx0Wu+gFQ49rGCi8LCXh8kizHsCQwkdgPZFEFiF0z2HDvyIs+fPt5wMIfU2UVFDuN+dtpfbIxJE6g==}
 
-  corestore@7.8.0:
-    resolution: {integrity: sha512-zC9FNHoVzPXiFetVN39QpwJkNtJkqm5jymx7wY+NB6G6cpruEpYjd0/KuDpBtgFK6/JG1l+Qr+DV9ozmz31Dkw==}
+  corestore@7.9.2:
+    resolution: {integrity: sha512-dyIktVSVLu0skZ1UM4yODbNbZ46dBpTHypzwlwET1btVuS3YIf66Zz8Tx8h3Xa8nbLO2USGqrYtvPYzSRj2wCA==}
 
   debounceify@1.1.0:
     resolution: {integrity: sha512-eKuHDVfJVg+u/0nPy8P+fhnLgbyuTgVxuCRrS/R7EpDSMMkBDgSes41MJtSAY1F1hcqfHz3Zy/qpqHHIp/EhdA==}
@@ -406,17 +441,17 @@ packages:
   device-file@2.3.1:
     resolution: {integrity: sha512-bmON44lwxJPle9N2OcH4tqM44pMGZKT8G6OkzXkz0urvqQ9LKkoQdTS6w0ztYfmLdUE27R4UUmx0+y2gEz4Jug==}
 
-  dht-rpc@6.26.3:
-    resolution: {integrity: sha512-KuLfRv/hecUHipQcTXHpVv4/N4Jhpww5sLdsrn3Edm5oHwzK9SgNV34hNt7a2aVZCOcG5SfP4AvcQ7pI+y9YNg==}
+  dht-rpc@6.27.0:
+    resolution: {integrity: sha512-NsfgRlFDQnkA2+H+hJXMPLmBOn/TSIIc0cRMV8q42M4xc1uAXWtpvIIQsONF5tYcYC6px0bslrUGideN1h4S4A==}
 
-  electron-to-chromium@1.5.302:
-    resolution: {integrity: sha512-sM6HAN2LyK82IyPBpznDRqlTQAtuSaO+ShzFiWTvoMJLHyZ+Y39r8VMfHzwbU8MVBzQ4Wdn85+wlZl2TLGIlwg==}
+  electron-to-chromium@1.5.362:
+    resolution: {integrity: sha512-PUY2DrLvkjkUuWqq+KPL2iWshrJsZOcIojzRQ7eXFacc9dWga7MGMJAa15VbiejSZB1PAXaRLAiKgruHP8LB1w==}
 
   encryption-encoding@1.0.3:
     resolution: {integrity: sha512-+SlKCeULnNnwBF2rGrJlSLYjwITwfjO8PLSHzue4yt+2DsVJUU8GakRkH4+mTaa3FzpxVjpTy1kKR2gYGctNWg==}
 
-  enhanced-resolve@5.19.0:
-    resolution: {integrity: sha512-phv3E1Xl4tQOShqSte26C7Fl84EwUdZsyOuSSk9qtAGyyQs2s3jJzComh+Abf4g187lUUAvH+H26omrqia2aGg==}
+  enhanced-resolve@5.22.0:
+    resolution: {integrity: sha512-xYcDWrpELkFzz9SpZ3PlI6Eu6eD93Yf0WLDRxikGhWJ3MAir2SNZTIVCVZqZ/NUyx8AdMc2gT9C0gPiw18kG+A==}
     engines: {node: '>=10.13.0'}
 
   escalade@3.2.0:
@@ -438,8 +473,8 @@ packages:
   fraction.js@5.3.4:
     resolution: {integrity: sha512-1X1NTtiJphryn/uLQz3whtY6jK3fTqoE3ohKs0tT+Ujr1W59oopxmoEh7Lu5p6vBaPbgoM0bzveAW4Qi5RyWDQ==}
 
-  fs-native-extensions@1.4.5:
-    resolution: {integrity: sha512-ekV0T//iDm4AvhOcuPaHpxub4DI7HvY5ucLJVDvi7T2J+NZkQ9S6MuvgP0yeQvoqNUaAGyLjVYb1905BF9bpmg==}
+  fs-native-extensions@1.5.0:
+    resolution: {integrity: sha512-nuZLFm9mGCxvyi7Llww/J4OyifKCS21nEUTAmnlTZp3FObPOvA32aCedCmt4Z+8yk+caqfClNaSCfn/P7T7FLQ==}
 
   generate-object-property@2.0.0:
     resolution: {integrity: sha512-KwuURPyqn2Mz8DdV29pJwQu0Y7tcsbkULr82eeOcY/ZllFK6I9Wm8dsRByIu7CKWlFi9BdW1b3mcXMp/kQBQsw==}
@@ -453,8 +488,8 @@ packages:
   hyperbee@2.27.3:
     resolution: {integrity: sha512-PXURH2U4juUZyJRKHTrY5z1zX851pmI1Q0jfv5F/hCIErDt/ND8jOZuxc3hfOLM9f0W3qJEDTMlV5AJBkVPy8w==}
 
-  hypercore-crypto@3.6.1:
-    resolution: {integrity: sha512-ltIz2uDwy9pO/ZGTvqcjzyBkvt6O4cVm4r/nNxh0GFs/RbQtqP/i4wCvLEdmU7ptgtnw7fI67WYD1aHPuv4OVA==}
+  hypercore-crypto@3.7.0:
+    resolution: {integrity: sha512-SWxobptQf2V/+ZLCCDRTXqFzGfTPIkNIuDyLKXpEMfcpJ1/ec94N9aWgylHcWOHmRt14ng/KR7z0BugebWHK9Q==}
 
   hypercore-errors@1.5.0:
     resolution: {integrity: sha512-5KQ/SuDxsvet+7qWA35Ay6zdD9WyAHQoyWHGcPUTbmJBd300gvNIJoi3oma7kp4TTCSzii6qYumNZe/s0j/saQ==}
@@ -462,24 +497,27 @@ packages:
   hypercore-id-encoding@1.3.0:
     resolution: {integrity: sha512-W6sHdGo5h7LXEsoWfKf/KfuROZmZRQDlGqJF2EPHW+noCK66Vvr0+zE6cL0vqQi18s0kQPeN7Sq3QyR0Ytc2VQ==}
 
-  hypercore-storage@2.4.1:
-    resolution: {integrity: sha512-VbdkPdj7iYkGX4mufUIPqmkk87PnJ5csi1Y5WGkMHAMneK/6ogIoGrBRmAH4jpFfagOsLnSN33rHmmq6OyM77g==}
+  hypercore-storage@2.9.0:
+    resolution: {integrity: sha512-MhufmceSHdst+wwysLg5ygSpsB75PiN8U5E1q1SYkAePVHiYbb4dEvKv4d9IyZRrJTBlqcWUEYf7oVosAixi9g==}
 
-  hypercore@11.26.0:
-    resolution: {integrity: sha512-Ak3WiTl8vDaoGX9VNRuiyTQGs6AD56sKBFJtlVgt1798JfbePWaO5J4wSH74tfvSUPigi6FkOUiJSpvId7AqPA==}
+  hypercore@11.30.2:
+    resolution: {integrity: sha512-Kfiv96gDJrkq3uT59Yvzw9yIkYRqCQUxoD59e/qYWplYJ/Msou/nhhujXoLjMNpej/ZKHQSL1rAt92CqHkSduA==}
 
-  hyperdht@6.29.0:
-    resolution: {integrity: sha512-okIpelpIhRTBDCCe2CNWfLHbVSQ5DPbl1Npb1zet8SqrkCsYF27RHJ04IaYqiigHI9y0KZgjOHdZbejalbFVoQ==}
+  hyperdht-address@1.1.1:
+    resolution: {integrity: sha512-Mu/+7SW2cwvHxMXswa5mOrhrS5BJyntViAuB25k8d8wNtA8eAPs4LaIq6TwN1SS/KQY02h1r+gM8cQeN/k360w==}
+
+  hyperdht@6.32.0:
+    resolution: {integrity: sha512-Y/SibEN7wue0E8ydh8lx9IX7SOE9o00b6tufPA7hRxAafXsisWUBrW36fIHdyxg148T4Z3olrooOGZDZ89LYag==}
     hasBin: true
 
-  hyperschema@1.20.1:
-    resolution: {integrity: sha512-7gnvaTNUs8FqdrU3NNE6nzhOneGyDlUlpROu9YFlHA61fE8ppKKf2gLZjZjsx/enNt+VFN4ITxy8ijypfyWBLw==}
+  hyperschema@1.21.0:
+    resolution: {integrity: sha512-lEnIbLTUQf7w6FU6X+R3yUJhBwCzF4ewRnAaYOrPdcVWe1rbOf94PzMiXb5pBKxroCXzlrPLxVujxAsTrrHc8g==}
 
   hyperswarm@4.17.0:
     resolution: {integrity: sha512-oe86sK961Ueg7rvDN/veFwG8xH+Iv6vObPhGDkPJcDVxk/NduW41ZhAcVDnHzRbm7S0eLU7WaDUvehOYoKSpRQ==}
 
-  index-encoder@3.4.0:
-    resolution: {integrity: sha512-k3+ENtseFYI9ZPOIZzVH8LlONUvXAcd4jvCPo+Nob/T/2t5R5Rfh8XiFXBG++gHHuVby7HBDp/3YbyEmE481cg==}
+  index-encoder@3.5.0:
+    resolution: {integrity: sha512-idZ1cxtZz2dRV6rUiaP9Xo99UjXbSzjcMacoQmxUMu/A7fEQcNPngvwDJYeWelQUS5XFlY71/or70lKn6XnwbQ==}
 
   is-extglob@2.1.1:
     resolution: {integrity: sha512-SbKbANkN603Vi4jEZv49LeVJMn4yGwsbzZworEoyEiutsN3nJYdbO36zfhGJ6QEDpOZIFkDtnq5JRxmvl3jsoQ==}
@@ -495,8 +533,8 @@ packages:
   is-property@1.0.2:
     resolution: {integrity: sha512-Ks/IoX00TtClbGQr4TWXemAnktAQvYB7HzcCxDGqEZU6oCmb2INHuOoKxbtR+HFkmYWBKv/dOZtGRiAjDhj92g==}
 
-  jiti@2.6.1:
-    resolution: {integrity: sha512-ekilCSN1jwRvIbgeg/57YFh8qQDNbwDb9xT/qu2DAHbFFZUicIl4ygVaAvzveMhMVr3LnpSKTNnwt8PoOfmKhQ==}
+  jiti@2.7.0:
+    resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
 
   kademlia-routing-table@1.0.6:
@@ -537,24 +575,28 @@ packages:
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [glibc]
 
   lightningcss-linux-arm64-musl@1.31.1:
     resolution: {integrity: sha512-mVZ7Pg2zIbe3XlNbZJdjs86YViQFoJSpc41CbVmKBPiGmC4YrfeOyz65ms2qpAobVd7WQsbW4PdsSJEMymyIMg==}
     engines: {node: '>= 12.0.0'}
     cpu: [arm64]
     os: [linux]
+    libc: [musl]
 
   lightningcss-linux-x64-gnu@1.31.1:
     resolution: {integrity: sha512-xGlFWRMl+0KvUhgySdIaReQdB4FNudfUTARn7q0hh/V67PVGCs3ADFjw+6++kG1RNd0zdGRlEKa+T13/tQjPMA==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [linux]
+    libc: [glibc]
 
   lightningcss-linux-x64-musl@1.31.1:
     resolution: {integrity: sha512-eowF8PrKHw9LpoZii5tdZwnBcYDxRw2rRCyvAXLi34iyeYfqCQNA9rmUM0ce62NlPhCvof1+9ivRaTY6pSKDaA==}
     engines: {node: '>= 12.0.0'}
     cpu: [x64]
     os: [linux]
+    libc: [musl]
 
   lightningcss-win32-arm64-msvc@1.31.1:
     resolution: {integrity: sha512-aJReEbSEQzx1uBlQizAOBSjcmr9dCdL3XuC/6HLXAxmtErsj2ICo5yYggg1qOODQMtnjNQv2UHb9NpOuFtYe4w==}
@@ -585,8 +627,8 @@ packages:
   nanoassert@2.0.0:
     resolution: {integrity: sha512-7vO7n28+aYO4J+8w96AzhmU8G+Y/xpPDJz/se19ICsqj/momRbb9mh9ZUtkoJ5X3nTnPdhEJyc0qnM6yAsHBaA==}
 
-  nanoid@3.3.11:
-    resolution: {integrity: sha512-N8SpfPUnUp1bK+PMYW8qSWdl9U+wwNWI4QKxOYDy9JAro3WMX7p2OeVRF9v+347pnakNevPmiHhNmZ2HbFA76w==}
+  nanoid@3.3.12:
+    resolution: {integrity: sha512-ZB9RH/39qpq5Vu6Y+NmUaFhQR6pp+M2Xt76XBnEwDaGcVAqhlvxrl3B2bKS5D3NH3QR76v3aSrKaF/Kiy7lEtQ==}
     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
     hasBin: true
 
@@ -596,8 +638,9 @@ packages:
   node-addon-api@7.1.1:
     resolution: {integrity: sha512-5m3bsyrjFWE1xf7nz7YXdN4udnVtXK6/Yfgn5qnahL6bCkf2yKt4k3nuTKAtT4r3IG8JNR2ncsIMdZuAzJjHQQ==}
 
-  node-releases@2.0.27:
-    resolution: {integrity: sha512-nmh3lCkYZ3grZvqcCH+fjmQ7X+H0OeZgP40OierEaAptX4XofMh5kwNbWh7lBduUzCcV/8kZ+NDLCwm2iorIlA==}
+  node-releases@2.0.46:
+    resolution: {integrity: sha512-GYVXHE2KnrzAfsAjl4uP++evGFCrAU1jta4ubEjIG7YWt/64Gqv66a30yKwWczVjA6j3bM4nBwH7Pk1JmDHaxQ==}
+    engines: {node: '>=18'}
 
   noise-curve-ed@2.1.0:
     resolution: {integrity: sha512-zAzJx+VwZM3w6EA1hTmDhJfvAnCeBQn/1FAeZ0LtGxCcCtlAK/uJXQVF/eDVUOaAZ286lHlx77WJ+qj9SmsRRg==}
@@ -608,15 +651,15 @@ packages:
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
 
-  picomatch@4.0.3:
-    resolution: {integrity: sha512-5gTmgEY/sqK6gFXLIsQNH19lWb4ebPDLA4SdLP7dsWkIXHWlG66oPuVvXSGFPppYZz8ZDZq0dYYrbHfBCVUb1Q==}
+  picomatch@4.0.4:
+    resolution: {integrity: sha512-QP88BAKvMam/3NxH6vj2o21R6MjxZUAd6nlwAS/pnGvN9IVLocLHxGYIzFhg6fUQ+5th6P4dv4eW9jX3DSIj7A==}
     engines: {node: '>=12'}
 
   postcss-value-parser@4.2.0:
     resolution: {integrity: sha512-1NNCs6uurfkVbeXG4S8JFT9t19m45ICnif8zWLd5oPSZ50QnwMfK+H3jv408d4jw/7Bttv5axS5IiHoLaVNHeQ==}
 
-  postcss@8.5.6:
-    resolution: {integrity: sha512-3Ybi1tAuwAP9s0r1UQ2J4n5Y0G05bJkpUIO0/bI9MhwmD70S5aTWbXGBwxHrelT+XM1k6dM0pk+SwNkpTRN7Pg==}
+  postcss@8.5.15:
+    resolution: {integrity: sha512-FfR8sjd4em2T6fb3I2MwAJU7HWVMr9zba+enmQeeWFfCbm+UOC/0X4DS8XtpUTMwWMGbjKYP7xjfNekzyGmB3A==}
     engines: {node: ^10 || ^12 || >=14}
 
   protocol-buffers-encodings@1.2.0:
@@ -625,8 +668,8 @@ packages:
   protomux-wakeup@2.9.0:
     resolution: {integrity: sha512-K93WhS9qIRL8WAQPU2V3PxdpQ1oRlQCFyCyIYInoq/iRkcuO1BegRERWo7SS1Tcme14VKGWOr/IivjjYnHan3Q==}
 
-  protomux@3.10.1:
-    resolution: {integrity: sha512-jgBqx8ZyaBWea/DFG4eOu1scOaeBwcnagiRC1XFVrjeGt7oAb0Pk5udPpBUpJ4DJBRjra50jD6YcZiQQTRqaaA==}
+  protomux@3.11.0:
+    resolution: {integrity: sha512-Ze43XaNHbL6zQ/zJwVYvue7Aj8pDB1HNnISsrFhAur3291Y+Iu2fMhOpySD73J/32BoBIUYrhl07lJsBR/fUVA==}
 
   queue-tick@1.0.1:
     resolution: {integrity: sha512-kJt5qhMxoszgU/62PLP1CJytzd2NKetjSRnyuj31fDd3Rlcz3fzlFdFLD1SItunPwyqEOkca6GbV612BWfaBag==}
@@ -662,12 +705,12 @@ packages:
   resource-on-exit@1.0.0:
     resolution: {integrity: sha512-ViJwJAknCkLRJRPR+9SISQQ7R5eRgtdIHLJsM2hHx1MweAJbJxJ5XnMjjq0Lc7ZGv44ufzAqds1nKxiVkdy4ag==}
 
-  rocksdb-native@3.13.0:
-    resolution: {integrity: sha512-KTwrhZtxk5/1quvpLzqrSMQXVctTzrwn+mYFIs1j+hOz1sy3DGv4coKxOLTFfyBeSizfkPF+FtxhTsdRqGpLpQ==}
+  rocksdb-native@3.15.1:
+    resolution: {integrity: sha512-T9inGQj9pLNxnWeW2hRGGT9+FGGGFqHUSmTzrEClFQRCo4Jg7YWfIwLasWOZy65VPo9BrwCz5ZHFf7n54Kakzw==}
     engines: {bare: '>=1.16.0'}
 
-  safety-catch@1.0.2:
-    resolution: {integrity: sha512-C1UYVZ4dtbBxEtvOcpjBaaD27nP8MlvyAQEp2fOTOEe6pfUpk1cDUxij6BR1jZup6rSyUTaBBplK7LanskrULA==}
+  safety-catch@1.0.3:
+    resolution: {integrity: sha512-Zq+J1TefpoEq/HTUabo0YXX5MNvttjWYODGohgPBO2jfko8Wqx3JYMgE823szDFVamdH5PlpByvfiWScTdSYDA==}
 
   scope-lock@1.2.4:
     resolution: {integrity: sha512-BpSd8VCuCxW9ZitcdIC/vjs3gMaP9bRBL5nkHcyfX2VrS52n13/rHuBA2xJ/S/4DPuRdAO/Bk8pWd8eD/gHCIA==}
@@ -687,8 +730,8 @@ packages:
   simdle-universal@1.1.2:
     resolution: {integrity: sha512-3n3w1bs+uwgHKQjt6arez83EywNlhZzYvNOhvAASTl/8KqNIcqr6aHyGt3JRlfuUC7iB0tomJRPlJ2cRGIpBzA==}
 
-  sodium-native@5.0.10:
-    resolution: {integrity: sha512-UIw+0AbpCQRuTJF88JWrZomP4O+PXhlWvdopiAJOsUivTyHTf3korMyStxkZuPngSbBEtEfDdc4ewEd8/T4/lA==}
+  sodium-native@5.1.0:
+    resolution: {integrity: sha512-3RxgyWyJlhTsABPnJVpCI5CoTDANZTqqFrEPqr+kjfnRaBihpVtMUE3yTF40ukdoB1APXeoBNKF3MzZAIHg39g==}
     engines: {bare: '>=1.16.0'}
 
   sodium-secretstream@1.2.0:
@@ -706,8 +749,8 @@ packages:
     resolution: {integrity: sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA==}
     engines: {node: '>=0.10.0'}
 
-  streamx@2.23.0:
-    resolution: {integrity: sha512-kn+e44esVfn2Fa/O0CPFcex27fjIL6MkVae0Mm6q+E6f0hWv578YCERbv+4m02cjxvDsPKLnmxral/rR6lBMAg==}
+  streamx@2.26.0:
+    resolution: {integrity: sha512-VvNG1K72Po/xwJzxZFnZ++Tbrv4lwSptsbkFuzXCJAYZvCK5nnxsvXU6ajqkv7chyiI1Y0YXq2Jh8Iy8Y7NF/A==}
 
   sub-encoder@2.1.3:
     resolution: {integrity: sha512-Xxx04ygZo/1J3yHvaSA6VhDmiSaBQkw/PmO3YnnYFXle+tfOGToC6FcDpIfMztWZXJzuKG14b/57HMkiL58C6A==}
@@ -715,8 +758,11 @@ packages:
   tailwindcss@4.2.0:
     resolution: {integrity: sha512-yYzTZ4++b7fNYxFfpnberEEKu43w44aqDMNM9MHMmcKuCH7lL8jJ4yJ7LGHv7rSwiqM0nkiobF9I6cLlpS2P7Q==}
 
-  tapable@2.3.0:
-    resolution: {integrity: sha512-g9ljZiwki/LfxmQADO3dEY1CbpmXT5Hm2fJ+QaGKwSXUylMybePR7/67YW7jOrrvjEgL1Fmz5kzyAjWVWLlucg==}
+  tailwindcss@4.3.0:
+    resolution: {integrity: sha512-y6nxMGB1nMW9R6k96e5gdIFzcfL/gTJRNaqGes1YvkLnPVXzWgbqFF2yLC0T8G774n24cx3Pe8XrKoniCOAH+Q==}
+
+  tapable@2.3.3:
+    resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
 
   teex@1.0.1:
@@ -761,11 +807,11 @@ packages:
   varint@5.0.0:
     resolution: {integrity: sha512-gC13b/bWrqQoKY2EmROCZ+AR0jitc6DnDGaQ6Ls9QpKmuSgJB1eQ7H3KETtQm7qSdMWMKCmsshyCmUwMLh3OAA==}
 
-  which-runtime@1.3.2:
-    resolution: {integrity: sha512-5kwCfWml7+b2NO7KrLMhYihjRx0teKkd3yGp1Xk5Vaf2JGdSh+rgVhEALAD9c/59dP+YwJHXoEO7e8QPy7gOkw==}
+  which-runtime@1.4.0:
+    resolution: {integrity: sha512-0ugbP4CJW4e2D20jvEcC4973dCgIaHI4Rw1PT+26U9zEve7FyYdWAIwUnoeOYvoCfn+wXHoHTKb1KhkYlb60Pw==}
 
-  ws@8.19.0:
-    resolution: {integrity: sha512-blAT2mjOEIi0ZzruJfIhb3nps74PRWTCz1IjglWEEpQl5XS/UNama6u2/rjFkDDouqr4L67ry+1aGIALViWjDg==}
+  ws@8.21.0:
+    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -784,19 +830,21 @@ packages:
 
 snapshots:
 
-  '@hyperswarm/secret-stream@6.9.1(bare-url@2.3.2)':
+  '@hyperswarm/secret-stream@6.9.1(bare-events@2.8.3)(bare-url@2.4.3)':
     dependencies:
-      b4a: 1.8.0
-      hypercore-crypto: 3.6.1(bare-url@2.3.2)
-      noise-curve-ed: 2.1.0(bare-url@2.3.2)
-      noise-handshake: 4.2.0(bare-url@2.3.2)
-      sodium-secretstream: 1.2.0(bare-url@2.3.2)
-      sodium-universal: 5.0.1(bare-url@2.3.2)
-      streamx: 2.23.0
+      b4a: 1.8.1
+      hypercore-crypto: 3.7.0(bare-events@2.8.3)(bare-url@2.4.3)
+      noise-curve-ed: 2.1.0(bare-events@2.8.3)(bare-url@2.4.3)
+      noise-handshake: 4.2.0(bare-events@2.8.3)(bare-url@2.4.3)
+      sodium-secretstream: 1.2.0(bare-events@2.8.3)(bare-url@2.4.3)
+      sodium-universal: 5.0.1(bare-events@2.8.3)(bare-url@2.4.3)
+      streamx: 2.26.0
       timeout-refresh: 2.0.1
       unslab: 1.3.0
     transitivePeerDependencies:
       - bare-abort-controller
+      - bare-buffer
+      - bare-events
       - bare-url
       - react-native-b4a
       - sodium-javascript
@@ -866,7 +914,7 @@ snapshots:
       detect-libc: 2.1.2
       is-glob: 4.0.3
       node-addon-api: 7.1.1
-      picomatch: 4.0.3
+      picomatch: 4.0.4
     optionalDependencies:
       '@parcel/watcher-android-arm64': 2.5.6
       '@parcel/watcher-darwin-arm64': 2.5.6
@@ -887,7 +935,7 @@ snapshots:
       '@parcel/watcher': 2.5.6
       '@tailwindcss/node': 4.2.0
       '@tailwindcss/oxide': 4.2.0
-      enhanced-resolve: 5.19.0
+      enhanced-resolve: 5.22.0
       mri: 1.2.0
       picocolors: 1.1.1
       tailwindcss: 4.2.0
@@ -895,8 +943,8 @@ snapshots:
   '@tailwindcss/node@4.2.0':
     dependencies:
       '@jridgewell/remapping': 2.3.5
-      enhanced-resolve: 5.19.0
-      jiti: 2.6.1
+      enhanced-resolve: 5.22.0
+      jiti: 2.7.0
       lightningcss: 1.31.1
       magic-string: 0.30.21
       source-map-js: 1.2.1
@@ -953,7 +1001,7 @@ snapshots:
       '@tailwindcss/oxide-win32-arm64-msvc': 4.2.0
       '@tailwindcss/oxide-win32-x64-msvc': 4.2.0
 
-  '@types/node@24.11.0':
+  '@types/node@24.12.4':
     dependencies:
       undici-types: 7.16.0
 
@@ -961,28 +1009,28 @@ snapshots:
     dependencies:
       xache: 1.2.1
 
-  autobase@7.25.1(bare-url@2.3.2):
+  autobase@7.28.1(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
-      bare-events: 2.8.2
-      compact-encoding: 2.19.0
+      b4a: 1.8.1
+      bare-events: 2.8.3
+      compact-encoding: 3.1.0
       core-coupler: 2.0.0
       debounceify: 1.1.0
       encryption-encoding: 1.0.3
       hyperbee: 2.27.3
-      hypercore: 11.26.0(bare-url@2.3.2)
-      hypercore-crypto: 3.6.1(bare-url@2.3.2)
+      hypercore: 11.30.2(bare-url@2.4.3)
+      hypercore-crypto: 3.7.0(bare-events@2.8.3)(bare-url@2.4.3)
       hypercore-id-encoding: 1.3.0
-      hyperschema: 1.20.1
-      index-encoder: 3.4.0
+      hyperschema: 1.21.0
+      index-encoder: 3.5.0
       nanoassert: 2.0.0
-      protomux-wakeup: 2.9.0(bare-url@2.3.2)
+      protomux-wakeup: 2.9.0(bare-events@2.8.3)(bare-url@2.4.3)
       ready-resource: 1.2.0
       resolve-reject-promise: 1.1.0
-      safety-catch: 1.0.2
+      safety-catch: 1.0.3
       scope-lock: 1.2.4
       signal-promise: 1.0.3
-      sodium-universal: 5.0.1(bare-url@2.3.2)
+      sodium-universal: 5.0.1(bare-events@2.8.3)(bare-url@2.4.3)
       sub-encoder: 2.1.3
       tiny-buffer-map: 1.1.1
     transitivePeerDependencies:
@@ -992,66 +1040,94 @@ snapshots:
       - react-native-b4a
       - sodium-javascript
 
-  autoprefixer@10.4.24(postcss@8.5.6):
+  autoprefixer@10.5.0(postcss@8.5.15):
     dependencies:
-      browserslist: 4.28.1
-      caniuse-lite: 1.0.30001770
+      browserslist: 4.28.2
+      caniuse-lite: 1.0.30001793
       fraction.js: 5.3.4
       picocolors: 1.1.1
-      postcss: 8.5.6
+      postcss: 8.5.15
       postcss-value-parser: 4.2.0
 
-  b4a@1.8.0: {}
+  b4a@1.8.1: {}
 
-  bare-addon-resolve@1.10.0(bare-url@2.3.2):
+  bare-addon-resolve@1.10.0(bare-url@2.4.3):
     dependencies:
-      bare-module-resolve: 1.12.1(bare-url@2.3.2)
-      bare-semver: 1.0.2
+      bare-module-resolve: 1.12.2(bare-url@2.4.3)
+      bare-semver: 1.0.3
     optionalDependencies:
-      bare-url: 2.3.2
+      bare-url: 2.4.3
 
-  bare-events@2.8.2: {}
-
-  bare-fs@4.5.4:
+  bare-ansi-escapes@2.2.3(bare-events@2.8.3):
     dependencies:
-      bare-events: 2.8.2
+      bare-stream: 2.13.1(bare-events@2.8.3)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-events
+      - react-native-b4a
+
+  bare-assert@1.2.0(bare-events@2.8.3):
+    dependencies:
+      bare-inspect: 3.1.4(bare-events@2.8.3)
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
+      - react-native-b4a
+
+  bare-events@2.8.3: {}
+
+  bare-fs@4.7.1:
+    dependencies:
+      bare-events: 2.8.3
       bare-path: 3.0.0
-      bare-stream: 2.8.0(bare-events@2.8.2)
-      bare-url: 2.3.2
+      bare-stream: 2.13.1(bare-events@2.8.3)
+      bare-url: 2.4.3
       fast-fifo: 1.3.2
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  bare-module-resolve@1.12.1(bare-url@2.3.2):
+  bare-inspect@3.1.4(bare-events@2.8.3):
     dependencies:
-      bare-semver: 1.0.2
-    optionalDependencies:
-      bare-url: 2.3.2
+      bare-ansi-escapes: 2.2.3(bare-events@2.8.3)
+      bare-type: 1.1.0
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
+      - react-native-b4a
 
-  bare-os@3.6.2: {}
+  bare-module-resolve@1.12.2(bare-url@2.4.3):
+    dependencies:
+      bare-semver: 1.0.3
+    optionalDependencies:
+      bare-url: 2.4.3
+
+  bare-os@3.9.1: {}
 
   bare-path@3.0.0:
     dependencies:
-      bare-os: 3.6.2
+      bare-os: 3.9.1
 
-  bare-semver@1.0.2: {}
+  bare-semver@1.0.3: {}
 
-  bare-stream@2.8.0(bare-events@2.8.2):
+  bare-stream@2.13.1(bare-events@2.8.3):
     dependencies:
-      streamx: 2.23.0
+      streamx: 2.26.0
       teex: 1.0.1
     optionalDependencies:
-      bare-events: 2.8.2
+      bare-events: 2.8.3
     transitivePeerDependencies:
-      - bare-abort-controller
       - react-native-b4a
 
-  bare-url@2.3.2:
+  bare-type@1.1.0: {}
+
+  bare-url@2.4.3:
     dependencies:
       bare-path: 3.0.0
 
-  baseline-browser-mapping@2.10.0: {}
+  baseline-browser-mapping@2.10.32: {}
 
   big-sparse-array@1.0.3: {}
 
@@ -1061,86 +1137,94 @@ snapshots:
 
   bits-to-bytes@1.3.0:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
     transitivePeerDependencies:
       - react-native-b4a
 
-  blind-relay@1.4.0(bare-url@2.3.2):
+  blind-relay@1.6.1(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
-      bare-events: 2.8.2
+      b4a: 1.8.1
+      bare-events: 2.8.3
       bits-to-bytes: 1.3.0
-      compact-encoding: 2.19.0
-      compact-encoding-bitfield: 1.0.0
-      protomux: 3.10.1
-      sodium-universal: 5.0.1(bare-url@2.3.2)
-      streamx: 2.23.0
+      compact-encoding: 3.1.0
+      compact-encoding-bitfield: 1.1.0
+      protomux: 3.11.0
+      sodium-universal: 5.0.1(bare-events@2.8.3)(bare-url@2.4.3)
+      streamx: 2.26.0
     transitivePeerDependencies:
       - bare-abort-controller
+      - bare-buffer
       - bare-url
       - react-native-b4a
       - sodium-javascript
 
-  bogon@1.2.0:
+  bogon@1.3.0:
     dependencies:
-      compact-encoding: 2.19.0
-      compact-encoding-net: 1.2.0
+      compact-encoding: 3.1.0
+      compact-encoding-net: 1.3.0
     transitivePeerDependencies:
       - react-native-b4a
 
-  browserslist@4.28.1:
+  browserslist@4.28.2:
     dependencies:
-      baseline-browser-mapping: 2.10.0
-      caniuse-lite: 1.0.30001770
-      electron-to-chromium: 1.5.302
-      node-releases: 2.0.27
-      update-browserslist-db: 1.2.3(browserslist@4.28.1)
+      baseline-browser-mapping: 2.10.32
+      caniuse-lite: 1.0.30001793
+      electron-to-chromium: 1.5.362
+      node-releases: 2.0.46
+      update-browserslist-db: 1.2.3(browserslist@4.28.2)
 
-  caniuse-lite@1.0.30001770: {}
+  caniuse-lite@1.0.30001793: {}
 
   codecs@3.1.0:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
     transitivePeerDependencies:
       - react-native-b4a
 
-  compact-encoding-bitfield@1.0.0:
+  compact-encoding-bitfield@1.1.0:
     dependencies:
-      compact-encoding: 2.19.0
+      compact-encoding: 3.1.0
     transitivePeerDependencies:
       - react-native-b4a
 
-  compact-encoding-net@1.2.0:
+  compact-encoding-net@1.3.0:
     dependencies:
-      compact-encoding: 2.19.0
+      compact-encoding: 3.1.0
     transitivePeerDependencies:
       - react-native-b4a
 
   compact-encoding-struct@1.3.0: {}
 
-  compact-encoding@2.19.0:
+  compact-encoding@2.19.2:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
+    transitivePeerDependencies:
+      - react-native-b4a
+
+  compact-encoding@3.1.0:
+    dependencies:
+      b4a: 1.8.1
     transitivePeerDependencies:
       - react-native-b4a
 
   core-coupler@2.0.0:
     dependencies:
-      safety-catch: 1.0.2
+      safety-catch: 1.0.3
 
-  corestore@7.8.0(bare-url@2.3.2):
+  corestore@7.9.2(bare-events@2.8.3)(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
-      hypercore: 11.26.0(bare-url@2.3.2)
-      hypercore-crypto: 3.6.1(bare-url@2.3.2)
+      b4a: 1.8.1
+      hypercore: 11.30.2(bare-url@2.4.3)
+      hypercore-crypto: 3.7.0(bare-events@2.8.3)(bare-url@2.4.3)
       hypercore-errors: 1.5.0
       hypercore-id-encoding: 1.3.0
       ready-resource: 1.2.0
-      sodium-universal: 5.0.1(bare-url@2.3.2)
-      which-runtime: 1.3.2
+      sodium-universal: 5.0.1(bare-events@2.8.3)(bare-url@2.4.3)
+      which-runtime: 1.4.0
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
+      - bare-events
       - bare-url
       - react-native-b4a
       - sodium-javascript
@@ -1149,13 +1233,13 @@ snapshots:
 
   detect-libc@2.1.2: {}
 
-  device-file@2.3.1(bare-url@2.3.2):
+  device-file@2.3.1(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
-      bare-fs: 4.5.4
+      b4a: 1.8.1
+      bare-fs: 4.7.1
       bare-path: 3.0.0
-      fd-lock: 2.1.1(bare-url@2.3.2)
-      fs-native-extensions: 1.4.5(bare-url@2.3.2)
+      fd-lock: 2.1.1(bare-url@2.4.3)
+      fs-native-extensions: 1.5.0(bare-url@2.4.3)
       ready-resource: 1.2.0
     transitivePeerDependencies:
       - bare-abort-controller
@@ -1163,55 +1247,56 @@ snapshots:
       - bare-url
       - react-native-b4a
 
-  dht-rpc@6.26.3(bare-url@2.3.2):
+  dht-rpc@6.27.0(bare-url@2.4.3):
     dependencies:
       adaptive-timeout: 1.0.1
-      b4a: 1.8.0
-      bare-events: 2.8.2
-      compact-encoding: 2.19.0
-      compact-encoding-net: 1.2.0
+      b4a: 1.8.1
+      bare-events: 2.8.3
+      compact-encoding: 3.1.0
+      compact-encoding-net: 1.3.0
       fast-fifo: 1.3.2
       kademlia-routing-table: 1.0.6
       nat-sampler: 1.0.1
-      sodium-universal: 5.0.1(bare-url@2.3.2)
-      streamx: 2.23.0
+      sodium-universal: 5.0.1(bare-events@2.8.3)(bare-url@2.4.3)
+      streamx: 2.26.0
       time-ordered-set: 2.0.1
-      udx-native: 1.19.2(bare-url@2.3.2)
+      udx-native: 1.19.2(bare-url@2.4.3)
     transitivePeerDependencies:
       - bare-abort-controller
+      - bare-buffer
       - bare-url
       - react-native-b4a
       - sodium-javascript
 
-  electron-to-chromium@1.5.302: {}
+  electron-to-chromium@1.5.362: {}
 
   encryption-encoding@1.0.3:
     dependencies:
-      hyperschema: 1.20.1
+      hyperschema: 1.21.0
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
       - react-native-b4a
 
-  enhanced-resolve@5.19.0:
+  enhanced-resolve@5.22.0:
     dependencies:
       graceful-fs: 4.2.11
-      tapable: 2.3.0
+      tapable: 2.3.3
 
   escalade@3.2.0: {}
 
   events-universal@1.0.1:
     dependencies:
-      bare-events: 2.8.2
+      bare-events: 2.8.3
     transitivePeerDependencies:
       - bare-abort-controller
 
   fast-fifo@1.3.2: {}
 
-  fd-lock@2.1.1(bare-url@2.3.2):
+  fd-lock@2.1.1(bare-url@2.4.3):
     dependencies:
-      bare-fs: 4.5.4
-      fs-native-extensions: 1.4.5(bare-url@2.3.2)
+      bare-fs: 4.7.1
+      fs-native-extensions: 1.5.0(bare-url@2.4.3)
       ready-resource: 1.2.0
       resource-on-exit: 1.0.0
     transitivePeerDependencies:
@@ -1224,10 +1309,10 @@ snapshots:
 
   fraction.js@5.3.4: {}
 
-  fs-native-extensions@1.4.5(bare-url@2.3.2):
+  fs-native-extensions@1.5.0(bare-url@2.4.3):
     dependencies:
-      require-addon: 1.2.0(bare-url@2.3.2)
-      which-runtime: 1.3.2
+      require-addon: 1.2.0(bare-url@2.4.3)
+      which-runtime: 1.4.0
     transitivePeerDependencies:
       - bare-url
 
@@ -1241,7 +1326,7 @@ snapshots:
 
   hyperbee@2.27.3:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
       codecs: 3.1.0
       debounceify: 1.1.0
       hypercore-errors: 1.5.0
@@ -1250,19 +1335,22 @@ snapshots:
       rache: 1.0.0
       ready-resource: 1.2.0
       resolve-reject-promise: 1.1.0
-      safety-catch: 1.0.2
-      streamx: 2.23.0
+      safety-catch: 1.0.3
+      streamx: 2.26.0
       unslab: 1.3.0
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  hypercore-crypto@3.6.1(bare-url@2.3.2):
+  hypercore-crypto@3.7.0(bare-events@2.8.3)(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
-      compact-encoding: 2.19.0
-      sodium-universal: 5.0.1(bare-url@2.3.2)
+      b4a: 1.8.1
+      compact-encoding: 3.1.0
+      sodium-universal: 5.0.1(bare-events@2.8.3)(bare-url@2.4.3)
     transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
       - bare-url
       - react-native-b4a
       - sodium-javascript
@@ -1275,54 +1363,55 @@ snapshots:
 
   hypercore-id-encoding@1.3.0:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
       z32: 1.1.0
     transitivePeerDependencies:
       - react-native-b4a
 
-  hypercore-storage@2.4.1(bare-url@2.3.2):
+  hypercore-storage@2.9.0(bare-events@2.8.3)(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
-      bare-fs: 4.5.4
+      b4a: 1.8.1
+      bare-fs: 4.7.1
       bare-path: 3.0.0
-      compact-encoding: 2.19.0
-      device-file: 2.3.1(bare-url@2.3.2)
+      compact-encoding: 3.1.0
+      device-file: 2.3.1(bare-url@2.4.3)
       flat-tree: 1.13.0
-      hypercore-crypto: 3.6.1(bare-url@2.3.2)
-      hyperschema: 1.20.1
-      index-encoder: 3.4.0
+      hypercore-crypto: 3.7.0(bare-events@2.8.3)(bare-url@2.4.3)
+      hyperschema: 1.21.0
+      index-encoder: 3.5.0
       resolve-reject-promise: 1.1.0
-      rocksdb-native: 3.13.0(bare-url@2.3.2)
+      rocksdb-native: 3.15.1(bare-url@2.4.3)
       scope-lock: 1.2.4
-      streamx: 2.23.0
+      streamx: 2.26.0
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
+      - bare-events
       - bare-url
       - react-native-b4a
       - sodium-javascript
 
-  hypercore@11.26.0(bare-url@2.3.2):
+  hypercore@11.30.2(bare-url@2.4.3):
     dependencies:
-      '@hyperswarm/secret-stream': 6.9.1(bare-url@2.3.2)
-      b4a: 1.8.0
-      bare-events: 2.8.2
+      '@hyperswarm/secret-stream': 6.9.1(bare-events@2.8.3)(bare-url@2.4.3)
+      b4a: 1.8.1
+      bare-events: 2.8.3
       big-sparse-array: 1.0.3
-      compact-encoding: 2.19.0
+      compact-encoding: 3.1.0
       fast-fifo: 1.3.2
       flat-tree: 1.13.0
-      hypercore-crypto: 3.6.1(bare-url@2.3.2)
+      hypercore-crypto: 3.7.0(bare-events@2.8.3)(bare-url@2.4.3)
       hypercore-errors: 1.5.0
       hypercore-id-encoding: 1.3.0
-      hypercore-storage: 2.4.1(bare-url@2.3.2)
+      hypercore-storage: 2.9.0(bare-events@2.8.3)(bare-url@2.4.3)
       is-options: 1.0.2
       nanoassert: 2.0.0
-      protomux: 3.10.1
-      quickbit-universal: 2.2.0(bare-url@2.3.2)
+      protomux: 3.11.0
+      quickbit-universal: 2.2.0(bare-url@2.4.3)
       random-array-iterator: 1.0.0
-      safety-catch: 1.0.2
-      sodium-universal: 5.0.1(bare-url@2.3.2)
-      streamx: 2.23.0
+      safety-catch: 1.0.3
+      sodium-universal: 5.0.1(bare-events@2.8.3)(bare-url@2.4.3)
+      streamx: 2.26.0
       unslab: 1.3.0
       z32: 1.1.0
     transitivePeerDependencies:
@@ -1332,37 +1421,47 @@ snapshots:
       - react-native-b4a
       - sodium-javascript
 
-  hyperdht@6.29.0(bare-url@2.3.2):
+  hyperdht-address@1.1.1:
     dependencies:
-      '@hyperswarm/secret-stream': 6.9.1(bare-url@2.3.2)
-      b4a: 1.8.0
-      bare-events: 2.8.2
-      blind-relay: 1.4.0(bare-url@2.3.2)
-      bogon: 1.2.0
-      compact-encoding: 2.19.0
-      compact-encoding-net: 1.2.0
-      dht-rpc: 6.26.3(bare-url@2.3.2)
-      hypercore-crypto: 3.6.1(bare-url@2.3.2)
+      compact-encoding: 3.1.0
+      hyperschema: 1.21.0
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+
+  hyperdht@6.32.0(bare-url@2.4.3):
+    dependencies:
+      '@hyperswarm/secret-stream': 6.9.1(bare-events@2.8.3)(bare-url@2.4.3)
+      b4a: 1.8.1
+      bare-events: 2.8.3
+      blind-relay: 1.6.1(bare-url@2.4.3)
+      bogon: 1.3.0
+      compact-encoding: 3.1.0
+      dht-rpc: 6.27.0(bare-url@2.4.3)
+      hypercore-crypto: 3.7.0(bare-events@2.8.3)(bare-url@2.4.3)
       hypercore-id-encoding: 1.3.0
-      noise-curve-ed: 2.1.0(bare-url@2.3.2)
-      noise-handshake: 4.2.0(bare-url@2.3.2)
+      hyperdht-address: 1.1.1
+      noise-curve-ed: 2.1.0(bare-events@2.8.3)(bare-url@2.4.3)
+      noise-handshake: 4.2.0(bare-events@2.8.3)(bare-url@2.4.3)
       record-cache: 1.2.0
-      safety-catch: 1.0.2
+      safety-catch: 1.0.3
       signal-promise: 1.0.3
-      sodium-universal: 5.0.1(bare-url@2.3.2)
-      streamx: 2.23.0
+      sodium-universal: 5.0.1(bare-events@2.8.3)(bare-url@2.4.3)
+      streamx: 2.26.0
       unslab: 1.3.0
       xache: 1.2.1
     transitivePeerDependencies:
       - bare-abort-controller
+      - bare-buffer
       - bare-url
       - react-native-b4a
       - sodium-javascript
 
-  hyperschema@1.20.1:
+  hyperschema@1.21.0:
     dependencies:
-      bare-fs: 4.5.4
-      compact-encoding: 2.19.0
+      bare-fs: 4.7.1
+      compact-encoding: 3.1.0
       generate-object-property: 2.0.0
       generate-string: 1.0.1
     transitivePeerDependencies:
@@ -1370,24 +1469,25 @@ snapshots:
       - bare-buffer
       - react-native-b4a
 
-  hyperswarm@4.17.0(bare-url@2.3.2):
+  hyperswarm@4.17.0(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
-      bare-events: 2.8.2
-      hyperdht: 6.29.0(bare-url@2.3.2)
-      safety-catch: 1.0.2
+      b4a: 1.8.1
+      bare-events: 2.8.3
+      hyperdht: 6.32.0(bare-url@2.4.3)
+      safety-catch: 1.0.3
       shuffled-priority-queue: 2.1.0
-      streamx: 2.23.0
+      streamx: 2.26.0
       unslab: 1.3.0
     transitivePeerDependencies:
       - bare-abort-controller
+      - bare-buffer
       - bare-url
       - react-native-b4a
       - sodium-javascript
 
-  index-encoder@3.4.0:
+  index-encoder@3.5.0:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
     transitivePeerDependencies:
       - react-native-b4a
 
@@ -1399,17 +1499,17 @@ snapshots:
 
   is-options@1.0.2:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
     transitivePeerDependencies:
       - react-native-b4a
 
   is-property@1.0.2: {}
 
-  jiti@2.6.1: {}
+  jiti@2.7.0: {}
 
   kademlia-routing-table@1.0.6:
     dependencies:
-      bare-events: 2.8.2
+      bare-events: 2.8.3
     transitivePeerDependencies:
       - bare-abort-controller
 
@@ -1474,92 +1574,99 @@ snapshots:
 
   nanoassert@2.0.0: {}
 
-  nanoid@3.3.11: {}
+  nanoid@3.3.12: {}
 
   nat-sampler@1.0.1: {}
 
   node-addon-api@7.1.1: {}
 
-  node-releases@2.0.27: {}
+  node-releases@2.0.46: {}
 
-  noise-curve-ed@2.1.0(bare-url@2.3.2):
+  noise-curve-ed@2.1.0(bare-events@2.8.3)(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
       nanoassert: 2.0.0
-      sodium-universal: 5.0.1(bare-url@2.3.2)
+      sodium-universal: 5.0.1(bare-events@2.8.3)(bare-url@2.4.3)
     transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
       - bare-url
       - react-native-b4a
       - sodium-javascript
 
-  noise-handshake@4.2.0(bare-url@2.3.2):
+  noise-handshake@4.2.0(bare-events@2.8.3)(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
       nanoassert: 2.0.0
-      sodium-universal: 5.0.1(bare-url@2.3.2)
+      sodium-universal: 5.0.1(bare-events@2.8.3)(bare-url@2.4.3)
     transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
       - bare-url
       - react-native-b4a
       - sodium-javascript
 
   picocolors@1.1.1: {}
 
-  picomatch@4.0.3: {}
+  picomatch@4.0.4: {}
 
   postcss-value-parser@4.2.0: {}
 
-  postcss@8.5.6:
+  postcss@8.5.15:
     dependencies:
-      nanoid: 3.3.11
+      nanoid: 3.3.12
       picocolors: 1.1.1
       source-map-js: 1.2.1
 
   protocol-buffers-encodings@1.2.0:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
       signed-varint: 2.0.1
       varint: 5.0.0
     transitivePeerDependencies:
       - react-native-b4a
 
-  protomux-wakeup@2.9.0(bare-url@2.3.2):
+  protomux-wakeup@2.9.0(bare-events@2.8.3)(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
-      hypercore-crypto: 3.6.1(bare-url@2.3.2)
-      hyperschema: 1.20.1
-      protomux: 3.10.1
+      b4a: 1.8.1
+      hypercore-crypto: 3.7.0(bare-events@2.8.3)(bare-url@2.4.3)
+      hyperschema: 1.21.0
+      protomux: 3.11.0
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
+      - bare-events
       - bare-url
       - react-native-b4a
       - sodium-javascript
 
-  protomux@3.10.1:
+  protomux@3.11.0:
     dependencies:
-      b4a: 1.8.0
-      compact-encoding: 2.19.0
+      b4a: 1.8.1
+      compact-encoding: 3.1.0
       queue-tick: 1.0.1
-      safety-catch: 1.0.2
+      safety-catch: 1.0.3
       unslab: 1.3.0
     transitivePeerDependencies:
       - react-native-b4a
 
   queue-tick@1.0.1: {}
 
-  quickbit-native@2.4.8(bare-url@2.3.2):
+  quickbit-native@2.4.8(bare-url@2.4.3):
     dependencies:
-      require-addon: 1.2.0(bare-url@2.3.2)
+      require-addon: 1.2.0(bare-url@2.4.3)
     transitivePeerDependencies:
       - bare-url
     optional: true
 
-  quickbit-universal@2.2.0(bare-url@2.3.2):
+  quickbit-universal@2.2.0(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
-      simdle-universal: 1.1.2(bare-url@2.3.2)
+      b4a: 1.8.1
+      simdle-universal: 1.1.2(bare-url@2.4.3)
     optionalDependencies:
-      quickbit-native: 2.4.8(bare-url@2.3.2)
+      quickbit-native: 2.4.8(bare-url@2.4.3)
     transitivePeerDependencies:
       - bare-url
       - react-native-b4a
@@ -1570,21 +1677,21 @@ snapshots:
 
   ready-resource@1.2.0:
     dependencies:
-      bare-events: 2.8.2
+      bare-events: 2.8.3
     transitivePeerDependencies:
       - bare-abort-controller
 
   record-cache@1.2.0:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
     transitivePeerDependencies:
       - react-native-b4a
 
   refcounter@1.0.0: {}
 
-  require-addon@1.2.0(bare-url@2.3.2):
+  require-addon@1.2.0(bare-url@2.4.3):
     dependencies:
-      bare-addon-resolve: 1.10.0(bare-url@2.3.2)
+      bare-addon-resolve: 1.10.0(bare-url@2.4.3)
     transitivePeerDependencies:
       - bare-url
 
@@ -1592,21 +1699,21 @@ snapshots:
 
   resource-on-exit@1.0.0: {}
 
-  rocksdb-native@3.13.0(bare-url@2.3.2):
+  rocksdb-native@3.15.1(bare-url@2.4.3):
     dependencies:
-      compact-encoding: 2.19.0
+      compact-encoding: 3.1.0
       ready-resource: 1.2.0
       refcounter: 1.0.0
-      require-addon: 1.2.0(bare-url@2.3.2)
+      require-addon: 1.2.0(bare-url@2.4.3)
       resolve-reject-promise: 1.1.0
       signal-promise: 1.0.3
-      streamx: 2.23.0
+      streamx: 2.26.0
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-url
       - react-native-b4a
 
-  safety-catch@1.0.2: {}
+  safety-catch@1.0.3: {}
 
   scope-lock@1.2.4: {}
 
@@ -1620,49 +1727,61 @@ snapshots:
     dependencies:
       varint: 5.0.0
 
-  simdle-native@1.3.9(bare-url@2.3.2):
+  simdle-native@1.3.9(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
-      require-addon: 1.2.0(bare-url@2.3.2)
+      b4a: 1.8.1
+      require-addon: 1.2.0(bare-url@2.4.3)
     transitivePeerDependencies:
       - bare-url
       - react-native-b4a
     optional: true
 
-  simdle-universal@1.1.2(bare-url@2.3.2):
+  simdle-universal@1.1.2(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
     optionalDependencies:
-      simdle-native: 1.3.9(bare-url@2.3.2)
+      simdle-native: 1.3.9(bare-url@2.4.3)
     transitivePeerDependencies:
       - bare-url
       - react-native-b4a
 
-  sodium-native@5.0.10(bare-url@2.3.2):
+  sodium-native@5.1.0(bare-events@2.8.3)(bare-url@2.4.3):
     dependencies:
-      require-addon: 1.2.0(bare-url@2.3.2)
-      which-runtime: 1.3.2
+      bare-assert: 1.2.0(bare-events@2.8.3)
+      require-addon: 1.2.0(bare-url@2.4.3)
+      which-runtime: 1.4.0
     transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
       - bare-url
+      - react-native-b4a
 
-  sodium-secretstream@1.2.0(bare-url@2.3.2):
+  sodium-secretstream@1.2.0(bare-events@2.8.3)(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
-      sodium-universal: 5.0.1(bare-url@2.3.2)
+      b4a: 1.8.1
+      sodium-universal: 5.0.1(bare-events@2.8.3)(bare-url@2.4.3)
     transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
       - bare-url
       - react-native-b4a
       - sodium-javascript
 
-  sodium-universal@5.0.1(bare-url@2.3.2):
+  sodium-universal@5.0.1(bare-events@2.8.3)(bare-url@2.4.3):
     dependencies:
-      sodium-native: 5.0.10(bare-url@2.3.2)
+      sodium-native: 5.1.0(bare-events@2.8.3)(bare-url@2.4.3)
     transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - bare-events
       - bare-url
+      - react-native-b4a
 
   source-map-js@1.2.1: {}
 
-  streamx@2.23.0:
+  streamx@2.26.0:
     dependencies:
       events-universal: 1.0.1
       fast-fifo: 1.3.2
@@ -1673,25 +1792,27 @@ snapshots:
 
   sub-encoder@2.1.3:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
       codecs: 3.1.0
     transitivePeerDependencies:
       - react-native-b4a
 
   tailwindcss@4.2.0: {}
 
-  tapable@2.3.0: {}
+  tailwindcss@4.3.0: {}
+
+  tapable@2.3.3: {}
 
   teex@1.0.1:
     dependencies:
-      streamx: 2.23.0
+      streamx: 2.26.0
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
   text-decoder@1.2.7:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
     transitivePeerDependencies:
       - react-native-b4a
 
@@ -1701,18 +1822,18 @@ snapshots:
 
   tiny-buffer-map@1.1.1:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
     transitivePeerDependencies:
       - react-native-b4a
 
   typescript@5.9.3: {}
 
-  udx-native@1.19.2(bare-url@2.3.2):
+  udx-native@1.19.2(bare-url@2.4.3):
     dependencies:
-      b4a: 1.8.0
-      bare-events: 2.8.2
-      require-addon: 1.2.0(bare-url@2.3.2)
-      streamx: 2.23.0
+      b4a: 1.8.1
+      bare-events: 2.8.3
+      require-addon: 1.2.0(bare-url@2.4.3)
+      streamx: 2.26.0
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-url
@@ -1724,26 +1845,26 @@ snapshots:
 
   unslab@1.3.0:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
     transitivePeerDependencies:
       - react-native-b4a
 
-  update-browserslist-db@1.2.3(browserslist@4.28.1):
+  update-browserslist-db@1.2.3(browserslist@4.28.2):
     dependencies:
-      browserslist: 4.28.1
+      browserslist: 4.28.2
       escalade: 3.2.0
       picocolors: 1.1.1
 
   varint@5.0.0: {}
 
-  which-runtime@1.3.2: {}
+  which-runtime@1.4.0: {}
 
-  ws@8.19.0: {}
+  ws@8.21.0: {}
 
   xache@1.2.1: {}
 
   z32@1.1.0:
     dependencies:
-      b4a: 1.8.0
+      b4a: 1.8.1
     transitivePeerDependencies:
       - react-native-b4a

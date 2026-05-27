@@ -17,5 +17,5 @@
     "forceConsistentCasingInFileNames": true,
     "noEmitOnError": false
   },
-  "include": ["bin/**/*.ts", "lib/**/*.ts", "test/**/*.ts", "ui/**/*.ts", "types/**/*.d.ts"]
+  "include": ["bin/**/*.ts", "lib/**/*.ts", "test/**/*.ts", "ui/**/*.ts", "server/**/*.ts", "types/**/*.d.ts"]
 }

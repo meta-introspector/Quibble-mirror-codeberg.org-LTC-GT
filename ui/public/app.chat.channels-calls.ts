@@ -32,6 +32,11 @@ function getVoiceChannelParticipants (channelId: string) {
 
 function renderChannelLists () {
   if (!state.activeRoom) return
+  if (isActiveDmRoom()) {
+    dom.textChannelList.innerHTML = ''
+    dom.voiceChannelList.innerHTML = ''
+    return
+  }
 
   const channels = state.channelsByRoom.get(state.activeRoom) || { text: [], voice: [] }
   const activeText = state.activeTextChannelByRoom.get(state.activeRoom) || 'general'
@@ -48,10 +53,9 @@ function renderChannelLists () {
       const currentRoom = state.activeRoom
       if (!currentRoom) return
       const prevChannel = state.activeTextChannelByRoom.get(currentRoom)
-      if (prevChannel === channel.id && !state.activeDmKey) return
+      if (prevChannel === channel.id) return
 
       state.activeTextChannelByRoom.set(currentRoom, channel.id)
-      state.activeDmKey = null
       state.activeThreadRootId = null
       clearSearchResultsView()
       dom.chatHeaderTitle.textContent = channel.name
@@ -140,8 +144,6 @@ function getVisibleMessagesForActiveTextChannel () {
   return roomMsgs.filter((msg) => {
     if (msg?.sender && msg.type !== 'system' && isSenderBlockedForChannel(activeRoom, activeText, msg.sender)) return false
     if (!messageBelongsToTextChannel(msg, activeText)) return false
-    if (state.activeDmKey) return msg.dmKey === state.activeDmKey
-    if (msg.dmKey) return false
     if (msg.threadRootId) return false
     return true
   })

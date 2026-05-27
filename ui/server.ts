@@ -130,7 +130,7 @@ storageDir = _storageDir
 const { profilePath, loadProfile, saveProfile } = createProfileStore(identity)
 
 // Friends persistence
-const { loadFriends, saveFriend } = createFriendsStore(identity)
+const { loadFriends, saveFriend, removeFriend } = createFriendsStore(identity)
 
 // Room persistence
 const roomsPath = join(identity.dir!, 'rooms.json')
@@ -144,6 +144,9 @@ const { startWatching, stopWatching, cleanupConnection } = createRoomWatcher()
 
 await restorePersistedRooms()
 
+for (const { key, dmRoomKey } of loadFriends()) {
+  if (dmRoomKey) quibble.registerDmRoom(dmRoomKey, key)
+}
 
 _resolveP2PReady!()
 console.log(`  Identity: ${identity.name} (${b4a.toString(identity.publicKey!, 'hex').slice(0, 16)}…)`)
@@ -208,6 +211,7 @@ wss.on('connection', async (ws) => {
       return updated
     },
     saveFriend,
+    removeFriend,
     persistRoom,
     unpersistRoom,
     startWatching: (room, keyHex) => startWatching(room, keyHex, ws),
@@ -285,12 +289,26 @@ quibble.swarm.on('connection', (socket: { on: (event: string, cb: () => void) =>
 })
 
 // Friend message events
-quibble.on('friend-message', (msg: Record<string, unknown>) => {
+quibble.on('friend-message', async (msg: Record<string, unknown>) => {
   if (msg.type === 'friend-accept') {
     const key = String(msg.fromKey)
     const name = String(msg.fromName || '')
-    saveFriend(key, name)
-    broadcast({ type: 'friend-saved', key, name: name || key.slice(0, 8) })
+    const dmRoomLink = msg.dmRoomLink ? String(msg.dmRoomLink) : null
+    const dmEncryptionKey = msg._derivedEncKey ? String(msg._derivedEncKey) : null
+
+    let dmRoomKey: string | undefined
+    if (dmRoomLink) {
+      try {
+        const encryptionKey = dmEncryptionKey ? b4a.from(dmEncryptionKey, 'hex') : null
+        const dmRoom = await quibble.joinRoom(dmRoomLink, { encryptionKey })
+        dmRoomKey = b4a.toString(dmRoom!.key!, 'hex')
+        persistRoom(dmRoomKey, dmRoomLink, dmEncryptionKey)
+        quibble.registerDmRoom(dmRoomKey, key)
+      } catch {}
+    }
+
+    saveFriend(key, name, dmRoomKey)
+    broadcast({ type: 'friend-saved', key, name: name || key.slice(0, 8), dmRoomKey: dmRoomKey ?? null, dmRoomLink: dmRoomLink ?? null })
   } else {
     broadcast({
       type: 'friend-request-received',

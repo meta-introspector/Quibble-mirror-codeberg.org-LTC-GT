@@ -20,6 +20,7 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
         .map((entry: Record<string, unknown>) => ({
           roomKey: String(entry?.roomKey || '').trim(),
           link: String(entry?.link || '').trim(),
+          encryptionKey: entry?.encryptionKey ? String(entry.encryptionKey).trim() : null,
           addedAt: Number(entry?.addedAt) || Date.now()
         }))
         .filter((entry: { roomKey: string; link: string }) => entry.roomKey && entry.link)
@@ -28,8 +29,8 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
     }
   }
 
-  function savePersistedRooms (rooms: { roomKey?: string; link?: string; addedAt?: number }[]) {
-    const clean: { roomKey: string; link: string; addedAt: number }[] = []
+  function savePersistedRooms (rooms: { roomKey?: string; link?: string; encryptionKey?: string | null; addedAt?: number }[]) {
+    const clean: { roomKey: string; link: string; encryptionKey: string | null; addedAt: number }[] = []
     const seen = new Set<string>()
     for (const entry of rooms) {
       const roomKey = String(entry?.roomKey || '').trim()
@@ -38,12 +39,12 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
       const dedupeKey = `${roomKey}:${link}`
       if (seen.has(dedupeKey)) continue
       seen.add(dedupeKey)
-      clean.push({ roomKey, link, addedAt: Number(entry?.addedAt) || Date.now() })
+      clean.push({ roomKey, link, encryptionKey: entry.encryptionKey ?? null, addedAt: Number(entry?.addedAt) || Date.now() })
     }
     writeFileSync(roomsPath, JSON.stringify({ rooms: clean }, null, 2))
   }
 
-  function persistRoom (roomKey: string, link: string) {
+  function persistRoom (roomKey: string, link: string, encryptionKey?: string | null) {
     const key = String(roomKey || '').trim()
     const invite = String(link || '').trim()
     if (!key || !invite) return
@@ -51,9 +52,9 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
     const rooms = loadPersistedRooms()
     const idx = rooms.findIndex((entry: { roomKey: string; link: string }) => entry.roomKey === key || entry.link === invite)
     if (idx >= 0) {
-      rooms[idx] = { ...rooms[idx], roomKey: key, link: invite, addedAt: rooms[idx].addedAt || Date.now() }
+      rooms[idx] = { ...rooms[idx], roomKey: key, link: invite, encryptionKey: encryptionKey ?? rooms[idx].encryptionKey ?? null, addedAt: rooms[idx].addedAt || Date.now() }
     } else {
-      rooms.push({ roomKey: key, link: invite, addedAt: Date.now() })
+      rooms.push({ roomKey: key, link: invite, encryptionKey: encryptionKey ?? null, addedAt: Date.now() })
     }
     savePersistedRooms(rooms)
   }
@@ -79,9 +80,10 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
     const restored = []
     for (const entry of persisted) {
       try {
-        const room = (await quibble.joinRoom(entry.link))!
+        const encryptionKey = entry.encryptionKey ? b4a.from(entry.encryptionKey, 'hex') : null
+        const room = (await quibble.joinRoom(entry.link, { encryptionKey }))!
         const roomKey = b4a.toString(room.key!, 'hex')
-        restored.push({ roomKey, link: room.inviteLink!, addedAt: entry.addedAt || Date.now() })
+        restored.push({ roomKey, link: room.inviteLink!, encryptionKey: entry.encryptionKey ?? null, addedAt: entry.addedAt || Date.now() })
       } catch (err) {
         console.warn(`Skipping persisted room ${entry.roomKey}: ${(err as Error).message}`)
       }

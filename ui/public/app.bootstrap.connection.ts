@@ -340,8 +340,10 @@ interface ServerEnvelope {
   fromKey?: string
   fromName?: string
   timestamp?: number
-  friends?: { key: string; name: string }[]
+  friends?: { key: string; name: string; dmRoomKey?: string }[]
   key?: string
+  dmRoomKey?: string | null
+  dmRoomLink?: string | null
 }
 
 function send (msg: { type?: string; [key: string]: unknown }) {
@@ -451,19 +453,38 @@ function handleServerMessage (msg: ServerEnvelope) {
     case 'friends-list':
       if (!Array.isArray(msg.friends)) break
       for (const f of msg.friends) {
-        if (f?.key && f?.name) state.friends.set(String(f.key), { name: String(f.name) })
+        if (f?.key && f?.name) {
+          state.friends.set(String(f.key), {
+            name: String(f.name),
+            ...(f.dmRoomKey ? { dmRoomKey: String(f.dmRoomKey) } : {})
+          })
+        }
       }
       renderFriendsHome()
       break
 
-    case 'friend-saved':
+    case 'friend-saved': {
       if (!msg.key) break
-      state.friends.set(String(msg.key), { name: String(msg.name || msg.key) })
-      state.friendRequests.delete(String(msg.key))
-      openDmWithFriend(String(msg.key), String(msg.name || ''))
+      const savedKey = String(msg.key)
+      const savedName = String(msg.name || msg.key)
+      const savedDmRoomKey = msg.dmRoomKey ? String(msg.dmRoomKey) : undefined
+      const savedDmRoomLink = msg.dmRoomLink ? String(msg.dmRoomLink) : undefined
+
+      // Update friends state BEFORE addRoom so renderServerList filters out the DM room immediately
+      state.friends.set(savedKey, { name: savedName, ...(savedDmRoomKey ? { dmRoomKey: savedDmRoomKey } : {}) })
+      state.friendRequests.delete(savedKey)
+
+      if (savedDmRoomKey && savedDmRoomLink) {
+        addRoom(savedDmRoomKey, savedDmRoomLink, { writable: true })
+        send({ type: 'watch-room', roomKey: savedDmRoomKey })
+        requestRoomHistory(savedDmRoomKey, { count: 100 })
+      }
+
+      openDmWithFriend(savedKey)
       renderFriendsHome()
       updateMemberList?.()
       break
+    }
 
     case 'friend-request-received':
       if (!msg.fromKey) break
@@ -471,12 +492,18 @@ function handleServerMessage (msg: ServerEnvelope) {
       renderFriendsHome()
       break
 
-    case 'friend-accept-received':
-      if (!msg.fromKey) break
-      state.friends.set(String(msg.fromKey), { name: String(msg.fromName || msg.fromKey) })
-      state.friendRequests.delete(String(msg.fromKey))
+    case 'friend-removed': {
+      if (!msg.key) break
+      const removedKey = String(msg.key)
+      const removedFriend = state.friends.get(removedKey)
+      state.friends.delete(removedKey)
+      if (removedFriend?.dmRoomKey) {
+        removeRoomLocal(removedFriend.dmRoomKey, { navigateHome: state.activeRoom === removedFriend.dmRoomKey })
+      }
       renderFriendsHome()
+      updateMemberList?.()
       break
+    }
 
     case 'room-info':
       if (!msg.roomKey || !msg.link) break

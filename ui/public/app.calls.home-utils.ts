@@ -99,9 +99,7 @@ dom.btnSendThread?.addEventListener('click', () => {
     roomKey: state.activeRoom,
     channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general',
     text,
-    threadRootId: state.activeThreadRootId,
-    dmKey: state.activeDmKey,
-    dmParticipants: getActiveDmParticipants()
+    threadRootId: state.activeThreadRootId
   })
   dom.threadInput.value = ''
 })
@@ -292,7 +290,7 @@ function renderFriendsHome () {
     const row = document.createElement('div')
     row.className = 'bg-quibble-bg rounded px-2 py-2 flex items-center gap-2'
     row.innerHTML = `<span class="flex-1 truncate">${esc(friend.name || key.slice(0, 8))}</span><button class="dm px-2 py-0.5 rounded bg-quibble-blurple text-white text-xs">DM</button>`
-    row.querySelector('.dm')?.addEventListener('click', () => openDmWithFriend(key, friend.name))
+    row.querySelector('.dm')?.addEventListener('click', () => openDmWithFriend(key))
     dom.friendList.appendChild(row)
   }
 
@@ -304,28 +302,13 @@ function renderFriendsHome () {
   }
 }
 
-function openDmWithFriend (friendKey: string, friendName: string | undefined) {
-  if (!state.activeRoom) return
-  state.activeSearchChannelId = null
-  state.activeDmKey = getDmKey(state.identity?.publicKey, friendKey)
-  state.activeThreadRootId = null
-  clearSearchResultsView?.({ clearInput: true })
-  dom.chatHeaderTitle.textContent = `@${friendName || friendKey.slice(0, 8)}`
-  dom.messageInput.placeholder = `Message @${friendName || 'friend'}`
-  renderMessages()
-  renderPinnedBar()
-  closeThreadPanel()
-  updateHeaderActionVisibility?.()
-}
+function openDmWithFriend (friendKey: string) {
+  const friend = state.friends.get(friendKey)
+  const dmRoomKey = friend?.dmRoomKey
 
-function getDmKey (a: unknown, b: unknown) {
-  return [String(a || ''), String(b || '')].sort().join(':')
-}
-
-function getActiveDmParticipants () {
-  if (!state.activeDmKey) return null
-  const parts = state.activeDmKey.split(':').filter(Boolean)
-  return parts.length === 2 ? parts : null
+  if (dmRoomKey && state.rooms.has(dmRoomKey)) {
+    selectRoom(dmRoomKey)
+  }
 }
 
 function updateSecurityStatus () {
@@ -395,7 +378,8 @@ updateGlobalMediaButtons()
 
 function scrollToBottom () {
   requestAnimationFrame(() => {
-    dom.messagesScroll.scrollTop = dom.messagesScroll.scrollHeight
+    const el = getScrollContainer()
+    el.scrollTop = el.scrollHeight
   })
 }
 
@@ -593,7 +577,7 @@ dom.btnPasteFriendLink?.addEventListener('click', async () => {
   }
   if (state.friends.has(friendKey)) {
     appAlert('You are already friends with this user.', { title: 'Already Friends' })
-    openDmWithFriend(friendKey, state.friends.get(friendKey)?.name)
+    openDmWithFriend(friendKey)
     return
   }
 

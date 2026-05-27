@@ -265,42 +265,61 @@ function handleRoomDisband (roomKey: string, msg: ClientMessage) {
 }
 
 function selectRoom (keyHex: string) {
-  if (state.activeRoom === keyHex && !state.activeDmKey) {
-    // Already on this room with no DM active – ensure UI is synced
+  if (state.activeRoom === keyHex) {
     renderServerList()
     return
   }
 
   state.activeRoom = keyHex
-  state.activeDmKey = null
   state.activeSearchChannelId = null
   state.activeThreadRootId = null
   const room = state.rooms.get(keyHex)
   if (!room) return
 
-  dom.roomTitle.textContent = room.name
   dom.noRoomSelected.classList.add('hidden')
-  dom.channelItems.classList.remove('hidden')
-  dom.btnInvite.classList.remove('hidden')
-
   dom.welcomeState.classList.add('hidden')
-  dom.chatArea.classList.remove('hidden')
-
-  // Validate active text channel exists; fall back to 'general'
-  const channels = state.channelsByRoom.get(keyHex) || { text: [{ id: 'general', name: 'general' }], voice: [] }
-  let textId = state.activeTextChannelByRoom.get(keyHex) || 'general'
-  if (!channels.text.some((c) => c.id === textId)) {
-    textId = channels.text[0]?.id || 'general'
-    state.activeTextChannelByRoom.set(keyHex, textId)
-  }
-
-  const channel = getChannelById(keyHex, 'text', textId)
-  dom.chatHeaderTitle.textContent = channel?.name || 'general'
-  dom.chatHeaderDesc.textContent = textId === 'general'
-    ? `${room.name} channel`
-    : `#${channel?.name || 'general'}`
-  dom.messageInput.placeholder = `Message #${channel?.name || 'general'}`
+  dom.messageComposer.classList.remove('hidden')
   clearSearchResultsView({ clearInput: true })
+
+  const dmFriend = getActiveDmRoomFriend()
+  if (dmFriend) {
+    const displayName = dmFriend.name || dmFriend.key.slice(0, 8)
+    const initial = displayName.charAt(0).toUpperCase()
+
+    dom.chatArea.classList.add('hidden')
+    dom.dmArea.classList.remove('hidden')
+
+    dom.roomTitle.textContent = `@${displayName}`
+    dom.channelItems.classList.add('hidden')
+    dom.btnInvite.classList.add('hidden')
+    dom.chatHeaderTitle.textContent = `@${displayName}`
+    dom.chatHeaderDesc.textContent = 'Direct Message'
+    dom.messageInput.placeholder = `Message @${displayName}`
+
+    if (dom.dmWelcomeAvatar) dom.dmWelcomeAvatar.textContent = initial
+    if (dom.dmWelcomeName) dom.dmWelcomeName.textContent = `@${displayName}`
+    if (dom.dmWelcomeDesc) dom.dmWelcomeDesc.textContent = `This is the beginning of your direct message history with @${displayName}.`
+  } else {
+    dom.dmArea.classList.add('hidden')
+    dom.chatArea.classList.remove('hidden')
+
+    dom.roomTitle.textContent = room.name
+    dom.channelItems.classList.remove('hidden')
+    dom.btnInvite.classList.remove('hidden')
+
+    const channels = state.channelsByRoom.get(keyHex) || { text: [{ id: 'general', name: 'general' }], voice: [] }
+    let textId = state.activeTextChannelByRoom.get(keyHex) || 'general'
+    if (!channels.text.some((c) => c.id === textId)) {
+      textId = channels.text[0]?.id || 'general'
+      state.activeTextChannelByRoom.set(keyHex, textId)
+    }
+    const channel = getChannelById(keyHex, 'text', textId)
+    dom.chatHeaderTitle.textContent = channel?.name || 'general'
+    dom.chatHeaderDesc.textContent = textId === 'general'
+      ? `${room.name} channel`
+      : `#${channel?.name || 'general'}`
+    dom.messageInput.placeholder = `Message #${channel?.name || 'general'}`
+  }
 
   if (state.membersVisible) dom.membersSidebar.classList.remove('hidden')
 
@@ -323,10 +342,26 @@ function selectRoom (keyHex: string) {
   ensureUsernameUniquenessForRoom(keyHex)
 }
 
+function isActiveDmRoom (): boolean {
+  if (!state.activeRoom) return false
+  return [...state.friends.values()].some(f => f.dmRoomKey === state.activeRoom)
+}
+
+function getActiveDmRoomFriend (): { key: string; name: string } | null {
+  if (!state.activeRoom) return null
+  for (const [key, friend] of state.friends) {
+    if (friend.dmRoomKey === state.activeRoom) return { key, name: friend.name }
+  }
+  return null
+}
+
 function renderServerList () {
   dom.serverList.innerHTML = ''
 
+  const dmRoomKeys = new Set([...state.friends.values()].map(f => f.dmRoomKey).filter(Boolean))
+
   for (const [keyHex, room] of state.rooms) {
+    if (dmRoomKeys.has(keyHex)) continue
     const initial = (room.name || 'R').charAt(0).toUpperCase()
     const iconEmoji = room.iconEmoji || pickDefaultRoomEmoji(keyHex)
     const iconMarkup = room.iconImage
@@ -360,17 +395,26 @@ function clearUnread (roomKey: string) {
   if (dot) dot.classList.add('hidden')
 }
 
+function getMessagesContainer () {
+  return isActiveDmRoom() ? dom.dmMessages : dom.messages
+}
+
+function getScrollContainer () {
+  return isActiveDmRoom() ? dom.dmMessagesScroll : dom.messagesScroll
+}
+
 function renderMessages () {
   closeReactionPicker()
-  updateRoomWelcomeBanner()
-  dom.messages.innerHTML = ''
+  if (!isActiveDmRoom()) updateRoomWelcomeBanner()
+  const container = getMessagesContainer()
+  container.innerHTML = ''
   const msgs = getVisibleMessagesForActiveTextChannel()
   let lastGroupableSender = null
   let lastGroupableTs = 0
 
   for (const msg of msgs) {
     const el = createMessageEl(msg, lastGroupableSender, lastGroupableTs)
-    if (el) dom.messages.appendChild(el)
+    if (el) container.appendChild(el)
     if (isGroupableMessage(msg)) {
       lastGroupableSender = msg.sender
       lastGroupableTs = msg.timestamp
@@ -404,14 +448,12 @@ function appendMessage (msg: ClientMessage) {
   if (!state.activeRoom) return
   const activeText = state.activeTextChannelByRoom.get(state.activeRoom) || 'general'
   if (!messageBelongsToTextChannel(msg, activeText)) return
-  if (state.activeDmKey && msg.dmKey !== state.activeDmKey) return
-  if (!state.activeDmKey && msg.dmKey) return
   if (msg.threadRootId) return
 
   const visible = getVisibleMessagesForActiveTextChannel()
   const prev = getPreviousGroupableMessage(visible, visible.length - 2)
   const el = createMessageEl(msg, prev?.sender || null, prev?.timestamp || 0)
-  if (el) dom.messages.appendChild(el)
+  if (el) getMessagesContainer().appendChild(el)
 }
 
 function isGroupableMessage (msg: ClientMessage) {
@@ -761,15 +803,16 @@ document.fonts?.ready
   })
   .catch(() => {})
 
-dom.messagesScroll?.addEventListener('scroll', () => {
+function onMessagesScroll (el: HTMLElement) {
   if (!state.activeRoom) return
-  if (dom.messagesScroll.scrollTop > 120) return
-
+  if (el.scrollTop > 120) return
   const cursor = state.historyCursorByRoom.get(state.activeRoom)
   if (cursor == null) return
-
   requestRoomHistory(state.activeRoom, { count: 100, beforeSeq: cursor as number })
-})
+}
+
+dom.messagesScroll?.addEventListener('scroll', () => onMessagesScroll(dom.messagesScroll))
+dom.dmMessagesScroll?.addEventListener('scroll', () => onMessagesScroll(dom.dmMessagesScroll))
 
 function sendMessage () {
   const text = dom.messageInput.value.trim()
@@ -780,15 +823,11 @@ function sendMessage () {
     return
   }
 
-  const dmParticipants = getActiveDmParticipants()
-
   send({
     type: 'send-message',
     roomKey: state.activeRoom,
     channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general',
-    text,
-    dmKey: state.activeDmKey,
-    dmParticipants
+    text
   })
 
   dom.messageInput.value = ''
@@ -801,13 +840,10 @@ dom.fileInput.addEventListener('change', async (e: Event) => {
   if (!file || !state.activeRoom) return
 
   const dataBase64 = await fileToBase64(file)
-  const dmParticipants = getActiveDmParticipants()
   send({
     type: 'upload-file',
     roomKey: state.activeRoom,
     channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general',
-    dmKey: state.activeDmKey,
-    dmParticipants,
     fileName: file.name,
     mimeType: file.type || 'application/octet-stream',
     dataBase64

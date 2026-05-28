@@ -296,6 +296,8 @@ quibble.on('friend-message', async (msg: Record<string, unknown>) => {
     const dmRoomLink = msg.dmRoomLink ? String(msg.dmRoomLink) : null
     const dmEncryptionKey = msg._derivedEncKey ? String(msg._derivedEncKey) : null
 
+    console.log('[friend-accept] from:', key.slice(0, 8), 'dmRoomLink:', dmRoomLink ? dmRoomLink.slice(0, 32) + '…' : null, '_derivedEncKey:', dmEncryptionKey ? 'set' : 'null')
+
     let dmRoomKey: string | undefined
     if (dmRoomLink) {
       try {
@@ -304,7 +306,10 @@ quibble.on('friend-message', async (msg: Record<string, unknown>) => {
         dmRoomKey = b4a.toString(dmRoom!.key!, 'hex')
         persistRoom(dmRoomKey, dmRoomLink, dmEncryptionKey)
         quibble.registerDmRoom(dmRoomKey, key)
-      } catch {}
+        console.log('[friend-accept] joined DM room:', dmRoomKey.slice(0, 8))
+      } catch (err) {
+        console.error('[friend-accept] joinRoom failed:', (err as Error).message)
+      }
     }
 
     saveFriend(key, name, dmRoomKey)

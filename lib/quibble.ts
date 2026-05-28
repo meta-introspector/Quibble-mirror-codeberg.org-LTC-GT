@@ -355,14 +355,10 @@ export class Quibble extends EventEmitter {
     channel.open()
     this._friendChannelsBySocket.set(socket, channel)
 
-    // Only flush pending messages addressed to this socket's known identity
-    const socketIdentity = this._socketToFriendIdentity.get(socket)
-    if (socketIdentity) {
-      const pending = this._pendingFriendMessages.get(socketIdentity)
-      if (pending) {
-        for (const buf of pending) {
-          try { channel.messages[0].send(buf) } catch {}
-        }
+    // Flush all pending friend messages to every new peer — encryption handles access control
+    for (const pending of this._pendingFriendMessages.values()) {
+      for (const buf of pending) {
+        try { channel.messages[0].send(buf) } catch {}
       }
     }
   }
@@ -430,12 +426,10 @@ export class Quibble extends EventEmitter {
     const topicHex = b4a.toString(crypto.discoveryKey(targetPk), 'hex')
     this._inboxTopicToIdentity.set(topicHex, targetKeyHex)
 
-    // Send only to sockets we have positively identified as belonging to this identity
-    for (const [socket, identityKey] of this._socketToFriendIdentity) {
-      if (identityKey === targetKeyHex) {
-        const channel = this._friendChannelsBySocket.get(socket)
-        if (channel) try { channel.messages[0].send(buf) } catch {}
-      }
+    // Broadcast to all peers with a friend channel open — crypto_box ensures only
+    // the intended recipient can decrypt; everyone else gets a failed open and drops it
+    for (const channel of this._friendChannelsBySocket.values()) {
+      try { channel.messages[0].send(buf) } catch {}
     }
 
     this.swarm.join(crypto.discoveryKey(targetPk), { server: false, client: true })

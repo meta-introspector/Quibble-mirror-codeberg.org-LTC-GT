@@ -260,9 +260,13 @@ function renderFriendsHome () {
   for (const [key, req] of incomingRequests) {
     const row = document.createElement('div')
     row.className = 'bg-quibble-bg rounded px-2 py-2 flex items-center gap-2'
-    row.innerHTML = `<span class="flex-1 truncate">${esc(req.name)}</span><button class="accept px-2 py-0.5 rounded bg-quibble-green text-white text-xs">Accept</button>`
+    row.innerHTML = `<span class="flex-1 truncate">${esc(req.name)}</span><button class="decline px-2 py-0.5 rounded bg-quibble-bg border border-quibble-divider text-quibble-text-m text-xs">Decline</button><button class="accept px-2 py-0.5 rounded bg-quibble-green text-white text-xs">Accept</button>`
     row.querySelector('.accept')?.addEventListener('click', () => {
       send({ type: 'friend-accept', targetKey: key, targetName: req.name })
+      state.friendRequests.delete(key)
+      renderFriendsHome()
+    })
+    row.querySelector('.decline')?.addEventListener('click', () => {
       state.friendRequests.delete(key)
       renderFriendsHome()
     })

@@ -29,10 +29,9 @@ export async function handleSendMessage (ctx: PipelineContext) {
   }
 
   const channelId = String(msg.channelId || 'general')
-  const dmKey = msg.dmKey ? String(msg.dmKey) : null
   const senderHex = b4a.toString(identity.publicKey, 'hex')
 
-  const moderationError = await getModerationError(room, senderHex, dmKey ? null : channelId)
+  const moderationError = await getModerationError(room, senderHex, channelId)
   if (moderationError) {
     ws.send(JSON.stringify({ type: 'error', message: moderationError }))
     return
@@ -44,12 +43,8 @@ export async function handleSendMessage (ctx: PipelineContext) {
     return
   }
 
-  const chatMsg: TextMessage & { channelId?: string; threadRootId?: string; dmKey?: string; dmParticipants?: string[] } = { ...textMsg(String(msg.text || ''), identity), channelId }
+  const chatMsg: TextMessage & { channelId?: string; threadRootId?: string } = { ...textMsg(String(msg.text || ''), identity), channelId }
   if (msg.threadRootId) chatMsg.threadRootId = String(msg.threadRootId)
-  if (msg.dmKey) chatMsg.dmKey = String(msg.dmKey)
-  if (msg.dmParticipants && Array.isArray(msg.dmParticipants)) {
-    chatMsg.dmParticipants = (msg.dmParticipants as unknown[]).map((v: unknown) => String(v)).filter(Boolean)
-  }
   await room.append(chatMsg)
 }
 
@@ -182,10 +177,9 @@ export async function handleUploadFile (ctx: PipelineContext) {
   if (!room || !msg.fileName || !msg.dataBase64) return
 
   const channelId = String(msg.channelId || 'general')
-  const dmKey = msg.dmKey ? String(msg.dmKey) : null
   const senderHex = b4a.toString(identity.publicKey, 'hex')
 
-  const moderationError = await getModerationError(room, senderHex, dmKey ? null : channelId)
+  const moderationError = await getModerationError(room, senderHex, channelId)
   if (moderationError) {
     ws.send(JSON.stringify({ type: 'error', message: moderationError }))
     return
@@ -205,9 +199,7 @@ export async function handleUploadFile (ctx: PipelineContext) {
   try {
     await sendFile(tempPath, quibble.store, room, identity, {
       channelId,
-      threadRootId: msg.threadRootId ? String(msg.threadRootId) : undefined,
-      dmKey: msg.dmKey ? String(msg.dmKey) : undefined,
-      dmParticipants: Array.isArray(msg.dmParticipants) ? (msg.dmParticipants as unknown[]).map((v: unknown) => String(v)).filter(Boolean) : undefined
+      threadRootId: msg.threadRootId ? String(msg.threadRootId) : undefined
     })
   } finally {
     try { unlinkSync(tempPath) } catch {}

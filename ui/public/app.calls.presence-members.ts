@@ -777,7 +777,7 @@ function createMemberEl ({ key, name, avatar, isOnline, isAway = false, isSelf, 
   })
   div.querySelector('.dm-btn')?.addEventListener('click', () => {
     if (!key) return
-    openDmWithFriend(key, name)
+    openDmWithFriend(key)
   })
 
   return div
@@ -796,13 +796,14 @@ dom.btnHome.addEventListener('click', () => {
   dom.btnInvite.classList.add('hidden')
   dom.welcomeState.classList.remove('hidden')
   dom.chatArea.classList.add('hidden')
+  dom.dmArea.classList.add('hidden')
+  dom.messageComposer.classList.add('hidden')
   dom.membersSidebar.classList.add('hidden')
   dom.emojiPicker.classList.add('hidden')
   dom.pinnedBar?.classList.add('hidden')
   if (dom.callEventFeed) dom.callEventFeed.innerHTML = ''
   dom.adminModal?.classList.add('hidden')
   closeUsernameConflictModal()
-  state.activeDmKey = null
   clearSearchResultsView?.({ clearInput: true })
   closeThreadPanel()
   renderFriendsHome()

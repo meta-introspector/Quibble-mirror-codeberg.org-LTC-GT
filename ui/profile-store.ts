@@ -25,7 +25,6 @@ export function createProfileStore(identity: Identity) {
           avatar: saved.avatar || null,
           presenceStatus: normalizePresenceStatus(saved.presenceStatus),
           setupDone: Boolean(saved.setupDone),
-          friendRoomKey: saved.friendRoomKey || null,
         };
       }
     } catch {}
@@ -38,7 +37,6 @@ export function createProfileStore(identity: Identity) {
       avatar: null,
       presenceStatus: "active",
       setupDone: false,
-      friendRoomKey: null as string | null,
     };
   }
 
@@ -49,7 +47,6 @@ export function createProfileStore(identity: Identity) {
       avatar: string | null;
       presenceStatus: string;
       setupDone: boolean;
-      friendRoomKey: string | null;
     }> | null,
   ) {
     const existing = loadProfile();

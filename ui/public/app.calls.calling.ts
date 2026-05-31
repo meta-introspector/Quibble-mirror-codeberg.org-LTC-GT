@@ -75,7 +75,6 @@ function sendCallSignal (payload: Record<string, unknown>) {
     type: 'call-signal',
     roomKey: state.activeCall?.roomKey,
     channelId: state.activeCall?.channelId,
-    dmKey: state.activeCall?.dmKey || null,
     callId: state.activeCall?.id,
     signal: payload
   })
@@ -283,32 +282,24 @@ function resolveCallScope (opts: { inlineChannelUi?: boolean; channelId?: string
   if (!roomKey) return null
 
   const inlineVoice = Boolean(opts.inlineChannelUi)
-  const scope = inlineVoice ? 'voice' : (state.activeDmKey ? 'dm' : 'text')
+  const scope = inlineVoice ? 'voice' : 'text'
 
   if (scope === 'voice') {
     const channelId = opts.channelId || state.activeVoiceChannelByRoom.get(roomKey) || 'voice-general'
-    return { scope, roomKey, channelId, dmKey: null, dmParticipants: null }
+    return { scope, roomKey, channelId }
   }
 
   const channelId = state.activeTextChannelByRoom.get(roomKey) || 'general'
-  const dmKey = scope === 'dm' ? state.activeDmKey : null
-  const dmParticipants = scope === 'dm' ? (getActiveDmParticipants?.() || null) : null
-  return { scope, roomKey, channelId, dmKey, dmParticipants }
+  return { scope, roomKey, channelId }
 }
 
 function callMatchesCurrentView (data: Record<string, unknown> | null | undefined, roomKey: string) {
   if (!state.activeRoom || state.activeRoom !== roomKey) return false
 
-  const dmKey = data?.dmKey ? String(data.dmKey) : null
-  const activeDmKey = state.activeDmKey ? String(state.activeDmKey) : null
-  if (dmKey !== activeDmKey) return false
-
-  if (!dmKey) {
-    const channelId = String(data?.channelId || 'general')
-    const activeText  = String(state.activeTextChannelByRoom.get(state.activeRoom) || 'general')
-    const activeVoice = String(state.activeVoiceChannelByRoom.get(state.activeRoom) || 'voice-general')
-    if (channelId !== activeText && channelId !== activeVoice) return false
-  }
+  const channelId = String(data?.channelId || 'general')
+  const activeText  = String(state.activeTextChannelByRoom.get(state.activeRoom) || 'general')
+  const activeVoice = String(state.activeVoiceChannelByRoom.get(state.activeRoom) || 'voice-general')
+  if (channelId !== activeText && channelId !== activeVoice) return false
 
   return true
 }
@@ -317,15 +308,10 @@ function callMatchesActiveCallScope (data: Record<string, unknown> | null | unde
   if (!state.activeCall) return false
   if (String(data?.callId || '') !== String(state.activeCall.id || '')) return false
 
-  const activeDmKey  = state.activeCall.dmKey ? String(state.activeCall.dmKey) : null
-  const incomingDmKey = data?.dmKey ? String(data.dmKey) : null
-  if (activeDmKey !== incomingDmKey) return false
-
   return String(data?.channelId || 'general') === String(state.activeCall.channelId || 'general')
 }
 
-function getCallScopeLabel (scope: { dmKey?: string | null; scope?: string; roomKey?: string; channelId?: string }) {
-  if (scope?.dmKey) return 'this DM'
+function getCallScopeLabel (scope: { scope?: string; roomKey?: string; channelId?: string }) {
   const roomKey = String(scope.roomKey || '')
   const channelId = String(scope.channelId || '')
   if (scope?.scope === 'voice') {
@@ -405,12 +391,12 @@ async function requestCallMedia (mode: string) {
 
 /* ─── Call lifecycle ───────────────────────────────────────────────── */
 
-async function startCall (mode: string, options: { inlineChannelUi?: boolean; channelId?: string; dmKey?: string; dmParticipants?: string[] } = {}) {
+async function startCall (mode: string, options: { inlineChannelUi?: boolean; channelId?: string } = {}) {
   const scope = resolveCallScope(options)
   if (!scope) return
   if (state.activeCall) await endCall(true)
 
-  if (isCurrentUserBannedFromRoom(scope.roomKey) || (!scope.dmKey && isCurrentUserKickedFromChannel(scope.roomKey, scope.channelId))) {
+  if (isCurrentUserBannedFromRoom(scope.roomKey) || isCurrentUserKickedFromChannel(scope.roomKey, scope.channelId)) {
     await appAlert('You cannot join this channel.', { title: 'Access blocked' })
     return
   }
@@ -419,7 +405,7 @@ async function startCall (mode: string, options: { inlineChannelUi?: boolean; ch
   const stream = await requestCallMedia(mode)
   if (!stream) return
 
-  state.activeCall = { id: callId, mode, roomKey: scope.roomKey, channelId: scope.channelId, dmKey: scope.dmKey, scope: scope.scope }
+  state.activeCall = { id: callId, mode, roomKey: scope.roomKey, channelId: scope.channelId, scope: scope.scope }
   state.localCallStream = stream
 
   const inlineChannelUi = Boolean(options.inlineChannelUi) && mode === 'voice'
@@ -439,28 +425,24 @@ async function startCall (mode: string, options: { inlineChannelUi?: boolean; ch
     roomKey: scope.roomKey,
     scope: scope.scope,
     channelId: scope.channelId,
-    dmKey: scope.dmKey,
-    dmParticipants: scope.dmParticipants,
     callId,
     mode,
     peerId: getLocalPeerId()
   })
 }
 
-async function joinCall (callId: string, mode: string, channelId: string, options: { scope?: string; inlineChannelUi?: boolean; dmKey?: string | null; dmParticipants?: string[] | null; peerId?: string | null } = {}) {
+async function joinCall (callId: string, mode: string, channelId: string, options: { scope?: string; inlineChannelUi?: boolean; peerId?: string | null } = {}) {
   stopRingtoneLoop()
   const stream = await requestCallMedia(mode)
   if (!stream || !state.activeRoom) return
 
   const scope = {
-    scope: options.scope || (options.dmKey ? 'dm' : (options.inlineChannelUi ? 'voice' : 'text')),
+    scope: options.scope || (options.inlineChannelUi ? 'voice' : 'text'),
     roomKey: state.activeRoom,
-    channelId: channelId || state.activeTextChannelByRoom.get(state.activeRoom) || 'general',
-    dmKey: options.dmKey || null,
-    dmParticipants: Array.isArray(options.dmParticipants) ? options.dmParticipants : null
+    channelId: channelId || state.activeTextChannelByRoom.get(state.activeRoom) || 'general'
   }
 
-  state.activeCall = { id: callId, mode, roomKey: scope.roomKey, channelId: scope.channelId, dmKey: scope.dmKey, scope: scope.scope }
+  state.activeCall = { id: callId, mode, roomKey: scope.roomKey, channelId: scope.channelId, scope: scope.scope }
   state.localCallStream = stream
   if (scope.scope === 'voice') state.activeVoiceChannelByRoom.set(state.activeRoom, scope.channelId)
 
@@ -481,8 +463,6 @@ async function joinCall (callId: string, mode: string, channelId: string, option
     roomKey: scope.roomKey,
     scope: scope.scope,
     channelId: scope.channelId,
-    dmKey: scope.dmKey,
-    dmParticipants: scope.dmParticipants,
     callId,
     mode,
     peerId: getLocalPeerId()
@@ -514,11 +494,9 @@ async function onIncomingCallStart (msg: ClientMessage, roomKey: string) {
   const channelId = String(data.channelId || 'general')
   const starterPeerId = data.peerId ? String(data.peerId) : null
   const scope = {
-    scope: String(data.scope || (data.dmKey ? 'dm' : 'text')),
+    scope: String(data.scope || 'text'),
     roomKey,
-    channelId,
-    dmKey: data.dmKey ? String(data.dmKey) : null,
-    dmParticipants: Array.isArray(data.dmParticipants) ? data.dmParticipants.map((entry) => String(entry)) : null
+    channelId
   }
   if (!callId) return
 
@@ -531,7 +509,7 @@ async function onIncomingCallStart (msg: ClientMessage, roomKey: string) {
   stopRingtoneLoop()
   if (!ok) return
 
-  joinCall(callId, mode, channelId, Object.assign({}, scope, { peerId: starterPeerId }))
+  joinCall(callId, mode, channelId, { scope: scope.scope, peerId: starterPeerId })
 }
 
 async function onIncomingCallJoin (msg: ClientMessage, roomKey: string) {
@@ -602,7 +580,6 @@ async function endCall (notifyRemote: boolean) {
       type: 'end-call',
       roomKey: state.activeCall.roomKey,
       channelId: state.activeCall.channelId,
-      dmKey: state.activeCall.dmKey || null,
       callId: state.activeCall.id
     })
   }

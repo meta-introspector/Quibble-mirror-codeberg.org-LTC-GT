@@ -1,96 +1,54 @@
 import b4a from 'b4a'
-import { systemMsg } from '../../lib/messages.js'
-import { getModerationError } from '../helpers.js'
+import { deriveDmEncryptionKey } from '../../lib/quibble.js'
 import type { PipelineContext } from './context.js'
 
-export async function handleFriendRequest (ctx: PipelineContext) {
-  const { ws, quibble, identity, msg } = ctx
+export async function handleRemoveFriend (ctx: PipelineContext) {
+  const { ws, quibble, removeFriend, unpersistRoom, msg } = ctx
+  const targetKey = String(msg.targetKey || '').trim()
+  if (!targetKey) return
 
-  const room = quibble.rooms.get(String(msg.roomKey || ''))
-  if (!room || !msg.targetKey) return
+  const removed = removeFriend(targetKey)
+  if (!removed) return
 
-  const senderHex = b4a.toString(identity.publicKey, 'hex')
-  const moderationError = await getModerationError(room, senderHex)
-  if (moderationError) {
-    ws.send(JSON.stringify({ type: 'error', message: moderationError }))
-    return
+  if (removed.dmRoomKey) {
+    quibble._dmRoomFriends.delete(removed.dmRoomKey)
+    unpersistRoom(removed.dmRoomKey)
+    await quibble.leaveRoom(removed.dmRoomKey).catch(() => {})
   }
 
-  await room.append(systemMsg('friend-request', {
-    targetKey: String(msg.targetKey),
-    targetName: String(msg.targetName || ''),
-    fromKey: senderHex
-  }, identity))
+  ws.send(JSON.stringify({ type: 'friend-removed', key: targetKey }))
+}
+
+export function handleFriendRequest (ctx: PipelineContext) {
+  const { quibble, identity, msg } = ctx
+  const targetKey = String(msg.targetKey || '').trim()
+  if (!targetKey) return
+  quibble.sendFriendRequest(targetKey, identity.name)
 }
 
 export async function handleFriendAccept (ctx: PipelineContext) {
-  const { ws, quibble, identity, msg } = ctx
+  const { ws, quibble, identity, saveFriend, persistRoom, msg } = ctx
+  const targetKey = String(msg.targetKey || '').trim()
+  const targetName = String(msg.targetName || '')
+  if (!targetKey) return
 
-  const room = quibble.rooms.get(String(msg.roomKey || ''))
-  if (!room || !msg.targetKey) return
+  const encryptionKey = deriveDmEncryptionKey(identity.secretKey, targetKey)
+  const dmEncryptionKey = b4a.toString(encryptionKey, 'hex')
 
-  const senderHex = b4a.toString(identity.publicKey, 'hex')
-  const moderationError = await getModerationError(room, senderHex)
-  if (moderationError) {
-    ws.send(JSON.stringify({ type: 'error', message: moderationError }))
-    return
-  }
+  const dmRoom = await quibble.createRoom({ encryptionKey })
+  const dmRoomKey = b4a.toString(dmRoom.key!, 'hex')
+  const dmRoomLink = dmRoom.inviteLink!
 
-  await room.append(systemMsg('friend-accept', {
-    targetKey: String(msg.targetKey),
-    fromKey: senderHex
-  }, identity))
-}
+  quibble.registerDmRoom(dmRoomKey, targetKey)
+  persistRoom(dmRoomKey, dmRoomLink, dmEncryptionKey)
+  saveFriend(targetKey, targetName, dmRoomKey)
 
-export function handleGetFriendLink (ctx: PipelineContext) {
-  const { ws, friendRoomLink } = ctx
-
-  if (friendRoomLink) {
-    ws.send(JSON.stringify({ type: 'friend-link', link: friendRoomLink }))
-  } else {
-    ws.send(JSON.stringify({ type: 'error', message: 'Friend link not available yet.' }))
-  }
-}
-
-export async function handleJoinFriendRoom (ctx: PipelineContext) {
-  const { ws, quibble, identity, persistRoom, startWatching, msg } = ctx
-
-  if (!msg.link) return
-
-  try {
-    const room = (await quibble.joinRoom(String(msg.link)))!
-    const keyHex = b4a.toString(room.key!, 'hex')
-    persistRoom(keyHex, room.inviteLink!)
-
-    ws.send(JSON.stringify({
-      type: 'friend-room-joined',
-      roomKey: keyHex,
-      link: room.inviteLink!,
-      writable: room.writable
-    }))
-
-    try {
-      await room.append(systemMsg('join', { name: identity.name }, identity))
-    } catch {}
-
-    if (msg.targetKey) {
-      try {
-        await room.append(systemMsg('friend-request', {
-          targetKey: String(msg.targetKey),
-          targetName: '',
-          fromKey: b4a.toString(identity.publicKey, 'hex')
-        }, identity))
-      } catch {}
-    }
-
-    ws.send(JSON.stringify({
-      type: 'room-permission',
-      roomKey: keyHex,
-      writable: room.writable
-    }))
-
-    startWatching(room, keyHex)
-  } catch (err) {
-    ws.send(JSON.stringify({ type: 'error', message: `Failed to join friend room: ${(err as Error).message}` }))
-  }
+  ws.send(JSON.stringify({
+    type: 'friend-saved',
+    key: targetKey,
+    name: targetName || targetKey.slice(0, 8),
+    dmRoomKey,
+    dmRoomLink
+  }))
+  quibble.sendFriendAccept(targetKey, identity.name, dmRoomLink)
 }

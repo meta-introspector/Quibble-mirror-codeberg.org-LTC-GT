@@ -58,10 +58,6 @@ export async function sendFile (filePath: string, store: CorestoreType, room: im
   const { fileMsg } = await import('./messages.js')
   const msg: FileMessage = fileMsg(filename, size, guessMime(filename), core.key, identity, opts.channelId || null)
   if (opts.threadRootId) msg.threadRootId = String(opts.threadRootId)
-  if (opts.dmKey) msg.dmKey = String(opts.dmKey)
-  if (opts.dmParticipants && Array.isArray(opts.dmParticipants)) {
-    msg.dmParticipants = opts.dmParticipants.map((v) => String(v)).filter(Boolean)
-  }
   await room.append(msg)
 
   return msg

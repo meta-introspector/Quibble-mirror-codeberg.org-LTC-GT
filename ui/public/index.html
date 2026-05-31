@@ -486,7 +486,7 @@
         </div>
       </div>
 
-      <!-- Messages area -->
+      <!-- Room messages area -->
       <div id="chatArea" class="flex-1 flex flex-col min-h-0 hidden">
         <div id="callStage" class="hidden px-4 pt-3 pb-2 border-b border-quibble-divider bg-quibble-sidebar/40">
           <div class="flex items-center justify-between mb-2 gap-2">
@@ -563,8 +563,23 @@
           </aside>
         </div>
 
-        <!-- Message input -->
-        <div id="messageComposer" class="px-4 pb-6 pt-0 flex-shrink-0 relative">
+      </div><!-- /chatArea -->
+
+      <!-- DM area -->
+      <div id="dmArea" class="flex-1 flex flex-col min-h-0 hidden">
+        <div id="dmMessagesScroll" class="flex-1 overflow-y-auto">
+          <div id="dmWelcome" class="px-8 pt-10 pb-6">
+            <div id="dmWelcomeAvatar" class="w-[72px] h-[72px] rounded-full bg-quibble-blurple flex items-center justify-center text-3xl font-bold text-white mb-5">?</div>
+            <h2 id="dmWelcomeName" class="text-[28px] font-bold leading-tight"></h2>
+            <p id="dmWelcomeDesc" class="text-quibble-text-s text-sm mt-2 mb-6"></p>
+            <div class="border-b border-quibble-divider"></div>
+          </div>
+          <div id="dmMessages" class="px-4 pb-6"></div>
+        </div>
+      </div><!-- /dmArea -->
+
+      <!-- Shared message composer -->
+        <div id="messageComposer" class="px-4 pb-6 pt-0 flex-shrink-0 relative hidden">
           <div id="emojiPicker" class="hidden absolute bottom-20 right-16 w-72 max-h-64 overflow-y-auto bg-quibble-serverbar border border-quibble-divider rounded-lg shadow-xl p-3 z-40">
             <div class="text-xs uppercase tracking-wide text-quibble-text-m mb-2">Server Emojis</div>
             <div id="customEmojiGrid" class="grid grid-cols-8 gap-1.5"></div>
@@ -595,8 +610,7 @@
 
           <input id="customEmojiInput" type="file" accept="image/*" class="hidden">
         </div>
-      </div>
-    </div>
+    </div><!-- /chatMain -->
 
     <!-- ── Members sidebar ── -->
     <div id="membersSidebar" class="w-60 bg-quibble-members flex-shrink-0 overflow-y-auto hidden">

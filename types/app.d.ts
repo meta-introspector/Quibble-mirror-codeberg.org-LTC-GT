@@ -89,8 +89,6 @@ interface QuibbleOpts {
 interface SendFileOpts {
   channelId?: string
   threadRootId?: string
-  dmKey?: string
-  dmParticipants?: string[]
 }
 
 // ─── ICE / RTC ───
@@ -158,7 +156,6 @@ interface ActiveCall {
   mode: string
   roomKey: string
   channelId: string
-  dmKey?: string | null
   scope?: string
 }
 
@@ -253,9 +250,8 @@ interface ClientState {
   activeThreadRootId: string | null
   pinnedByRoomChannel: Map<string, Map<string, string>>
   messageReactionsByRoom: Map<string, Map<string, Map<string, Set<string>>>>
-  friends: Map<string, { name: string }>
+  friends: Map<string, { name: string; dmRoomKey?: string }>
   friendRequests: Map<string, { name: string; roomKey: string; outgoing?: boolean }>
-  activeDmKey: string | null
   linkPreviewCache: Map<string, Record<string, unknown>>
   activeCall: ActiveCall | null
   localCallStream: MediaStream | null

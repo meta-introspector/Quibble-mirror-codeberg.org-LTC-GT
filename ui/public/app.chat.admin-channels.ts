@@ -129,7 +129,7 @@ function updateAdminControls () {
 
 function updateHeaderActionVisibility () {
   const inRoom = Boolean(state.activeRoom)
-  const inDm = Boolean(state.activeRoom && state.activeDmKey)
+  const inDm = Boolean(state.activeRoom && isActiveDmRoom())
   const inTextChannel = Boolean(inRoom && !inDm)
   const activeTextChannelId = inRoom
     ? (state.activeTextChannelByRoom.get(state.activeRoom!) || 'general')
@@ -268,23 +268,6 @@ function showSearchResultsView ({ title, subtitle, rows }: { title: string; subt
   })
 }
 
-function getActiveDmSearchMatches (query: string) {
-  if (!state.activeRoom || !state.activeDmKey) return []
-  const roomMsgs = state.messagesByRoom.get(state.activeRoom) || []
-  const q = query.toLowerCase()
-  return roomMsgs
-    .filter((msg) => msg?.type === 'text' && msg?.dmKey === state.activeDmKey && !msg?.threadRootId)
-    .filter((msg) => String(msg.text || '').toLowerCase().includes(q))
-    .map((msg) => ({
-      text: msg.text || '',
-      meta: `${msg.senderName || 'Unknown'} • ${formatDate(msg.timestamp)}`,
-      sender: msg.sender || '',
-      senderName: msg.senderName || 'Unknown',
-      timestamp: msg.timestamp || 0,
-      channelName: 'DM'
-    }))
-}
-
 function getActiveServerSearchMatches (query: string) {
   if (!state.activeRoom) return []
   const activeRoom = state.activeRoom
@@ -293,7 +276,7 @@ function getActiveServerSearchMatches (query: string) {
   const selectedChannel = state.activeSearchChannelId
 
   return roomMsgs
-    .filter((msg) => msg?.type === 'text' && !msg?.dmKey && !msg?.threadRootId)
+    .filter((msg) => msg?.type === 'text' && !msg?.threadRootId)
     .filter((msg) => !selectedChannel || (msg.channelId || 'general') === selectedChannel)
     .filter((msg) => String(msg.text || '').toLowerCase().includes(q))
     .map((msg) => {
@@ -325,9 +308,7 @@ function getGlobalSearchMatches (query: string) {
       if (!text.includes(q)) continue
 
       const channelId = msg.channelId || 'general'
-      const channelName = msg.dmKey
-        ? 'DM'
-        : (getChannelById(roomKey, 'text', channelId)?.name || channelId)
+      const channelName = getChannelById(roomKey, 'text', channelId)?.name || channelId
 
       results.push({
         text: msg.text || '',
@@ -356,7 +337,7 @@ function renderServerSearchDropdown (query: string) {
   const counts = new Map()
 
   for (const msg of roomMsgs) {
-    if (msg?.type !== 'text' || msg?.dmKey || msg?.threadRootId) continue
+    if (msg?.type !== 'text' || msg?.threadRootId) continue
     const text = String(msg.text || '').toLowerCase()
     if (!text.includes(q)) continue
     const channelId = msg.channelId || 'general'
@@ -407,17 +388,6 @@ function runHeaderSearch () {
     return
   }
 
-  if (state.activeDmKey) {
-    const results = getActiveDmSearchMatches(query)
-    dom.chatHeaderTitle.textContent = 'DM Search Results'
-    dom.chatHeaderDesc.textContent = `"${query}"`
-    showSearchResultsView({
-      title: 'Direct Message Results',
-      subtitle: `Search query: "${query}"`,
-      rows: results
-    })
-    return
-  }
 
   const results = getActiveServerSearchMatches(query)
   const scopeLabel = state.activeSearchChannelId
@@ -443,8 +413,7 @@ function handleHeaderSearchInput () {
     return
   }
 
-  // No dropdown on home page or DMs — just wait for Enter
-  if (!state.activeRoom || state.activeDmKey) {
+  if (!state.activeRoom || isActiveDmRoom()) {
     hideSearchDropdown()
     return
   }

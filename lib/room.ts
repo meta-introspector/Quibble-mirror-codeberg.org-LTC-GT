@@ -36,23 +36,74 @@ function open (store: CorestoreType) {
   return store.get('view', { valueEncoding: 'json' })
 }
 
-async function apply (nodes: { value: unknown }[], view: { append(v: unknown): Promise<void> }, host: { addWriter(key: Buffer, opts?: { indexer?: boolean }): Promise<void> }) {
+async function apply (
+  nodes: { value: unknown }[],
+  view: { append(v: unknown): Promise<void>; length: number; get(i: number): Promise<unknown> },
+  host: { addWriter(key: Buffer, opts?: { indexer?: boolean }): Promise<void> }
+) {
+  // Admin state — lazily loaded from the pre-batch view on first privileged op.
+  // null = not yet loaded; empty set = loaded, no admins established yet (initial setup).
+  let admins: Set<string> | null = null
+  let owner: string | null = null
+
+  // Replay all plaintext system messages in the committed view to derive the
+  // authoritative admin set, skipping any entries whose sender wasn't authorized
+  // at the time they were written (handles tampered messages already in the log).
+  async function ensureAdmins () {
+    if (admins !== null) return
+    admins = new Set<string>()
+    for (let i = 0; i < view.length; i++) {
+      const entry = await view.get(i)
+      if (!entry || typeof entry !== 'object') continue
+      const m = entry as Record<string, unknown>
+      if (m.type !== 'system') continue
+      const d = m.data as Record<string, unknown> | undefined
+      const s = String(m.sender || '')
+      const authorized = admins!.size === 0 || admins!.has(s)
+      if (m.action === 'room-owner-set' && d?.owner && authorized) {
+        owner = String(d.owner)
+        admins!.add(owner)
+      }
+      if (m.action === 'room-admin-set' && Array.isArray(d?.admins) && authorized) {
+        admins!.clear()
+        for (const k of d!.admins as unknown[]) admins!.add(String(k))
+        if (owner) admins!.add(owner)
+      }
+    }
+  }
+
   for (const node of nodes) {
     const msg = node.value as Record<string, unknown> | null
-    if (!msg || !msg.type) {
-      // Null ack nodes or malformed – skip
-      continue
-    }
+    if (!msg || !msg.type) continue
 
-    if (msg.type === 'system' && msg.action === 'add-writer' && (msg.data as Record<string, unknown>)?.key) {
-      try {
-        await host.addWriter(b4a.from(String((msg.data as Record<string, unknown>).key), 'hex'), { indexer: true })
-      } catch {
-        // Already a writer or invalid key – ignore
+    if (msg.type === 'system') {
+      const data = msg.data as Record<string, unknown> | undefined
+      const sender = String(msg.sender || '')
+
+      if (msg.action === 'add-writer' && data?.key) {
+        await ensureAdmins()
+        if (admins!.size === 0 || admins!.has(sender)) {
+          try {
+            await host.addWriter(b4a.from(String(data.key), 'hex'), { indexer: true })
+          } catch {}
+        }
+      } else if (msg.action === 'room-owner-set' && data?.owner) {
+        await ensureAdmins()
+        if (admins!.size === 0 || admins!.has(sender)) {
+          owner = String(data.owner)
+          admins!.add(owner)
+        }
+      } else if (msg.action === 'room-admin-set' && Array.isArray(data?.admins)) {
+        await ensureAdmins()
+        if (admins!.size === 0 || admins!.has(sender)) {
+          admins = new Set<string>()
+          for (const k of data!.admins as unknown[]) admins.add(String(k))
+          if (owner) admins.add(owner)
+        }
       }
-      // Still append so the event shows in history
     }
 
+    // Always append — rejected privilege ops stay in history for auditability
     await view.append(msg)
   }
 }
@@ -298,7 +349,11 @@ function deriveInvitePadding (key: Buffer) {
 }
 
 function shouldEncryptMessage (msg: RoomMessage | { type: string; action?: string }) {
-  return !(msg?.type === 'system' && msg?.action === 'add-writer')
+  if (msg?.type !== 'system') return true
+  // Keep privilege-controlling messages plaintext so the apply function can read
+  // admin state from the view without needing the room encryption key.
+  const PLAINTEXT_ACTIONS = new Set(['add-writer', 'room-admin-set', 'room-owner-set'])
+  return !PLAINTEXT_ACTIONS.has(String(msg?.action))
 }
 
 function deriveMessageKey (roomKey: Buffer) {

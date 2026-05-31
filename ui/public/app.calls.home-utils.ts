@@ -99,9 +99,7 @@ dom.btnSendThread?.addEventListener('click', () => {
     roomKey: state.activeRoom,
     channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general',
     text,
-    threadRootId: state.activeThreadRootId,
-    dmKey: state.activeDmKey,
-    dmParticipants: getActiveDmParticipants()
+    threadRootId: state.activeThreadRootId
   })
   dom.threadInput.value = ''
 })
@@ -189,32 +187,6 @@ function renderCallEventFeed () {
   }
 }
 
-function rebuildFriends (roomKey: string) {
-  const msgs = state.messagesByRoom.get(roomKey) || []
-  for (const msg of msgs) {
-    if (msg?.type !== 'system') continue
-
-    if (msg.action === 'friend-request' && msg.data?.targetKey === state.identity?.publicKey) {
-      state.friendRequests.set(msg.sender, { name: msg.senderName || 'Unknown', roomKey })
-    }
-
-    if (msg.action === 'friend-accept') {
-      const from = msg.data?.fromKey
-      const target = msg.data?.targetKey
-      if (from === state.identity?.publicKey && target) {
-        const targetKey = String(target)
-        state.friends.set(targetKey, { name: msg.senderName || 'Friend' })
-        state.friendRequests.delete(targetKey)
-      }
-      if (target === state.identity?.publicKey && from) {
-        const fromKey = String(from)
-        state.friends.set(fromKey, { name: msg.senderName || 'Friend' })
-        state.friendRequests.delete(fromKey)
-      }
-    }
-  }
-}
-
 function rebuildModerationState (roomKey: string) {
   const msgs = state.messagesByRoom.get(roomKey) || []
   const bans = new Map()
@@ -282,28 +254,33 @@ function renderFriendsHome () {
   if (!dom.friendRequestList || !dom.friendList) return
 
   dom.friendRequestList.innerHTML = ''
-  for (const [key, req] of state.friendRequests) {
+  const incomingRequests = [...state.friendRequests.entries()].filter(([, req]) => !req.outgoing)
+  const outgoingRequests = [...state.friendRequests.entries()].filter(([, req]) => req.outgoing)
+
+  for (const [key, req] of incomingRequests) {
     const row = document.createElement('div')
     row.className = 'bg-quibble-bg rounded px-2 py-2 flex items-center gap-2'
-    row.innerHTML = `<span class="flex-1 truncate">${esc(req.name)}</span><button class="accept px-2 py-0.5 rounded bg-quibble-green text-white text-xs">Accept</button>`
+    row.innerHTML = `<span class="flex-1 truncate">${esc(req.name)}</span><button class="decline px-2 py-0.5 rounded bg-quibble-bg border border-quibble-divider text-quibble-text-m text-xs">Decline</button><button class="accept px-2 py-0.5 rounded bg-quibble-green text-white text-xs">Accept</button>`
     row.querySelector('.accept')?.addEventListener('click', () => {
-      const roomKey = req.roomKey || state.activeRoom
-      if (!roomKey) return
-
-      if (state.activeRoom !== roomKey) {
-        selectRoom(roomKey)
-      }
-
-      send({ type: 'friend-accept', roomKey, targetKey: key })
-      state.friends.set(key, { name: req.name })
+      send({ type: 'friend-accept', targetKey: key, targetName: req.name })
       state.friendRequests.delete(key)
-      openDmWithFriend(key, req.name)
       renderFriendsHome()
-      updateMemberList()
+    })
+    row.querySelector('.decline')?.addEventListener('click', () => {
+      state.friendRequests.delete(key)
+      renderFriendsHome()
     })
     dom.friendRequestList.appendChild(row)
   }
-  if (dom.friendRequestCount) dom.friendRequestCount.textContent = String(state.friendRequests.size)
+
+  for (const [, req] of outgoingRequests) {
+    const row = document.createElement('div')
+    row.className = 'bg-quibble-bg rounded px-2 py-2 flex items-center gap-2'
+    row.innerHTML = `<span class="flex-1 truncate text-quibble-text-m">${esc(req.name)}</span><span class="text-[10px] text-quibble-text-s px-2 py-0.5 rounded bg-quibble-bg border border-quibble-divider">Pending</span>`
+    dom.friendRequestList.appendChild(row)
+  }
+
+  if (dom.friendRequestCount) dom.friendRequestCount.textContent = String(incomingRequests.length)
 
   if (state.friendRequests.size === 0) {
     const empty = document.createElement('p')
@@ -317,7 +294,7 @@ function renderFriendsHome () {
     const row = document.createElement('div')
     row.className = 'bg-quibble-bg rounded px-2 py-2 flex items-center gap-2'
     row.innerHTML = `<span class="flex-1 truncate">${esc(friend.name || key.slice(0, 8))}</span><button class="dm px-2 py-0.5 rounded bg-quibble-blurple text-white text-xs">DM</button>`
-    row.querySelector('.dm')?.addEventListener('click', () => openDmWithFriend(key, friend.name))
+    row.querySelector('.dm')?.addEventListener('click', () => openDmWithFriend(key))
     dom.friendList.appendChild(row)
   }
 
@@ -329,28 +306,13 @@ function renderFriendsHome () {
   }
 }
 
-function openDmWithFriend (friendKey: string, friendName: string | undefined) {
-  if (!state.activeRoom) return
-  state.activeSearchChannelId = null
-  state.activeDmKey = getDmKey(state.identity?.publicKey, friendKey)
-  state.activeThreadRootId = null
-  clearSearchResultsView?.({ clearInput: true })
-  dom.chatHeaderTitle.textContent = `@${friendName || friendKey.slice(0, 8)}`
-  dom.messageInput.placeholder = `Message @${friendName || 'friend'}`
-  renderMessages()
-  renderPinnedBar()
-  closeThreadPanel()
-  updateHeaderActionVisibility?.()
-}
+function openDmWithFriend (friendKey: string) {
+  const friend = state.friends.get(friendKey)
+  const dmRoomKey = friend?.dmRoomKey
 
-function getDmKey (a: unknown, b: unknown) {
-  return [String(a || ''), String(b || '')].sort().join(':')
-}
-
-function getActiveDmParticipants () {
-  if (!state.activeDmKey) return null
-  const parts = state.activeDmKey.split(':').filter(Boolean)
-  return parts.length === 2 ? parts : null
+  if (dmRoomKey && state.rooms.has(dmRoomKey)) {
+    selectRoom(dmRoomKey)
+  }
 }
 
 function updateSecurityStatus () {
@@ -420,7 +382,8 @@ updateGlobalMediaButtons()
 
 function scrollToBottom () {
   requestAnimationFrame(() => {
-    dom.messagesScroll.scrollTop = dom.messagesScroll.scrollHeight
+    const el = getScrollContainer()
+    el.scrollTop = el.scrollHeight
   })
 }
 
@@ -565,21 +528,12 @@ for (const modal of [dom.roomModal, dom.inviteModal]) {
 }
 
 // ─── Friend Link sharing ───
-const FRIEND_LINK_PREFIX = 'pear://quibble/'
-
 function generateFriendLink () {
-  return (state as any).friendLink || null
+  return state.identity?.publicKey || null
 }
 
 function parseFriendLink (raw: string) {
-  const text = String(raw || '').trim()
-  // Accept pear://quibble/... format (z32-encoded invite link)
-  if (text.startsWith(FRIEND_LINK_PREFIX)) {
-    const encoded = text.slice(FRIEND_LINK_PREFIX.length).trim()
-    if (encoded.length > 0) return text // return the full link for joining
-  }
-  // Also accept bare hex key (legacy)
-  const bare = text.toLowerCase()
+  const bare = String(raw || '').trim().toLowerCase()
   if (/^[a-f0-9]{64}$/.test(bare)) return bare
   return null
 }
@@ -587,7 +541,7 @@ function parseFriendLink (raw: string) {
 dom.btnCopyFriendLink?.addEventListener('click', async () => {
   const link = generateFriendLink()
   if (!link) {
-    appAlert('Friend link not available yet. Please wait for P2P connection.', { title: 'Error' })
+    appAlert('Identity not available yet. Please wait for P2P connection.', { title: 'Error' })
     return
   }
   try {
@@ -597,7 +551,7 @@ dom.btnCopyFriendLink?.addEventListener('click', async () => {
     btn.textContent = 'Copied!'
     setTimeout(() => { btn.textContent = orig }, 1500)
   } catch {
-    appAlert(link, { title: 'Your Friend Link' })
+    appAlert(link, { title: 'Your Friend Key' })
   }
 })
 
@@ -606,51 +560,33 @@ dom.btnPasteFriendLink?.addEventListener('click', async () => {
   try {
     text = await navigator.clipboard.readText()
   } catch {
-    const manualInput = await appPrompt('Paste the friend link:', {
+    const manualInput = await appPrompt('Paste your friend\'s key:', {
       title: 'Add Friend',
-      placeholder: 'pear://quibble/... invite link',
+      placeholder: '64-character hex public key',
       confirmText: 'Add Friend',
       cancelText: 'Cancel'
     })
     if (manualInput == null) return
     text = String(manualInput || '')
   }
-  const parsed = parseFriendLink(text)
-  if (!parsed) {
-    appAlert('Invalid friend link. Expected a pear://quibble/... invite link.', { title: 'Invalid Link' })
+
+  const friendKey = parseFriendLink(text)
+  if (!friendKey) {
+    appAlert('Invalid key. Expected a 64-character hex public key.', { title: 'Invalid Key' })
     return
   }
-
-  // Check if it's our own friend link
-  if (parsed === (state as any).friendLink) {
-    appAlert("That's your own friend link!", { title: 'Oops' })
-    return
-  }
-
-  // If it's a pear:// link, join the friend room (no active room required)
-  if (parsed.startsWith('pear://quibble/')) {
-    send({ type: 'join-friend-room', link: parsed })
-    appAlert('Joining friend room and sending request... They will see it once they sync.', { title: 'Request Sent' })
-    return
-  }
-
-  // Legacy hex key handling - needs an active room
-  const friendKey = parsed
   if (friendKey === state.identity?.publicKey) {
     appAlert("That's your own public key!", { title: 'Oops' })
     return
   }
   if (state.friends.has(friendKey)) {
     appAlert('You are already friends with this user.', { title: 'Already Friends' })
-    openDmWithFriend(friendKey, state.friends.get(friendKey)?.name)
+    openDmWithFriend(friendKey)
     return
   }
-  if (!state.activeRoom) {
-    appAlert('Legacy hex keys require an active room. Use a pear://quibble/ link instead.', { title: 'No Active Room' })
-    return
-  }
+
   send({ type: 'friend-request', roomKey: state.activeRoom, targetKey: friendKey, targetName: '' })
-  state.friendRequests.set(friendKey, { name: friendKey.slice(0, 8), roomKey: state.activeRoom, outgoing: true })
+  state.friendRequests.set(friendKey, { name: friendKey.slice(0, 8), roomKey: state.activeRoom ?? '', outgoing: true })
   renderFriendsHome()
   appAlert('Friend request sent!', { title: 'Request Sent' })
 })

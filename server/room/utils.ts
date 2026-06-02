@@ -4,7 +4,12 @@
  */
 
 import type { Room } from '../../lib/room.js'
-import { ROOM_ICON_EMOJIS } from '../../lib/messages.js'
+
+export const ROOM_ICON_EMOJIS = ['😀', '😎', '🚀', '🎯', '🎮', '🧠', '🛸', '🐳', '🦄', '🌈', '⚡', '🔥', '🫧', '🍀', '🐙', '🦊', '🌙', '⭐']
+
+export function randomRoomIconEmoji () {
+  return ROOM_ICON_EMOJIS[Math.floor(Math.random() * ROOM_ICON_EMOJIS.length)]
+}
 
 interface HistoryMessage {
   type?: string

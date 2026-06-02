@@ -17,6 +17,7 @@ import Hyperswarm from 'hyperswarm'
 import b4a from 'b4a'
 
 import { Room, parseLink, createLink } from './room.js'
+import { deriveDmEncryptionKey, encryptFriendMessage, decryptFriendMessage, friendAcceptSigData, HEX_KEY_RE } from './friend-protocol.js'
 
 const require = createRequire(import.meta.url)
 const Protomux = require('protomux')
@@ -28,125 +29,9 @@ const ROOM_SYNC_PROTOCOL = 'quibble-room-sync'
 const ROOM_SYNC_ID = b4a.from('room-writer-sync-v1')
 const FRIEND_PROTOCOL = 'quibble-friend'
 const FRIEND_PROTOCOL_ID = b4a.from('friend-v1')
-const HEX_KEY_RE = /^[a-f0-9]{64}$/i
-
-function _friendAcceptSigData (fromKey: string, targetKey: string, dmRoomLink: string | null, timestamp: number): Buffer {
-  return b4a.from(`friend-accept|${fromKey}|${targetKey}|${dmRoomLink ?? ''}|${timestamp}`)
-}
-
-/**
- * Derive a shared DM encryption key via X25519 ECDH.
- * Both parties compute DH(myX25519Secret, theirX25519Public) independently and
- * arrive at the same result — no key material is ever transmitted over the wire.
- */
-export function deriveDmEncryptionKey (mySecretKey: Buffer, theirPublicKeyHex: string): Buffer {
-  const theirPk = b4a.from(theirPublicKeyHex, 'hex')
-
-  const myX25519Sk = b4a.allocUnsafe(sodium.crypto_box_SECRETKEYBYTES)
-  sodium.crypto_sign_ed25519_sk_to_curve25519(myX25519Sk, mySecretKey)
-
-  const theirX25519Pk = b4a.allocUnsafe(sodium.crypto_box_PUBLICKEYBYTES)
-  sodium.crypto_sign_ed25519_pk_to_curve25519(theirX25519Pk, theirPk)
-
-  const shared = b4a.allocUnsafe(sodium.crypto_scalarmult_BYTES)
-  sodium.crypto_scalarmult(shared, myX25519Sk, theirX25519Pk)
-
-  const key = b4a.allocUnsafe(sodium.crypto_secretbox_KEYBYTES)
-  sodium.crypto_generichash(key, b4a.concat([b4a.from('quibble-dm-v1'), shared]))
-  return key
-}
-
+/** Builds the canonical byte string signed when announcing a local writer key to peers. */
 function _writerSyncSigData (roomKey: string, writerKey: string, identityKey: string): Buffer {
   return b4a.from(`room-local-writer|${roomKey}|${writerKey}|${identityKey}`)
-}
-
-/**
- * Encrypt a friend protocol message so only the intended recipient can read it.
- *
- * Converts both parties' Ed25519 identity keys to X25519, then seals the payload
- * with crypto_box_easy (X25519 key agreement + XSalsa20-Poly1305 AEAD).
- * A random 24-byte nonce is generated per message.
- *
- * Wire format: { enc, from, to, nonce, box }
- *   - enc:   algorithm tag, always "crypto_box"
- *   - from:  sender's identity public key (hex) — needed by receiver to open the box
- *   - to:    target's identity public key (hex) — used for fast rejection before decrypt
- *   - nonce: random 24 bytes (hex) — safe to transmit publicly
- *   - box:   ciphertext + 16-byte MAC (hex)
- *
- * Only the holder of targetSecretKey can decrypt this message.
- */
-function _encryptFriendMessage (
-  payload: Record<string, unknown>,
-  senderSecretKey: Buffer,
-  senderPublicKeyHex: string,
-  targetPublicKeyHex: string
-): Buffer {
-  const plaintext = b4a.from(JSON.stringify(payload))
-
-  const senderX25519Sk = b4a.allocUnsafe(sodium.crypto_box_SECRETKEYBYTES)
-  sodium.crypto_sign_ed25519_sk_to_curve25519(senderX25519Sk, senderSecretKey)
-
-  const targetX25519Pk = b4a.allocUnsafe(sodium.crypto_box_PUBLICKEYBYTES)
-  sodium.crypto_sign_ed25519_pk_to_curve25519(targetX25519Pk, b4a.from(targetPublicKeyHex, 'hex'))
-
-  const nonce = b4a.allocUnsafe(sodium.crypto_box_NONCEBYTES)
-  sodium.randombytes_buf(nonce)
-
-  const ciphertext = b4a.allocUnsafe(plaintext.length + sodium.crypto_box_MACBYTES)
-  sodium.crypto_box_easy(ciphertext, plaintext, nonce, targetX25519Pk, senderX25519Sk)
-
-  return b4a.from(JSON.stringify({
-    enc: 'crypto_box',
-    from: senderPublicKeyHex,
-    to: targetPublicKeyHex,
-    nonce: b4a.toString(nonce, 'hex'),
-    box: b4a.toString(ciphertext, 'hex')
-  }))
-}
-
-/**
- * Decrypt an incoming friend protocol message.
- *
- * Fast-rejects without decrypting if:
- *   - the envelope is not in crypto_box format
- *   - the "to" field does not match our own identity key
- *   - the "from" field is not a valid 64-char hex key
- *
- * If the box cannot be opened (wrong key, tampered ciphertext, bad nonce)
- * returns null so the caller can silently discard the message.
- *
- * Returns the decrypted payload as a plain object on success.
- */
-function _decryptFriendMessage (
-  buf: Buffer,
-  receiverSecretKey: Buffer,
-  receiverPublicKeyHex: string
-): Record<string, unknown> | null {
-  let envelope: Record<string, unknown>
-  try { envelope = JSON.parse(b4a.toString(buf)) } catch { return null }
-
-  if (envelope.enc !== 'crypto_box') return null
-  if (String(envelope.to || '') !== receiverPublicKeyHex) return null
-  if (!HEX_KEY_RE.test(String(envelope.from || ''))) return null
-
-  try {
-    const senderX25519Pk = b4a.allocUnsafe(sodium.crypto_box_PUBLICKEYBYTES)
-    sodium.crypto_sign_ed25519_pk_to_curve25519(senderX25519Pk, b4a.from(String(envelope.from), 'hex'))
-
-    const receiverX25519Sk = b4a.allocUnsafe(sodium.crypto_box_SECRETKEYBYTES)
-    sodium.crypto_sign_ed25519_sk_to_curve25519(receiverX25519Sk, receiverSecretKey)
-
-    const nonce = b4a.from(String(envelope.nonce || ''), 'hex')
-    const ciphertext = b4a.from(String(envelope.box || ''), 'hex')
-    if (ciphertext.length < sodium.crypto_box_MACBYTES) return null
-
-    const plaintext = b4a.allocUnsafe(ciphertext.length - sodium.crypto_box_MACBYTES)
-    const ok = sodium.crypto_box_open_easy(plaintext, ciphertext, nonce, senderX25519Pk, receiverX25519Sk)
-    if (!ok) return null
-
-    return JSON.parse(b4a.toString(plaintext))
-  } catch { return null }
 }
 
 export class Quibble extends EventEmitter {
@@ -229,12 +114,11 @@ export class Quibble extends EventEmitter {
     })
   }
 
+  /** Waits for the underlying Corestore to be ready. Must be called before using the instance. */
   async ready () {
     await this.store.ready()
     return this
   }
-
-  // ─── Room management ───
 
   /**
    * Create a brand-new room (we are the first member + indexer).
@@ -316,6 +200,7 @@ export class Quibble extends EventEmitter {
     await room.close()
   }
 
+  /** Opens a Protomux channel on the socket for writer-key negotiation (room write-access sync). */
   _attachWriterSync (socket: unknown) {
     if (this._writerSyncBySocket.has(socket)) return
 
@@ -337,6 +222,7 @@ export class Quibble extends EventEmitter {
     this._writerSyncBySocket.set(socket, channel)
   }
 
+  /** Opens a Protomux channel on the socket for friend request/accept messages, and flushes any buffered outgoing messages. */
   _attachFriendProtocol (socket: unknown) {
     if (this._friendChannelsBySocket.has(socket)) return
 
@@ -363,9 +249,10 @@ export class Quibble extends EventEmitter {
     }
   }
 
+  /** Handles an incoming friend protocol message — decrypts, validates, verifies signature on accepts, then emits 'friend-message'. */
   _onFriendMessage (buf: Buffer) {
     const ownKey = b4a.toString(this.identity.publicKey, 'hex')
-    const msg = _decryptFriendMessage(buf, this.identity.secretKey, ownKey)
+    const msg = decryptFriendMessage(buf, this.identity.secretKey, ownKey)
     if (!msg) return
 
     if (msg.targetKey !== ownKey) return
@@ -377,7 +264,7 @@ export class Quibble extends EventEmitter {
       const signature = String(msg.signature || '')
       if (!signature) return
       try {
-        const sigData = _friendAcceptSigData(
+        const sigData = friendAcceptSigData(
           fromKey,
           String(msg.targetKey),
           msg.dmRoomLink ? String(msg.dmRoomLink) : null,
@@ -414,12 +301,12 @@ export class Quibble extends EventEmitter {
    *   3. Join the target's inbox topic on the swarm so we discover them if offline.
    *   4. Buffer the encrypted message so it is replayed when the target connects.
    *
-   * The payload is encrypted with _encryptFriendMessage before any of the above,
+   * The payload is encrypted with encryptFriendMessage before any of the above,
    * so even if routing fails and the message reaches the wrong peer it is unreadable.
    */
   sendFriendMessage (targetKeyHex: string, payload: Record<string, unknown>) {
     const senderPublicKeyHex = b4a.toString(this.identity.publicKey, 'hex')
-    const buf = _encryptFriendMessage(payload, this.identity.secretKey, senderPublicKeyHex, targetKeyHex)
+    const buf = encryptFriendMessage(payload, this.identity.secretKey, senderPublicKeyHex, targetKeyHex)
 
     // Register the inbox topic so incoming connections can be tagged
     const targetPk = b4a.from(targetKeyHex, 'hex')
@@ -440,6 +327,7 @@ export class Quibble extends EventEmitter {
     this._pendingFriendMessages.get(targetKeyHex)!.push(buf)
   }
 
+  /** Sends a friend request to the target identity. */
   sendFriendRequest (targetKeyHex: string, fromName: string) {
     this.sendFriendMessage(targetKeyHex, {
       type: 'friend-request',
@@ -450,15 +338,17 @@ export class Quibble extends EventEmitter {
     })
   }
 
+  /** Associates a DM room with a friend's identity key so writer grants are restricted to that friend only. */
   registerDmRoom (roomKeyHex: string, friendIdentityKeyHex: string) {
     this._dmRoomFriends.set(roomKeyHex.toLowerCase(), friendIdentityKeyHex.toLowerCase())
   }
 
+  /** Clears any pending outgoing friend request, signs the accept payload, and delivers it to the target. */
   sendFriendAccept (targetKeyHex: string, fromName: string, dmRoomLink?: string) {
     this._pendingFriendMessages.delete(targetKeyHex)
     const fromKey = b4a.toString(this.identity.publicKey, 'hex')
     const timestamp = Date.now()
-    const sigData = _friendAcceptSigData(fromKey, targetKeyHex, dmRoomLink ?? null, timestamp)
+    const sigData = friendAcceptSigData(fromKey, targetKeyHex, dmRoomLink ?? null, timestamp)
     const sig = b4a.allocUnsafe(sodium.crypto_sign_BYTES)
     sodium.crypto_sign_detached(sig, sigData, this.identity.secretKey)
     this.sendFriendMessage(targetKeyHex, {
@@ -472,18 +362,21 @@ export class Quibble extends EventEmitter {
     })
   }
 
+  /** Announces all known rooms' writer keys to a single newly-connected socket. */
   _announceAllRoomsToSocket (socket: unknown) {
     for (const room of this.rooms.values()) {
       this._announceRoomToSocket(room, socket)
     }
   }
 
+  /** Announces a room's writer key to all currently-connected peers. */
   _announceRoomToPeers (room: Room) {
     for (const socket of this._sockets) {
       this._announceRoomToSocket(room, socket)
     }
   }
 
+  /** Sends a signed writer-key announcement for one room to one socket. */
   _announceRoomToSocket (room: Room, socket: unknown) {
     const channel = this._writerSyncBySocket.get(socket)
     if (!channel || !room?.key || !room?.base?.local?.key) return
@@ -506,6 +399,7 @@ export class Quibble extends EventEmitter {
     } catch {}
   }
 
+  /** Handles an incoming writer-sync message — verifies the signature and grants write access if the peer is authorized. */
   _onWriterSyncMessage (buf: Buffer) {
     let payload = null
     try {
@@ -551,6 +445,7 @@ export class Quibble extends EventEmitter {
     this._grantWriter(room, roomKey, writerKey, granted)
   }
 
+  /** Adds a peer's core as a writer to the Autobase and records it in the grant cache to avoid redundant calls. */
   async _grantWriter (room: Room, roomKey: string, writerKey: string, granted: Set<string>) {
     try {
       await room.addWriter(b4a.from(writerKey, 'hex'))
@@ -573,6 +468,7 @@ export class Quibble extends EventEmitter {
 
   // ─── Shutdown ───
 
+  /** Closes all Protomux channels, rooms, the swarm, and the store. Safe to call multiple times. */
   async destroy () {
     for (const channel of this._writerSyncBySocket.values()) {
       try { channel.close() } catch {}

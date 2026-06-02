@@ -1,6 +1,5 @@
 # Server Architecture
 
-
 ## Folder Structure
 
 ```
@@ -59,7 +58,3 @@ Chat message operations — handling all message-related WebSocket messages (sen
 | `rtc.ts` | ICE/STUN/TURN server configuration for WebRTC |
 | `net.ts` | Finds an open TCP port on startup |
 
-
-## Layers
-
-`lib/` has no knowledge of HTTP or WebSockets. `server/` is the only layer that connects them.

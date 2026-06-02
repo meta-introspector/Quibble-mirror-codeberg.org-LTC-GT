@@ -1,7 +1,13 @@
+/**
+ * WebSocket handlers for identity operations.
+ * Covers seed phrase download, seed phrase import, and local database reset.
+ */
+
 import b4a from 'b4a'
 import { getSeedPhrase, importSeedPhrase } from '../../lib/identity.js'
-import type { PipelineContext } from './context.js'
+import type { PipelineContext } from '../context.js'
 
+/** Generates the seed phrase for the current identity and sends it to the client as a downloadable text file. */
 export async function downloadSeedPhrase (ctx: PipelineContext) {
   const { ws, identity } = ctx
   const phrase = await getSeedPhrase({ dir: identity.dir, name: identity.name || 'anon' })
@@ -13,6 +19,7 @@ export async function downloadSeedPhrase (ctx: PipelineContext) {
   }))
 }
 
+/** Imports a 24-word seed phrase, restores the corresponding identity, and restarts the server. */
 export async function importSeedPhraseHandler (ctx: PipelineContext) {
   const { ws, identity, scheduleIdentityReload, msg } = ctx
   const phrase = String(msg.seedPhrase || '').trim()
@@ -35,6 +42,7 @@ export async function importSeedPhraseHandler (ctx: PipelineContext) {
   scheduleIdentityReload()
 }
 
+/** Wipes all local storage and restarts the server process with a clean state. */
 export function resetLocalDb (ctx: PipelineContext) {
   ctx.ws.send(JSON.stringify({ type: 'local-db-reset-ready' }))
   ctx.scheduleLocalReset()

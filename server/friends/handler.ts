@@ -1,7 +1,13 @@
+/**
+ * WebSocket handlers for the friends system.
+ * Covers friend requests, accepting, and removing.
+ */
+
 import b4a from 'b4a'
 import { deriveDmEncryptionKey } from '../../lib/quibble.js'
-import type { PipelineContext } from './context.js'
+import type { PipelineContext } from '../context.js'
 
+/** Removes a friend, leaves their DM room, and unpersists the DM room key. */
 export async function handleRemoveFriend (ctx: PipelineContext) {
   const { ws, quibble, removeFriend, unpersistRoom, msg } = ctx
   const targetKey = String(msg.targetKey || '').trim()
@@ -19,6 +25,7 @@ export async function handleRemoveFriend (ctx: PipelineContext) {
   ws.send(JSON.stringify({ type: 'friend-removed', key: targetKey }))
 }
 
+/** Sends a friend request to the target identity key over the P2P network. */
 export function handleFriendRequest (ctx: PipelineContext) {
   const { quibble, identity, msg } = ctx
   const targetKey = String(msg.targetKey || '').trim()
@@ -26,6 +33,8 @@ export function handleFriendRequest (ctx: PipelineContext) {
   quibble.sendFriendRequest(targetKey, identity.name)
 }
 
+
+/** Accepts a friend request, creates an encrypted DM room, and sends the accept over P2P. */
 export async function handleFriendAccept (ctx: PipelineContext) {
   const { ws, quibble, identity, saveFriend, persistRoom, msg } = ctx
   const targetKey = String(msg.targetKey || '').trim()

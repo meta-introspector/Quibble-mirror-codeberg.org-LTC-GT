@@ -1,5 +1,10 @@
+/**
+ * Subscribes WebSocket connections to live room updates.
+ * Pushes incoming room messages and permission changes to connected clients.
+ */
+
 import type { WebSocket } from 'ws'
-import type { Room } from '../lib/room.js'
+import type { Room } from '../../lib/room.js'
 
 export function createRoomWatcher () {
   const roomWatchers = new Map<string, Set<{ ws: WebSocket | null; unsub: (() => void) | null }>>()

@@ -1,7 +1,19 @@
-import type { WebSocket } from 'ws'
-import type { Room } from '../../lib/room.js'
-import type { Quibble } from '../../lib/quibble.js'
+/**
+ * Shared context types for the WebSocket message pipeline.
+ *
+ * SessionContext: created once per WebSocket connection. Holds references to
+ * the P2P node, identity, profile, and all store/service functions the
+ * handlers need. Lives for the lifetime of the connection.
+ *
+ * PipelineContext: created once per incoming message. Extends SessionContext
+ * with the parsed message payload. Passed directly to every handler.
+ */
 
+import type { WebSocket } from 'ws'
+import type { Room } from '../lib/room.js'
+import type { Quibble } from '../lib/quibble.js'
+
+/** The local user's persisted profile data. */
 export type Profile = {
   fullName?: string
   username?: string
@@ -10,14 +22,8 @@ export type Profile = {
   setupDone?: boolean
 }
 
-export function normalizePresenceStatus (value: unknown): string {
-  const status = String(value || 'active').toLowerCase()
-  if (status === 'active' || status === 'away') return status
-  if (status === 'online') return 'active'
-  return 'away'
-}
-
-// Per-connection state — one instance per WebSocket, lives for the connection lifetime.
+/** Per-connection state, one instance per WebSocket, 
+ * it exists from the moment the browser connects until the connection it's gone */
 export interface SessionContext {
   ws: WebSocket
   quibble: Quibble
@@ -27,6 +33,8 @@ export interface SessionContext {
   saveProfile: (data: Partial<Profile> | null) => Profile
   saveFriend: (key: string, name: string, dmRoomKey?: string) => void
   removeFriend: (key: string) => { key: string; name: string; dmRoomKey?: string } | null
+  getFriend: (key: string) => { key: string; name: string; dmRoomKey?: string } | null
+  hasFriend: (key: string) => boolean
   persistRoom: (roomKey: string, link: string, encryptionKey?: string | null) => void
   unpersistRoom: (roomKey: string, link?: string | null) => void
   startWatching: (room: Room, keyHex: string) => void
@@ -39,7 +47,7 @@ export interface SessionContext {
   scheduleIdentityReload: () => void
 }
 
-// Per-message state — SessionContext plus the parsed incoming message
+/** Per-message state:  SessionContext plus the parsed incoming WebSocket message. */
 export interface PipelineContext extends SessionContext {
   msg: Record<string, unknown>
 }

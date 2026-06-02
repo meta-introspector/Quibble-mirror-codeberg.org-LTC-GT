@@ -1,4 +1,8 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+/**
+ * Persists the local friends list to a JSON file inside the identity directory.
+ */
+
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export type FriendEntry = { key: string; name: string; dmRoomKey?: string }

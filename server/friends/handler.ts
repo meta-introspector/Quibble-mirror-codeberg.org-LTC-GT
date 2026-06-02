@@ -4,7 +4,7 @@
  */
 
 import b4a from 'b4a'
-import { deriveDmEncryptionKey } from '../../lib/quibble.js'
+import { deriveDmEncryptionKey } from '../../lib/friend-protocol.js'
 import type { PipelineContext } from '../context.js'
 
 /** Removes a friend, leaves their DM room, and unpersists the DM room key. */

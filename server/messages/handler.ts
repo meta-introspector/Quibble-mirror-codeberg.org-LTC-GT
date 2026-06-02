@@ -17,6 +17,7 @@ import {
 import { waitForRoomWritable, findMessageById, getLatestUserReactionState } from '../room/utils.js'
 import type { PipelineContext } from '../context.js'
 
+/** Appends a text message to the room log, blocked on moderation and write-access checks. */
 export async function handleSendMessage (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -24,6 +25,8 @@ export async function handleSendMessage (ctx: PipelineContext) {
   if (!room) return
 
   if (!room.writable) {
+    // Writer access propagates asynchronously over the P2P network after joining;
+    // wait a moment rather than immediately rejecting the send.
     const became = await waitForRoomWritable(room)
     if (!became) {
       ws.send(JSON.stringify({ type: 'room-permission', roomKey: msg.roomKey, writable: false }))
@@ -53,6 +56,7 @@ export async function handleSendMessage (ctx: PipelineContext) {
   await room.append(chatMsg)
 }
 
+/** Appends a message-edit system event; only the original sender or a room admin may edit. */
 export async function handleEditMessage (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -85,6 +89,7 @@ export async function handleEditMessage (ctx: PipelineContext) {
   }, identity))
 }
 
+/** Toggles an emoji reaction on a message — adds if not present, removes if already set. */
 export async function handleToggleMessageReaction (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -110,6 +115,8 @@ export async function handleToggleMessageReaction (ctx: PipelineContext) {
       .map((value: unknown) => String(value))
       .filter(Boolean))
     if (target.sender) participants.add(String(target.sender))
+    // Older messages may not have dmParticipants populated; fall back to parsing the
+    // compound dmKey (formatted as "key1:key2") to derive the participant set.
     if (participants.size === 0 && dmKey.includes(':')) {
       for (const key of dmKey.split(':').map((value) => String(value).trim()).filter(Boolean)) {
         participants.add(key)
@@ -148,6 +155,7 @@ export async function handleToggleMessageReaction (ctx: PipelineContext) {
   }, identity))
 }
 
+/** Creates a new text or voice channel in the room; only admins may create mod-only channels. */
 export async function handleAddChannel (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -175,6 +183,7 @@ export async function handleAddChannel (ctx: PipelineContext) {
   await room.append(systemMsg('channel-add', { kind, id, name: cleanName, modOnly }, identity))
 }
 
+/** Decodes a base64 file payload, stores it in a Hypercore, and appends a file message to the room. */
 export async function handleUploadFile (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -197,6 +206,7 @@ export async function handleUploadFile (ctx: PipelineContext) {
   }
 
   const safeName = String(msg.fileName).replace(/[^a-zA-Z0-9._-]/g, '_')
+  // sendFile expects a path on disk; write to a temp file then clean up in finally.
   const tempPath = join(os.tmpdir(), `quibble-upload-${Date.now()}-${Math.random().toString(16).slice(2)}-${safeName}`)
   const fileBuf = b4a.from(String(msg.dataBase64), 'base64')
 
@@ -211,6 +221,7 @@ export async function handleUploadFile (ctx: PipelineContext) {
   }
 }
 
+/** Appends a message-pin event to the room log; any non-banned member may pin. */
 export async function handlePinMessage (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -230,6 +241,7 @@ export async function handlePinMessage (ctx: PipelineContext) {
   }, identity))
 }
 
+/** Appends a message-unpin event to the room log; any non-banned member may unpin. */
 export async function handleUnpinMessage (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -249,6 +261,7 @@ export async function handleUnpinMessage (ctx: PipelineContext) {
   }, identity))
 }
 
+/** Returns a paginated slice of room history, newest-first, capped at 500 messages per page. */
 export async function handleGetHistory (ctx: PipelineContext) {
   const { ws, quibble, msg } = ctx
 
@@ -268,6 +281,7 @@ export async function handleGetHistory (ctx: PipelineContext) {
   }))
 }
 
+/** Reads a file from a Hypercore by its key and sends the raw bytes back as base64. */
 export async function handleDownloadFile (ctx: PipelineContext) {
   const { ws, quibble, msg } = ctx
 
@@ -276,6 +290,8 @@ export async function handleDownloadFile (ctx: PipelineContext) {
   const key = b4a.from(String(msg.coreKey), 'hex')
   const core = quibble.store.get(key)
   await core.ready()
+  // If the core has no local blocks yet, wait for at least one block to replicate
+  // from the peer before trying to read — the file may have been uploaded by someone else.
   if (core.length === 0) await core.update({ wait: true })
 
   const chunks: (Buffer | Uint8Array)[] = []
@@ -293,6 +309,7 @@ export async function handleDownloadFile (ctx: PipelineContext) {
   }))
 }
 
+/** Registers a custom emoji for the room; admin-only. */
 export async function handleAddCustomEmoji (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -312,6 +329,7 @@ export async function handleAddCustomEmoji (ctx: PipelineContext) {
   }, identity))
 }
 
+/** Removes a custom emoji from the room; admin-only. */
 export async function handleRemoveCustomEmoji (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 

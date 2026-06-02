@@ -6,7 +6,6 @@ import { setName, getSeedPhrase } from '../../lib/identity.js'
 import { systemMsg } from '../../lib/messages.js'
 import type { PipelineContext } from '../context.js'
 import { normalizePresenceStatus } from './utils.js'
-// Note: downloadSeedPhrase, importSeedPhraseHandler, resetLocalDb live in identity.ts
 
 /** Updates the local user profile — name, avatar, presence — and sends a seed phrase backup on first setup. */
 export async function handleSetProfile (ctx: PipelineContext) {

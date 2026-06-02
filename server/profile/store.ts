@@ -6,15 +6,12 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { normalizePresenceStatus } from "./handlers/context.js";
+import { normalizePresenceStatus, generateAnonUsername } from "./utils.js";
 
 export function createProfileStore(identity: Identity) {
   const profilePath = join(identity.dir!, "profile.json");
 
-  function defaultAnonUsername() {
-    return `anon${Math.floor(1000 + Math.random() * 9000)}`;
-  }
-
+  /** Reads the profile from disk. Returns defaults with a random anon username if the file doesn't exist. */
   function loadProfile() {
     try {
       if (existsSync(profilePath)) {
@@ -30,7 +27,7 @@ export function createProfileStore(identity: Identity) {
     } catch {}
 
     const fallbackUsername =
-      identity.name === "anon" ? defaultAnonUsername() : identity.name;
+      identity.name === "anon" ? generateAnonUsername() : identity.name;
     return {
       fullName: fallbackUsername,
       username: fallbackUsername,
@@ -40,6 +37,7 @@ export function createProfileStore(identity: Identity) {
     };
   }
 
+  /** Merges partial data into the existing profile, persists to disk, and returns the merged result. */
   function saveProfile(
     data: Partial<{
       fullName: string;

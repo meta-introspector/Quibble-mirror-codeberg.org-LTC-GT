@@ -1,3 +1,8 @@
+/**
+ * WebSocket handlers for room lifecycle and moderation.
+ * Covers creating, joining, leaving, watching, and admin operations.
+ */
+
 import b4a from 'b4a'
 import { systemMsg } from '../../lib/messages.js'
 import {
@@ -6,10 +11,11 @@ import {
   getRoomAdmins,
   getRoomModerationState,
   resolveUserByUsername
-} from '../helpers.js'
+} from './utils.js'
 import { deterministicRoomEmoji } from './utils.js'
-import type { PipelineContext } from './context.js'
+import type { PipelineContext } from '../context.js'
 
+/** Creates a new room, sets up default channels, and starts watching it for live updates. */
 export async function handleCreateRoom (ctx: PipelineContext) {
   const { ws, quibble, identity, persistRoom, startWatching, msg } = ctx
 
@@ -46,6 +52,7 @@ export async function handleCreateRoom (ctx: PipelineContext) {
   startWatching(room, keyHex)
 }
 
+/** Updates the room's emoji and image. Admin only. */
 export async function handleSetRoomProfile (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -70,6 +77,7 @@ export async function handleSetRoomProfile (ctx: PipelineContext) {
   }, identity))
 }
 
+/** Updates the room's display name. Admin only. */
 export async function handleSetRoomName (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -88,6 +96,7 @@ export async function handleSetRoomName (ctx: PipelineContext) {
   await room.append(systemMsg('room-name-set', { name }, identity))
 }
 
+/** Joins a room by invite link, persists it, and starts watching for live updates. */
 export async function handleJoinRoom (ctx: PipelineContext) {
   const { ws, quibble, identity, persistRoom, startWatching, msg } = ctx
 
@@ -115,6 +124,7 @@ export async function handleJoinRoom (ctx: PipelineContext) {
   startWatching(room, keyHex)
 }
 
+/** Kicks a user from a specific channel or the entire room. Admin only. */
 export async function handleKickUserChannel (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -142,6 +152,7 @@ export async function handleKickUserChannel (ctx: PipelineContext) {
   await room.append(systemMsg('channel-kick', { channelId: targetChannel, targetKey: target.key, targetName: target.name }, identity))
 }
 
+/** Permanently bans a user from the room. Admin only. */
 export async function handleBanUser (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -163,6 +174,7 @@ export async function handleBanUser (ctx: PipelineContext) {
   await room.append(systemMsg('room-ban', { targetKey: target.key, targetName: target.name }, identity))
 }
 
+/** Removes a ban or server kick for a user. Admin only. */
 export async function handleUnbanUser (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -196,6 +208,7 @@ export async function handleUnbanUser (ctx: PipelineContext) {
   }
 }
 
+/** Updates the admin list for a room. Only the owner can remove existing admins. */
 export async function handleSetRoomAdmins (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -232,6 +245,7 @@ export async function handleSetRoomAdmins (ctx: PipelineContext) {
   await room.append(systemMsg('room-admin-set', { admins: cleanAdmins }, identity))
 }
 
+/** Transfers room ownership to another member. Owner only. */
 export async function handleSetRoomOwner (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -255,6 +269,7 @@ export async function handleSetRoomOwner (ctx: PipelineContext) {
   await room.append(systemMsg('room-admin-set', { admins: [...admins] }, identity))
 }
 
+/** Disbands a room, appending a disband event and clearing active calls. Owner only. */
 export async function handleDisbandRoom (ctx: PipelineContext) {
   const { ws, quibble, identity, clearActiveCallsForRoom, msg } = ctx
 
@@ -272,6 +287,7 @@ export async function handleDisbandRoom (ctx: PipelineContext) {
   clearActiveCallsForRoom(String(msg.roomKey))
 }
 
+/** Subscribes the current WebSocket connection to live updates from a room. */
 export function handleWatchRoom (ctx: PipelineContext) {
   const { quibble, startWatching, msg } = ctx
 
@@ -280,6 +296,7 @@ export function handleWatchRoom (ctx: PipelineContext) {
   startWatching(room, String(msg.roomKey))
 }
 
+/** Leaves a room, appends a leave event, unpersists it, and stops watching for updates. */
 export async function handleLeaveRoom (ctx: PipelineContext) {
   const { quibble, identity, unpersistRoom, stopWatching, msg } = ctx
 

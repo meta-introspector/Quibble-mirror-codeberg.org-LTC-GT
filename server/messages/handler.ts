@@ -1,3 +1,8 @@
+/**
+ * WebSocket handlers for chat message operations.
+ * Covers sending, editing, reacting, pinning, file transfers, channels, and custom emoji.
+ */
+
 import b4a from 'b4a'
 import { join } from 'node:path'
 import { writeFileSync, unlinkSync } from 'node:fs'
@@ -8,9 +13,9 @@ import {
   isRoomAdmin,
   getModerationError,
   channelIsModOnly
-} from '../helpers.js'
-import { waitForRoomWritable, findMessageById, getLatestUserReactionState } from './utils.js'
-import type { PipelineContext } from './context.js'
+} from '../room/utils.js'
+import { waitForRoomWritable, findMessageById, getLatestUserReactionState } from '../room/utils.js'
+import type { PipelineContext } from '../context.js'
 
 export async function handleSendMessage (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx

@@ -1,23 +1,17 @@
-import type { PipelineContext } from './handlers/context.js'
-import { handleSetProfile, handleSetPresenceStatus } from './handlers/profile.js'
-import { downloadSeedPhrase, importSeedPhraseHandler, resetLocalDb } from './handlers/identity.js'
-import {
-  handleCreateRoom, handleSetRoomProfile, handleSetRoomName, handleJoinRoom,
-  handleKickUserChannel, handleBanUser, handleUnbanUser,
-  handleSetRoomAdmins, handleSetRoomOwner, handleDisbandRoom,
-  handleWatchRoom, handleLeaveRoom
-} from './handlers/rooms.js'
-import {
-  handleSendMessage, handleEditMessage, handleToggleMessageReaction,
-  handleAddChannel, handleUploadFile, handlePinMessage, handleUnpinMessage,
-  handleGetHistory, handleDownloadFile, handleAddCustomEmoji, handleRemoveCustomEmoji
-} from './handlers/messages.js'
-import {
-  handleStartCall, handleJoinCall, handleCallSignal, handleEndCall
-} from './handlers/calls.js'
-import {
-  handleFriendRequest, handleFriendAccept, handleRemoveFriend
-} from './handlers/friends.js'
+/**
+ * WebSocket message dispatcher.
+ *
+ * Routes each incoming message to the correct handler based on msg.type.
+ * Unknown message types are silently ignored.
+ */
+
+import type { PipelineContext } from './context.js'
+import { handleSetProfile, handleSetPresenceStatus } from './profile/handler.js'
+import { downloadSeedPhrase, importSeedPhraseHandler, resetLocalDb } from './identity/handler.js'
+import { handleCreateRoom, handleSetRoomProfile, handleSetRoomName, handleJoinRoom, handleKickUserChannel, handleBanUser, handleUnbanUser, handleSetRoomAdmins, handleSetRoomOwner, handleDisbandRoom, handleWatchRoom, handleLeaveRoom } from './room/handler.js'
+import { handleSendMessage, handleEditMessage, handleToggleMessageReaction, handleAddChannel, handleUploadFile, handlePinMessage, handleUnpinMessage, handleGetHistory, handleDownloadFile, handleAddCustomEmoji, handleRemoveCustomEmoji } from './messages/handler.js'
+import { handleStartCall, handleJoinCall, handleCallSignal, handleEndCall } from './calls/handler.js'
+import { handleFriendRequest, handleFriendAccept, handleRemoveFriend } from './friends/handler.js'
 
 export async function dispatchMessage (pctx: PipelineContext): Promise<void> {
   switch (pctx.msg.type) {

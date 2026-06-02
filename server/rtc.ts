@@ -1,5 +1,11 @@
 import os from 'node:os'
 
+/**
+ * 
+ * Parses ICE server config from the QUIBBLE_ICE_SERVERS_JSON env var.
+ * Expected format: JSON array of { urls, username?, credential? } objects.
+ * Returns null if the env var is unset, empty, or invalid.
+ */
 export function parseIceServersFromEnv (): IceServer[] | null {
   const raw = String(process.env.QUIBBLE_ICE_SERVERS_JSON || '').trim()
   if (!raw) return null
@@ -29,17 +35,35 @@ export function parseIceServersFromEnv (): IceServer[] | null {
   }
 }
 
+/**
+ * TODO: 
+ * Returns the default ICE server list.
+ * Always includes two public STUN servers.
+ * TURN servers are added only when TURN_USERNAME and TURN_CREDENTIAL env vars are set.
+ */
 export function getDefaultIceServers (): IceServer[] {
-  return [
+  const servers: IceServer[] = [
     { urls: 'stun:stun.cloudflare.com:3478' },
     { urls: 'stun:stun.relay.metered.ca:80' },
-    { urls: 'turn:global.relay.metered.ca:80', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' },
-    { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' },
-    { urls: 'turn:global.relay.metered.ca:443', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' },
-    { urls: 'turn:global.relay.metered.ca:443?transport=tcp', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' }
   ]
+  const turnUsername = process.env.TURN_USERNAME
+  const turnCredential = process.env.TURN_CREDENTIAL
+  if (turnUsername && turnCredential) {
+    servers.push(
+      { urls: 'turn:global.relay.metered.ca:80', username: turnUsername, credential: turnCredential },
+      { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: turnUsername, credential: turnCredential },
+      { urls: 'turn:global.relay.metered.ca:443', username: turnUsername, credential: turnCredential },
+      { urls: 'turn:global.relay.metered.ca:443?transport=tcp', username: turnUsername, credential: turnCredential }
+    )
+  }
+
+  return servers
 }
 
+/**
+ * Returns HTTP URLs for all non-internal IPv4 network interfaces on the given port.
+ * Used to display LAN access URLs in the console on startup.
+ */
 export function getLanUrls (port: number): string[] {
   const urls = []
   const interfaces = os.networkInterfaces()
@@ -51,17 +75,4 @@ export function getLanUrls (port: number): string[] {
     }
   }
   return [...new Set(urls)]
-}
-
-export function buildCallScopeKey (
-  roomKey: string,
-  scope: string | null | undefined,
-  channelId: string | null | undefined,
-  dmKey: string | null | undefined
-): string {
-  const roomPart = String(roomKey || '')
-  const dmPart = dmKey ? String(dmKey) : ''
-  const normalizedScope = String(scope || (dmPart ? 'dm' : 'text'))
-  const normalizedChannel = dmPart ? '' : String(channelId || 'general')
-  return `${roomPart}|${normalizedScope}|${normalizedChannel}|${dmPart}`
 }

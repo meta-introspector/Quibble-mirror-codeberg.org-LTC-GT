@@ -8,7 +8,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import b4a from 'b4a'
-import type { Quibble } from '../lib/quibble.js'
+import type { Quibble } from '../../lib/quibble.js'
 
 export function createRoomStore (roomsPath: string, quibble: Quibble) {
   function loadPersistedRooms () {
@@ -44,6 +44,7 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
     writeFileSync(roomsPath, JSON.stringify({ rooms: clean }, null, 2))
   }
 
+  /** Adds or updates a room entry on disk. Matches on roomKey or invite link. */
   function persistRoom (roomKey: string, link: string, encryptionKey?: string | null) {
     const key = String(roomKey || '').trim()
     const invite = String(link || '').trim()
@@ -59,7 +60,7 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
     savePersistedRooms(rooms)
   }
 
-  // Matches on roomKey OR link — either is sufficient to identify the entry.
+  /** Removes a room entry from disk. Matches on roomKey or invite link — either is sufficient. */
   function unpersistRoom (roomKey: string, link: string | null = null) {
     const key = String(roomKey || '').trim()
     const invite = String(link || '').trim()
@@ -73,6 +74,7 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
     savePersistedRooms(rooms)
   }
 
+  /** Re-joins all persisted rooms on startup. Skips entries that fail to reconnect. */
   async function restorePersistedRooms () {
     const persisted = loadPersistedRooms()
     if (persisted.length === 0) return

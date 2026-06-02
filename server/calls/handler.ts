@@ -1,9 +1,14 @@
+/**
+ * WebSocket handlers for voice/video call signaling.
+ * Manages call start, join, signal relay, and end within a room or DM.
+ */
+
 import b4a from 'b4a'
 import type { Room } from '../../lib/room.js'
 import { systemMsg } from '../../lib/messages.js'
-import { isRoomAdmin, getModerationError, channelIsModOnly } from '../helpers.js'
-import { waitForRoomWritable } from './utils.js'
-import type { PipelineContext } from './context.js'
+import { isRoomAdmin, getModerationError, channelIsModOnly } from '../room/utils.js'
+import { waitForRoomWritable } from '../room/utils.js'
+import type { PipelineContext } from '../context.js'
 
 async function ensureWritable (ctx: PipelineContext, room: Room, roomKey: unknown): Promise<boolean> {
   const { ws } = ctx
@@ -19,6 +24,7 @@ async function ensureWritable (ctx: PipelineContext, room: Room, roomKey: unknow
   return true
 }
 
+/** Starts a new call in a room channel or DM. Rejects if a call is already in progress. */
 export async function handleStartCall (ctx: PipelineContext) {
   const { ws, quibble, identity, getActiveCall, setActiveCall, msg } = ctx
 
@@ -72,6 +78,7 @@ export async function handleStartCall (ctx: PipelineContext) {
   })
 }
 
+/** Joins an existing call and appends a join event to the room log. */
 export async function handleJoinCall (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -110,6 +117,7 @@ export async function handleJoinCall (ctx: PipelineContext) {
   }, identity))
 }
 
+/** Relays a WebRTC signaling message (offer, answer, ICE candidate) through the room log. */
 export async function handleCallSignal (ctx: PipelineContext) {
   const { quibble, identity, msg } = ctx
 
@@ -125,6 +133,7 @@ export async function handleCallSignal (ctx: PipelineContext) {
   }, identity))
 }
 
+/** Ends a call and clears it from the active call tracker. */
 export async function handleEndCall (ctx: PipelineContext) {
   const { quibble, identity, clearActiveCallByRoomCallId, msg } = ctx
 

@@ -77,7 +77,11 @@ pnpm run watch:css
 
 ## CLI
 
-Along with the web and desktop apps, Quibble also provides a CLI for quick testing and debugging. See below for some example commands:
+> [!TIP]
+> Along with the web and desktop apps, Quibble also provides 
+> a CLI for quick testing and debugging.
+
+See below for example commands:
 
 ```bash
 # Set display name
@@ -129,10 +133,13 @@ pnpm run desktop:build:all      # All of the above
 
 ## Environment Variables
 
-Set these in your shell before running. No `.env` file support — variables must be exported or prefixed inline.
+Set these in your shell before running.
 
 | Variable | Default | Description |
 |---|---|---|
 | `QUIBBLE_UI_STORAGE` | `~/.quibble-ui/` | UI storage path |
 | `QUIBBLE_IDENTITY_DIR` | `~/.quibble/` | Identity keypair path |
 | `QUIBBLE_ICE_SERVERS_JSON` | Cloudflare STUN + relay.metered.ca TURN | Override WebRTC ICE servers |
+
+> [!IMPORTANT]
+> No `.env` file support - variables must be exported or prefixed inline.

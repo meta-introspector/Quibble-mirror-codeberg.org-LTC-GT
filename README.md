@@ -17,6 +17,9 @@
   [![GNU/Linux](https://img.shields.io/badge/GNU%2FLinux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://www.linux.org/)
   [![macOS](https://img.shields.io/badge/mac%20os-000000?style=for-the-badge&logo=macos&logoColor=F0F0F0)](https://www.apple.com/macos/)
   [![Windows](https://img.shields.io/badge/Windows-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://www.microsoft.com/windows/)
+
+  ![CI](https://ci.codeberg.org/api/badges/17197/status.svg)
+
 </div>
 
 End-to-end encrypted, peer-to-peer chat with text, unlimited file and media sharing, and high-fidelity voice/video calls with screen sharing - no servers, no surveillance, no one in the middle. And powered by 100% free software you can trust!

@@ -1,0 +1,12 @@
+when:
+  - event: [push, pull_request]
+    branch: main
+
+steps:
+  - name: test-lib
+    image: node:22
+    commands:
+      - npm install -g pnpm
+      - pnpm install
+      - pnpm build:ts
+      - node --test dist/test/lib/messages.test.js dist/test/lib/identity.test.js

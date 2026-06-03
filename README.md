@@ -8,6 +8,8 @@ Quibble is built on the `quibble` protocol, a self contained Typescript abstract
 
 Every room is an [Autobase](https://github.com/holepunchto/autobase) multi-writer log backed by [Corestore](https://github.com/holepunchto/corestore), so messages persist and can be delivered to peers who join later (offline delivery). Invite links use the `pear://quibble/...` format.
 
+Each peer's messages live in an append-only [Hypercore](https://github.com/holepunchto/hypercore) log, managed alongside file cores by [Corestore](https://github.com/holepunchto/corestore), and merged into a consistent room view by [Autobase](https://github.com/holepunchto/autobase). Peers discover each other and open noise-encrypted connections via [Hyperswarm](https://github.com/holepunchto/hyperswarm) - a DHT built on [HyperDHT](https://github.com/holepunchto/hyperdht) - with chat, replication, and WebRTC signaling all sharing a single pipe through [Protomux](https://github.com/holepunchto/protomux). No brokers, no central servers - no one to spy on you.
+
 ## Quick start
 
 For install instructions, see [INSTALL.md](./INSTALL.md/#installing-quibble).

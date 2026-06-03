@@ -45,3 +45,4 @@ coverage/
 
 # Rust build artifacts
 rust/target/
+application/src-tauri/target/

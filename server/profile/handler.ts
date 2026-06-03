@@ -1,9 +1,13 @@
+/**
+ * WebSocket handlers for profile and presence updates.
+ */
+
 import { setName, getSeedPhrase } from '../../lib/identity.js'
 import { systemMsg } from '../../lib/messages.js'
-import { normalizePresenceStatus } from './context.js'
-import type { PipelineContext } from './context.js'
-// Note: downloadSeedPhrase, importSeedPhraseHandler, resetLocalDb live in identity.ts
+import type { PipelineContext } from '../context.js'
+import { normalizePresenceStatus } from './utils.js'
 
+/** Updates the local user profile — name, avatar, presence — and sends a seed phrase backup on first setup. */
 export async function handleSetProfile (ctx: PipelineContext) {
   const { ws, identity, profile, saveProfile, msg } = ctx
 
@@ -41,6 +45,7 @@ export async function handleSetProfile (ctx: PipelineContext) {
   }
 }
 
+/** Updates presence status and broadcasts it to all joined rooms. */
 export async function handleSetPresenceStatus (ctx: PipelineContext) {
   const { ws, identity, saveProfile, quibble, msg } = ctx
 

@@ -20,6 +20,7 @@ import b4a from 'b4a'
 const require = createRequire(import.meta.url)
 const crypto = require('hypercore-crypto')
 
+/** Returns the identity's presence status, falling back to 'online' if the value is unrecognized. */
 function resolveSenderStatus (identity: Identity) {
   const status = String(identity?.status || 'online')
   return ['online', 'idle', 'dnd', 'invisible', 'offline'].includes(status) ? status : 'online'
@@ -32,14 +33,9 @@ export function msgId () {
   return b4a.toString(crypto.randomBytes(16), 'hex')
 }
 
-export const ROOM_ICON_EMOJIS = ['😀', '😎', '🚀', '🎯', '🎮', '🧠', '🛸', '🐳', '🦄', '🌈', '⚡', '🔥', '🫧', '🍀', '🐙', '🦊', '🌙', '⭐']
-
-export function randomRoomIconEmoji () {
-  return ROOM_ICON_EMOJIS[Math.floor(Math.random() * ROOM_ICON_EMOJIS.length)]
-}
-
 // ─── Message constructors ───
 
+/** Constructs a text chat message. */
 export function textMsg (text: string, identity: Identity): TextMessage {
   return {
     type: 'text',
@@ -53,6 +49,7 @@ export function textMsg (text: string, identity: Identity): TextMessage {
   }
 }
 
+/** Constructs a system event message (room state changes, moderation actions, etc.). */
 export function systemMsg (action: string, data: Record<string, unknown>, identity: Identity): SystemMessage {
   return {
     type: 'system',
@@ -67,6 +64,7 @@ export function systemMsg (action: string, data: Record<string, unknown>, identi
   }
 }
 
+/** Constructs a file message; the actual bytes are stored in a separate Hypercore identified by coreKey. */
 export function fileMsg (filename: string, size: number, mimeType: string, coreKey: Buffer, identity: Identity, channelId: string | null = null): FileMessage {
   return {
     type: 'file',
@@ -84,6 +82,7 @@ export function fileMsg (filename: string, size: number, mimeType: string, coreK
   }
 }
 
+/** Constructs an emoji reaction targeting an existing message by ID. */
 export function reactionMsg (targetId: string, emoji: string, identity: Identity): ReactionMessage {
   return {
     type: 'reaction',
@@ -98,6 +97,7 @@ export function reactionMsg (targetId: string, emoji: string, identity: Identity
   }
 }
 
+/** Constructs a voice signaling message (offer, answer, end, etc.). */
 export function voiceMsg (action: string, sessionId: string, identity: Identity): VoiceMessage {
   return {
     type: 'voice',
@@ -112,6 +112,7 @@ export function voiceMsg (action: string, sessionId: string, identity: Identity)
   }
 }
 
+/** Constructs a video signaling message (offer, answer, end, etc.). */
 export function videoMsg (action: string, sessionId: string, identity: Identity): VideoMessage {
   return {
     type: 'video',
@@ -128,6 +129,7 @@ export function videoMsg (action: string, sessionId: string, identity: Identity)
 
 // ─── Autobase addWriter message (handled specially in apply) ───
 
+/** Constructs the special add-writer system message consumed by the Autobase apply handler to grant write access. */
 export function addWriterMsg (writerKey: Buffer | string, identity: Identity): SystemMessage {
   return {
     type: 'system',

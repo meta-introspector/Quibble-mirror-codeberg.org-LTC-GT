@@ -21,26 +21,28 @@ import { fileURLToPath } from 'node:url'
 import b4a from 'b4a'
 
 import { loadIdentity } from '../lib/identity.js'
-import { createProfileStore } from './profile-store.js'
-import { createFriendsStore } from './friends-store.js'
-import { createRoomStore } from './room-store.js'
+import { createProfileStore } from './profile/store.js'
+import { normalizePresenceStatus } from './profile/utils.js'
+import { createFriendsStore } from './friends/store.js'
+import { getFriend, hasFriend } from './friends/utils.js'
+import { createRoomStore } from './room/store.js'
 import { initQuibble } from './quibble-init.js'
-import { createCallTracker } from './call-tracker.js'
-import { createRoomWatcher } from './room-watcher.js'
-import { findOpenPort } from './helpers.js'
-import { parseIceServersFromEnv, getDefaultIceServers, getLanUrls } from './utils.js'
+import { createCallTracker } from './calls/tracker.js'
+import { createRoomWatcher } from './room/watcher.js'
+import { findOpenPort } from './net.js'
+import { parseIceServersFromEnv, getDefaultIceServers, getLanUrls } from './rtc.js'
 import { createHttpHandler } from './http-handler.js'
 import { dispatchMessage } from './ws-dispatch.js'
+import { createBroadcaster } from './broadcast.js'
+import { handleFriendMessageEvent } from './friends/events.js'
 
-import type { SessionContext } from './handlers/context.js'
-import type { PipelineContext } from './handlers/context.js'
-import { normalizePresenceStatus } from './handlers/context.js'
+import type { SessionContext, PipelineContext } from './context.js'
 
 // Config
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PROJECT_ROOT = join(__dirname, '..', '..')
-const PUBLIC_COMPILED = join(__dirname, '..', 'ui', 'public')
-const PUBLIC_STATIC = join(PROJECT_ROOT, 'ui', 'public')
+const PUBLIC_COMPILED = join(__dirname, '..', 'client')
+const PUBLIC_STATIC = join(PROJECT_ROOT, 'client')
 const DEFAULT_PORT = Number(process.env.PORT || 3000)
 const LISTEN_HOST = process.env.HOST || '0.0.0.0'
 const IDENTITY_DIR = process.env.QUIBBLE_IDENTITY_DIR ? String(process.env.QUIBBLE_IDENTITY_DIR) : undefined
@@ -120,10 +122,8 @@ let _resolveP2PReady: () => void
 const p2pReady: Promise<void> = new Promise(resolve => { _resolveP2PReady = resolve })
 
 // P2P Node
-let identity = await loadIdentity({ dir: IDENTITY_DIR })
-let storageDir: string
-const { quibble, storageDir: _storageDir } = await initQuibble(identity)
-storageDir = _storageDir
+const identity = await loadIdentity({ dir: IDENTITY_DIR })
+const { quibble, storageDir } = await initQuibble(identity)
 
 
 // Profile persistence
@@ -212,6 +212,8 @@ wss.on('connection', async (ws) => {
     },
     saveFriend,
     removeFriend,
+    getFriend: (key) => getFriend(loadFriends(), key),
+    hasFriend: (key) => hasFriend(loadFriends(), key),
     persistRoom,
     unpersistRoom,
     startWatching: (room, keyHex) => startWatching(room, keyHex, ws),
@@ -276,6 +278,7 @@ wss.on('connection', async (ws) => {
   ws.on('close', () => cleanupConnection(ws))
 })
 
+const { broadcast, broadcastSwarmStats } = createBroadcaster(wss, quibble)
 
 // Peer events
 quibble.swarm.on('connection', (socket: { on: (event: string, cb: () => void) => void }, info: { publicKey: Buffer }) => {
@@ -289,55 +292,10 @@ quibble.swarm.on('connection', (socket: { on: (event: string, cb: () => void) =>
 })
 
 // Friend message events
-quibble.on('friend-message', async (msg: Record<string, unknown>) => {
-  if (msg.type === 'friend-accept') {
-    const key = String(msg.fromKey)
-    const name = String(msg.fromName || '')
-    const dmRoomLink = msg.dmRoomLink ? String(msg.dmRoomLink) : null
-    const dmEncryptionKey = msg._derivedEncKey ? String(msg._derivedEncKey) : null
-
-    console.log('[friend-accept] from:', key.slice(0, 8), 'dmRoomLink:', dmRoomLink ? dmRoomLink.slice(0, 32) + '…' : null, '_derivedEncKey:', dmEncryptionKey ? 'set' : 'null')
-
-    let dmRoomKey: string | undefined
-    if (dmRoomLink) {
-      try {
-        const encryptionKey = dmEncryptionKey ? b4a.from(dmEncryptionKey, 'hex') : null
-        const dmRoom = await quibble.joinRoom(dmRoomLink, { encryptionKey })
-        dmRoomKey = b4a.toString(dmRoom!.key!, 'hex')
-        persistRoom(dmRoomKey, dmRoomLink, dmEncryptionKey)
-        quibble.registerDmRoom(dmRoomKey, key)
-        console.log('[friend-accept] joined DM room:', dmRoomKey.slice(0, 8))
-      } catch (err) {
-        console.error('[friend-accept] joinRoom failed:', (err as Error).message)
-      }
-    }
-
-    saveFriend(key, name, dmRoomKey)
-    broadcast({ type: 'friend-saved', key, name: name || key.slice(0, 8), dmRoomKey: dmRoomKey ?? null, dmRoomLink: dmRoomLink ?? null })
-  } else {
-    broadcast({
-      type: 'friend-request-received',
-      fromKey: msg.fromKey,
-      fromName: msg.fromName,
-      timestamp: msg.timestamp
-    })
-  }
+quibble.on('friend-message', (msg: Record<string, unknown>) => {
+  handleFriendMessageEvent(msg, { quibble, persistRoom, saveFriend, broadcast })
 })
 
-// Broadcast helpers
-function broadcastSwarmStats () {
-  const connections = quibble.swarm.connections?.size ?? 0
-  const rooms = quibble.rooms.size
-  const writers = new Map()
-  for (const [key, room] of quibble.rooms) {
-    writers.set(key, room.base?.activeWriters ?? 0)
-  }
-  broadcast({ type: 'swarm-stats', connections, rooms, writers: Object.fromEntries(writers) })
-}
-
-function broadcast (msg: Record<string, unknown>) {
-  const data = JSON.stringify(msg)
-  for (const ws of wss.clients) {
-    try { ws.send(data) } catch {}
-  }
-}
+// shutdown on SIGTERM  and SIGINT (Ctrl+C)
+process.on('SIGTERM', () => scheduleAppShutdown())
+process.on('SIGINT', () => scheduleAppShutdown())

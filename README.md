@@ -1,92 +1,37 @@
-# Quibble
+<div align="center">
+  <img src="ui/public/mascot_icon.webp" alt="Quibble Logo" width="200" />
 
-#### Futura Vox Libera
+  # Quibble
 
-Peer-to-peer CLI chat with text messaging, file sharing, voice/video calls, and screen sharing — all running over Hyperswarm with no central server.
+  *Futura Vox Libera*
 
-Quibble is built on the `quibble` protocol.
+  [![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+  [![Node.js](https://img.shields.io/badge/node.js-6DA55F?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
+  [![DAT](https://img.shields.io/badge/DAT-peer--to--peer-blue?style=for-the-badge)](https://dat-ecosystem.org/)
+  [![Rust](https://img.shields.io/badge/rust-%23CE422B.svg?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
+  [![Tauri](https://img.shields.io/badge/tauri-24C8DB?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
+  [![PNPM](https://img.shields.io/badge/pnpm-%234a4a4a.svg?style=for-the-badge&logo=pnpm&logoColor=f69220)](https://pnpm.io/)
+  [![License: LGPL v3](https://img.shields.io/badge/License-LGPL_v3-blue.svg?style=for-the-badge)](https://www.gnu.org/licenses/lgpl-3.0)
+  
+  
+  [![GNU/Linux](https://img.shields.io/badge/GNU%2FLinux-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://www.linux.org/)
+  [![macOS](https://img.shields.io/badge/mac%20os-000000?style=for-the-badge&logo=macos&logoColor=F0F0F0)](https://www.apple.com/macos/)
+  [![Windows](https://img.shields.io/badge/Windows-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://www.microsoft.com/windows/)
+</div>
 
-Every room is an [Autobase](https://github.com/holepunchto/autobase) multi-writer log backed by [Corestore](https://github.com/holepunchto/corestore), so messages persist and can be delivered to peers who join later (offline delivery). Invite links use the `pear://quibble/...` format.
+End-to-end encrypted, peer-to-peer chat with text, unlimited file and media sharing, and high-fidelity voice/video calls with screen sharing - no servers, no surveillance, no one in the middle.
+
+Quibble is built on the `quibble` protocol, a self contained Typescript abstraction layer ontop of the [DAT Ecosystem P2P Javascript Project](https://dat-ecosystem.org).
+
+Every room is an [Autobase](https://github.com/holepunchto/autobase) multi-writer log backed by [Corestore](https://github.com/holepunchto/corestore), so messages persist and can be delivered to peers who join later (offline delivery). Invite links use the `pear://quibble/...` format. Each peer's messages live in an append-only [Hypercore](https://github.com/holepunchto/hypercore) log, managed alongside file cores by [Corestore](https://github.com/holepunchto/corestore), and merged into a consistent room view by [Autobase](https://github.com/holepunchto/autobase). Peers discover each other and open noise-encrypted connections via [Hyperswarm](https://github.com/holepunchto/hyperswarm) - a DHT built on [HyperDHT](https://github.com/holepunchto/hyperdht) - with chat, replication, and WebRTC signaling all sharing a single pipe through [Protomux](https://github.com/holepunchto/protomux). No brokers, no central servers - no one to spy on you.
 
 ## Quick start
 
-```bash
-pnpm install
-
-# Create your identity (auto-generated on first run)
-pnpm quibble name alice
-
-# Create a room and get the invite link
-pnpm quibble create
-
-# On another terminal, join by link
-pnpm quibble join pear://quibble/aqxrtr6dpecgwqdbaq9x7w3p4hk3xqpyoh7gkbgmcn574y7yymro
-```
-
-## Web UI
-
-Run from the project root (the folder that contains `package.json`):
-
-```bash
-pnpm install
-pnpm run build:css
-pnpm dev
-```
-
-Then open `http://localhost:3000`.
-
-### Run two local clients on one machine
-
-To test calls/chat/server features between two separate local users simultaneously:
-
-```bash
-pnpm run dev:dual
-```
-
-This launches two isolated Quibble UI servers:
-
-- `http://127.0.0.1:3000` (client-a)
-- `http://127.0.0.1:3001` (client-b)
-
-Each instance uses separate identity/storage directories under `.quibble-dev/`, so they behave as distinct clients.
-Use separate browser profiles or one normal + one private/incognito window when testing side-by-side.
-
-For live UI styling during development:
-
-```bash
-pnpm run watch:css
-```
-
-### Web UI features
-
-- Server list with multiple rooms
-- Text + voice channels with `+` create buttons
-- File upload/download in channel chat
-- Unicode emoji picker + custom server emojis
-- **Server Admin** page (gear icon) for:
-  - managing custom emojis
-  - setting room admins by public key
-- Admin-only emoji management controls
-- Voice, video, and screen-share calls from the header
-
-Notes:
-
-- If you see `File descriptor could not be locked`, another process is likely still using the same Corestore path. The Web UI now retries briefly, then exits with a clear error instead of switching to temporary storage (to prevent rooms from appearing to disappear across restarts).
-- You can set your own UI storage path with `QUIBBLE_UI_STORAGE=/path/to/storage pnpm dev`.
-- WebRTC video calls use a LAN-friendly STUN baseline by default. For stricter NAT/firewall environments, provide your own TURN/STUN via `QUIBBLE_ICE_SERVERS_JSON`, e.g. `QUIBBLE_ICE_SERVERS_JSON='[{"urls":["stun:stun.l.google.com:19302"]},{"urls":["turn:turn.example.com:3478"],"username":"user","credential":"pass"}]' pnpm dev`.
-- Prefer Node LTS (18/20/22). Very new Node versions may be unstable with native storage dependencies.
-- Tailwind is built locally with **Tailwind v4 CLI** (`@tailwindcss/cli`), not via CDN.
-
-## Commands
-
-| Command | Description |
-|---|---|
-| `quibble create` | Create a new room, print its invite link |
-| `quibble join <link>` | Join a room by `pear://quibble/...` link or hex key |
-| `quibble id` | Print your identity (public key + display name) |
-| `quibble name <name>` | Set your display name |
+For install instructions, see [INSTALL.md](./INSTALL.md/#installing-quibble).
 
 ### In-room commands
+
+We follow IRC-style slash commands for in-room actions. Type a command at the message prompt to execute it:
 
 | Command | Description |
 |---|---|
@@ -99,6 +44,10 @@ Notes:
 | `/quit` | Leave the room |
 
 Anything else typed at the prompt is sent as a text message.
+
+## Development
+
+For quick development tips and build instructions, see [Development Tips of INSTALL.MD](./INSTALL.md#development-tips).
 
 ## Architecture
 

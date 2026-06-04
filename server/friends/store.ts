@@ -45,5 +45,31 @@ export function createFriendsStore (identity: Identity) {
     return removed
   }
 
-  return { friendsPath, loadFriends, saveFriend, removeFriend }
+  const pendingPath = join(identity.dir!, 'pending-friend-messages.json')
+
+  function loadPendingFriendMessages (): Map<string, Buffer[]> {
+    try {
+      if (existsSync(pendingPath)) {
+        const raw = JSON.parse(readFileSync(pendingPath, 'utf-8'))
+        const map = new Map<string, Buffer[]>()
+        for (const [key, hexBufs] of Object.entries(raw)) {
+          if (Array.isArray(hexBufs)) {
+            map.set(key, (hexBufs as string[]).map(h => Buffer.from(h, 'hex')))
+          }
+        }
+        return map
+      }
+    } catch {}
+    return new Map()
+  }
+
+  function savePendingFriendMessages (data: Map<string, Buffer[]>) {
+    const obj: Record<string, string[]> = {}
+    for (const [key, bufs] of data) {
+      if (bufs.length) obj[key] = bufs.map(b => b.toString('hex'))
+    }
+    writeFileSync(pendingPath, JSON.stringify(obj, null, 2))
+  }
+
+  return { friendsPath, loadFriends, saveFriend, removeFriend, loadPendingFriendMessages, savePendingFriendMessages }
 }

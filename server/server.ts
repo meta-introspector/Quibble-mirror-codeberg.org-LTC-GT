@@ -35,6 +35,7 @@ import { createHttpHandler } from './http-handler.js'
 import { dispatchMessage } from './ws-dispatch.js'
 import { createBroadcaster } from './broadcast.js'
 import { handleFriendMessageEvent } from './friends/events.js'
+import { createNotificationsStore } from './notifications/store.js'
 
 import type { SessionContext, PipelineContext } from './context.js'
 
@@ -130,7 +131,7 @@ const { quibble, storageDir } = await initQuibble(identity)
 const { profilePath, loadProfile, saveProfile } = createProfileStore(identity)
 
 // Friends persistence
-const { loadFriends, saveFriend, removeFriend } = createFriendsStore(identity)
+const { loadFriends, saveFriend, removeFriend, loadPendingFriendMessages, savePendingFriendMessages } = createFriendsStore(identity)
 
 // Room persistence
 const roomsPath = join(identity.dir!, 'rooms.json')
@@ -138,6 +139,9 @@ const { persistRoom, unpersistRoom, restorePersistedRooms } = createRoomStore(ro
 
 // Active calls
 const { setActiveCall, getActiveCall, clearActiveCallByRoomCallId, clearActiveCallsForRoom } = createCallTracker()
+
+// Notifications persistence
+const { loadNotifications, pushNotification, markNotificationRead, dismissNotification, markAllNotificationsRead } = createNotificationsStore(identity)
 
 // Room watchers
 const { startWatching, stopWatching, cleanupConnection } = createRoomWatcher()
@@ -147,6 +151,10 @@ await restorePersistedRooms()
 for (const { key, dmRoomKey } of loadFriends()) {
   if (dmRoomKey) quibble.registerDmRoom(dmRoomKey, key)
 }
+
+quibble.restorePendingFriendMessages(loadPendingFriendMessages());
+quibble.on('friend-pending-changed', (data: Map<string, Buffer[]>) => savePendingFriendMessages(data))
+
 
 _resolveP2PReady!()
 console.log(`  Identity: ${identity.name} (${b4a.toString(identity.publicKey!, 'hex').slice(0, 16)}…)`)
@@ -190,6 +198,11 @@ wss.on('connection', async (ws) => {
     }))
   }
 
+  const pending = loadNotifications().filter(n => !n.read)
+  if (pending.length > 0) {
+    ws.send(JSON.stringify({ type: 'notifications', notifications: pending }))
+  }
+
   /**
    * SessionContext — per-connection
    *
@@ -223,7 +236,12 @@ wss.on('connection', async (ws) => {
     clearActiveCallByRoomCallId,
     clearActiveCallsForRoom,
     scheduleLocalReset,
-    scheduleIdentityReload
+    scheduleIdentityReload,
+    loadNotifications,
+    pushNotification,
+    markNotificationRead,
+    dismissNotification,
+    markAllNotificationsRead
   }
 
   /**
@@ -293,7 +311,7 @@ quibble.swarm.on('connection', (socket: { on: (event: string, cb: () => void) =>
 
 // Friend message events
 quibble.on('friend-message', (msg: Record<string, unknown>) => {
-  handleFriendMessageEvent(msg, { quibble, persistRoom, saveFriend, broadcast })
+  handleFriendMessageEvent(msg, { quibble, persistRoom, saveFriend, broadcast, pushNotification, loadNotifications })
 })
 
 // shutdown on SIGTERM  and SIGINT (Ctrl+C)

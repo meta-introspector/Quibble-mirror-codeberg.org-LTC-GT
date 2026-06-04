@@ -11,7 +11,8 @@ import { downloadSeedPhrase, importSeedPhraseHandler, resetLocalDb } from './ide
 import { handleCreateRoom, handleSetRoomProfile, handleSetRoomName, handleJoinRoom, handleKickUserChannel, handleBanUser, handleUnbanUser, handleSetRoomAdmins, handleSetRoomOwner, handleDisbandRoom, handleWatchRoom, handleLeaveRoom } from './room/handler.js'
 import { handleSendMessage, handleEditMessage, handleToggleMessageReaction, handleAddChannel, handleUploadFile, handlePinMessage, handleUnpinMessage, handleGetHistory, handleDownloadFile, handleAddCustomEmoji, handleRemoveCustomEmoji } from './messages/handler.js'
 import { handleStartCall, handleJoinCall, handleCallSignal, handleEndCall } from './calls/handler.js'
-import { handleFriendRequest, handleFriendAccept, handleRemoveFriend } from './friends/handler.js'
+import { handleFriendRequest, handleFriendAccept, handleRemoveFriend, handleDeclineFriendRequest } from './friends/handler.js'
+import { handleMarkNotificationRead, handleDismissNotification, handleMarkAllNotificationsRead } from './notifications/handler.js'
 
 export async function dispatchMessage (pctx: PipelineContext): Promise<void> {
   switch (pctx.msg.type) {
@@ -30,6 +31,7 @@ export async function dispatchMessage (pctx: PipelineContext): Promise<void> {
     case 'unpin-message':             await handleUnpinMessage(pctx); break
     case 'friend-request':            handleFriendRequest(pctx); break
     case 'friend-accept':             await handleFriendAccept(pctx); break
+    case 'decline-friend-request':    handleDeclineFriendRequest(pctx); break
     case 'remove-friend':             await handleRemoveFriend(pctx); break
     case 'kick-user-channel':         await handleKickUserChannel(pctx); break
     case 'ban-user':                  await handleBanUser(pctx); break
@@ -47,6 +49,9 @@ export async function dispatchMessage (pctx: PipelineContext): Promise<void> {
     case 'get-history':               await handleGetHistory(pctx); break
     case 'watch-room':                handleWatchRoom(pctx); break
     case 'leave-room':                await handleLeaveRoom(pctx); break
+    case 'notification-read':          handleMarkNotificationRead(pctx); break
+    case 'notification-dismiss':       handleDismissNotification(pctx); break
+    case 'notifications-read-all':     handleMarkAllNotificationsRead(pctx); break
     case 'reset-local-db':            resetLocalDb(pctx); break
     case 'download-seed-phrase':      await downloadSeedPhrase(pctx); break
     case 'import-seed-phrase':        await importSeedPhraseHandler(pctx); break

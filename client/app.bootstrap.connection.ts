@@ -344,6 +344,7 @@ interface ServerEnvelope {
   key?: string
   dmRoomKey?: string | null
   dmRoomLink?: string | null
+  notifications?: { id: string; type: string; payload: Record<string, unknown>; timestamp: number; read: boolean }[]
 }
 
 function send (msg: { type?: string; [key: string]: unknown }) {
@@ -491,6 +492,28 @@ function handleServerMessage (msg: ServerEnvelope) {
       state.friendRequests.set(String(msg.fromKey), { name: String(msg.fromName || msg.fromKey), roomKey: '' })
       renderFriendsHome()
       break
+
+    case 'friend-request-declined':
+      if (!msg.fromKey) break
+      state.friendRequests.delete(String(msg.fromKey))
+      renderFriendsHome()
+      break
+
+    case 'notifications': {
+      if (!Array.isArray(msg.notifications)) break
+      let changed = false
+      for (const n of msg.notifications) {
+        if (n.type === 'friend-request' && n.payload?.fromKey) {
+          state.friendRequests.set(String(n.payload.fromKey), {
+            name: String(n.payload.fromName || n.payload.fromKey),
+            roomKey: ''
+          })
+          changed = true
+        }
+      }
+      if (changed) renderFriendsHome()
+      break
+    }
 
     case 'friend-removed': {
       if (!msg.key) break

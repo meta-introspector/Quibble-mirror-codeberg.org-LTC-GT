@@ -2,7 +2,7 @@
  * Cryptographic primitives for the Quibble friend protocol.
  *
  * All functions operate purely on identity keys (Ed25519/X25519) and have no
- * dependency on the P2P node or server context — safe to use anywhere.
+ * dependency on the P2P node or server context - safe to use anywhere.
  */
 
 import { createRequire } from 'node:module'
@@ -16,7 +16,7 @@ export const HEX_KEY_RE = /^[a-f0-9]{64}$/i
 /**
  * Derive a shared DM encryption key via X25519 ECDH.
  * Both parties compute DH(myX25519Secret, theirX25519Public) independently and
- * arrive at the same result — no key material is ever transmitted over the wire.
+ * arrive at the same result - no key material is ever transmitted over the wire.
  */
 export function deriveDmEncryptionKey (mySecretKey: Buffer, theirPublicKeyHex: string): Buffer {
   const theirPk = b4a.from(theirPublicKeyHex, 'hex')
@@ -49,9 +49,9 @@ export function friendAcceptSigData (fromKey: string, targetKey: string, dmRoomL
  *
  * Wire format: { enc, from, to, nonce, box }
  *   - enc:   algorithm tag, always "crypto_box"
- *   - from:  sender's identity public key (hex) — needed by receiver to open the box
- *   - to:    target's identity public key (hex) — used for fast rejection before decrypt
- *   - nonce: random 24 bytes (hex) — safe to transmit publicly
+ *   - from:  sender's identity public key (hex) - needed by receiver to open the box
+ *   - to:    target's identity public key (hex) - used for fast rejection before decrypt
+ *   - nonce: random 24 bytes (hex) - safe to transmit publicly
  *   - box:   ciphertext + 16-byte MAC (hex)
  */
 export function encryptFriendMessage (

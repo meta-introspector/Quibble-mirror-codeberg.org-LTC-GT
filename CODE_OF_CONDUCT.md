@@ -1,83 +1,72 @@
-# Contributor Covenant Code of Conduct
+# Code of Conduct
 
-## Our Pledge
+This free software community is committed to providing a welcoming, respectful, and constructive environment for everyone.
 
-We as members, contributors, and leaders pledge to make participation in our community a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, caste, color, religion, or sexual identity and orientation.
+This Code of Conduct applies to all online spaces used by this community, including repositories, issue trackers, discussion channels, and other official communication spaces.
 
-We pledge to act and interact in ways that contribute to an open, welcoming, diverse, inclusive, and healthy community.
+## Expected Behavior
 
-## Our Standards
+Participants are expected to:
 
-Examples of behavior that contributes to a positive environment for our community include:
+- Assume good faith.
+- Be kind and constructive.
+- Focus criticism on ideas, not people.
+- Use respectful language.
+- Respect stated names and gender identities.
+- De-escalate conflict when possible.
+- Stay focused on the topic at hand.
+- Respect decisions that have been made by the community.
 
-* Demonstrating empathy and kindness toward other people
-* Being respectful of differing opinions, viewpoints, and experiences
-* Giving and gracefully accepting constructive feedback
-* Accepting responsibility and apologizing to those affected by our mistakes, and learning from the experience
-* Focusing on what is best not just for us as individuals, but for the overall community
+## Unacceptable Behavior
 
-Examples of unacceptable behavior include:
+The following behavior is not acceptable in this community:
 
-* The use of sexualized language or imagery, and sexual attention or advances of any kind
-* Trolling, insulting or derogatory comments, and personal or political attacks
-* Public or private harassment
-* Publishing others' private information, such as a physical or email address, without their explicit permission
-* Other conduct which could reasonably be considered inappropriate in a professional setting
+- Harassment, intimidation, or personal attacks.
+- Discriminatory, derogatory, or demeaning language.
+- Violent threats or threats of harm.
+- Unwelcome sexual language, attention, or conduct.
+- Publishing or threatening to publish another person’s private information without explicit consent.
+- Repeated disruption, hostility, or refusal to stop after being asked.
 
-## Enforcement Responsibilities
+These examples are not exhaustive. Behavior that undermines the safety, dignity, or participation of others may also violate this Code of Conduct.
 
-Community leaders are responsible for clarifying and enforcing our standards of acceptable behavior and will take appropriate and fair corrective action in response to any behavior that they deem inappropriate, threatening, offensive, or harmful.
+## Use of LLMs
+Despite the name, "Artificial Intelligence" is a misnomer - LLMs are not intelligent like humans, and should not be treated as such. They are statistical text generators that mimic understanding without actually having any. You may use them at your own risk, and never mistake confident output for correct output.
 
-Community leaders have the right and responsibility to remove, edit, or reject comments, commits, code, wiki edits, issues, and other contributions that are not aligned to this Code of Conduct, and will communicate reasons for moderation decisions when appropriate.
+If you choose to use LLMs in this community, you are expected to:
+- Verify all output for accuracy and appropriateness before sharing anything.
+- Never submit LLM-generated content to the community without meaningful human review - your name is on it, not the bot's.
+- Never cosign commits with LLMs or attribute content to them in a way that implies they are a responsible party. These commits will be rejected and may even result in disciplinary action.
+- Automated "AI assistant" tools (e.g., OpenClaw, Codex) that open pull requests or respond to issues without human authorship will be closed without review. This is a human-maintained codebase - our contributions should have a genuine understanding, not automated noise.
 
-## Scope
+__We only want the best and brightest contributions from you__, and that means using your own critical thinking and brain. 
+*LLMs can be a helpful assistant*, but they should never be the author of record for anything you share with us.
 
-This Code of Conduct applies within all community spaces, and also applies when an individual is officially representing the community in public spaces. Examples of representing our community include using an official e-mail address, posting via an official social media account, or acting as an appointed representative at an online or offline event.
+We operate on the honor system here. If you wouldn't stake your reputation on it, then don't share it with us!
+
+For more information, see our [AI Policy](AI_POLICY.md).
+
+## Reporting Concerns
+
+If you experience or witness behavior that may violate this Code of Conduct, report it here:
+
+**[Create Issue](https://codeberg.org/LTC-GT/Quibble/issues/new)**
+
+or
+
+**[Email Us](mailto:gtltc@protonmail.com)**
+
+All reports will be reviewed and handled as confidentially as reasonably possible. We will aim to respond to all reports in less than 72 hours.
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at mailto:gtltc@protonmail.com. All complaints will be reviewed and investigated promptly and fairly.
+Violations of this Code of Conduct may result in actions including:
 
-All community leaders are obligated to respect the privacy and security of the reporter of any incident.
-
-## Enforcement Guidelines
-
-Community leaders will follow these Community Impact Guidelines in determining the consequences for any action they deem in violation of this Code of Conduct:
-
-### 1. Correction
-
-**Community Impact**: Use of inappropriate language or other behavior deemed unprofessional or unwelcome in the community.
-
-**Consequence**: A private, written warning from community leaders, providing clarity around the nature of the violation and an explanation of why the behavior was inappropriate. A public apology may be requested.
-
-### 2. Warning
-
-**Community Impact**: A violation through a single incident or series of actions.
-
-**Consequence**: A warning with consequences for continued behavior. No interaction with the people involved, including unsolicited interaction with those enforcing the Code of Conduct, for a specified period of time. This includes avoiding interactions in community spaces as well as external channels like social media. Violating these terms may lead to a temporary or permanent ban.
-
-### 3. Temporary Ban
-
-**Community Impact**: A serious violation of community standards, including sustained inappropriate behavior.
-
-**Consequence**: A temporary ban from any sort of interaction or public communication with the community for a specified period of time. No public or private interaction with the people involved, including unsolicited interaction with those enforcing the Code of Conduct, is allowed during this period. Violating these terms may lead to a permanent ban.
-
-### 4. Permanent Ban
-
-**Community Impact**: Demonstrating a pattern of violation of community standards, including sustained inappropriate behavior, harassment of an individual, or aggression toward or disparagement of classes of individuals.
-
-**Consequence**: A permanent ban from any sort of public interaction within the community.
+- A warning.
+- Removal from specific community spaces.
+- Temporary suspension.
+- Permanent removal from the community.
 
 ## Attribution
 
-This Code of Conduct is adapted from the [Contributor Covenant][homepage], version 2.1, available at [https://www.contributor-covenant.org/version/2/1/code_of_conduct.html][v2.1].
-
-Community Impact Guidelines were inspired by [Mozilla's code of conduct enforcement ladder][Mozilla CoC].
-
-For answers to common questions about this code of conduct, see the FAQ at [https://www.contributor-covenant.org/faq][FAQ]. Translations are available at [https://www.contributor-covenant.org/translations][translations].
-
-[homepage]: https://www.contributor-covenant.org
-[v2.1]: https://www.contributor-covenant.org/version/2/1/code_of_conduct.html
-[Mozilla CoC]: https://github.com/mozilla/diversity
-[FAQ]: https://www.contributor-covenant.org/faq
-[translations]: https://www.contributor-covenant.org/translations
+This Code of Conduct is based on the GNU Kind communication guidelines and the Apereo Welcoming Policy. The original Apereo Welcoming policy is licensed under the Creative Commons Attribution–ShareAlike 3.0 License, which allows reuse and modification with attribution. This Code of Conduct is licensed under the same CC BY-SA 3.0 license.

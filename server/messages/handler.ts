@@ -30,7 +30,7 @@ export async function handleSendMessage (ctx: PipelineContext) {
     const became = await waitForRoomWritable(room)
     if (!became) {
       ws.send(JSON.stringify({ type: 'room-permission', roomKey: msg.roomKey, writable: false }))
-      ws.send(JSON.stringify({ type: 'error', code: 'room-not-writable', roomKey: msg.roomKey, message: 'This room is read-only on this device. Writer access has not propagated yet — please try again in a moment.' }))
+      ws.send(JSON.stringify({ type: 'error', code: 'room-not-writable', roomKey: msg.roomKey, message: 'This room is read-only on this device. Writer access has not propagated yet - please try again in a moment.' }))
       return
     }
     ws.send(JSON.stringify({ type: 'room-permission', roomKey: msg.roomKey, writable: true }))
@@ -89,7 +89,7 @@ export async function handleEditMessage (ctx: PipelineContext) {
   }, identity))
 }
 
-/** Toggles an emoji reaction on a message — adds if not present, removes if already set. */
+/** Toggles an emoji reaction on a message - adds if not present, removes if already set. */
 export async function handleToggleMessageReaction (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
 
@@ -291,7 +291,7 @@ export async function handleDownloadFile (ctx: PipelineContext) {
   const core = quibble.store.get(key)
   await core.ready()
   // If the core has no local blocks yet, wait for at least one block to replicate
-  // from the peer before trying to read — the file may have been uploaded by someone else.
+  // from the peer before trying to read - the file may have been uploaded by someone else.
   if (core.length === 0) await core.update({ wait: true })
 
   const chunks: (Buffer | Uint8Array)[] = []

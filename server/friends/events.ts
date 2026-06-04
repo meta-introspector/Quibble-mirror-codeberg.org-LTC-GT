@@ -1,13 +1,13 @@
 /**
  * P2P event handler for incoming friend messages from the Quibble network.
- * Called by quibble.on('friend-message', ...) — not a WebSocket message handler.
+ * Called by quibble.on('friend-message', ...) - not a WebSocket message handler.
  */
 
 import b4a from 'b4a'
 import type { Quibble } from '../../lib/quibble.js'
 import type { NotificationEntry } from '../context.js'
 
-/** Handles incoming P2P friend events — joins the DM room on accept, or broadcasts the request to the UI. */
+/** Handles incoming P2P friend events - joins the DM room on accept, or broadcasts the request to the UI. */
 export async function handleFriendMessageEvent (
   msg: Record<string, unknown>,
   opts: {

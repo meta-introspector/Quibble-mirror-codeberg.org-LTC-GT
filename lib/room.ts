@@ -41,7 +41,7 @@ async function apply (
   view: { append(v: unknown): Promise<void>; length: number; get(i: number): Promise<unknown> },
   host: { addWriter(key: Buffer, opts?: { indexer?: boolean }): Promise<void> }
 ) {
-  // Admin state — lazily loaded from the pre-batch view on first privileged op.
+  // Admin state - lazily loaded from the pre-batch view on first privileged op.
   // null = not yet loaded; empty set = loaded, no admins established yet (initial setup).
   let admins: Set<string> | null = null
   let owner: string | null = null
@@ -103,7 +103,7 @@ async function apply (
       }
     }
 
-    // Always append — rejected privilege ops stay in history for auditability
+    // Always append - rejected privilege ops stay in history for auditability
     await view.append(msg)
   }
 }

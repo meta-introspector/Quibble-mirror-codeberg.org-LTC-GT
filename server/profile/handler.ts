@@ -7,7 +7,7 @@ import { systemMsg } from '../../lib/messages.js'
 import type { PipelineContext } from '../context.js'
 import { normalizePresenceStatus } from './utils.js'
 
-/** Updates the local user profile — name, avatar, presence — and sends a seed phrase backup on first setup. */
+/** Updates the local user profile - name, avatar, presence - and sends a seed phrase backup on first setup. */
 export async function handleSetProfile (ctx: PipelineContext) {
   const { ws, identity, profile, saveProfile, msg } = ctx
 

@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - [Node.js](https://nodejs.org) >= 22
-- [pnpm](https://pnpm.io) — `npm install -g pnpm`
+- [pnpm](https://pnpm.io) - `npm install -g pnpm`
 - [Rust](https://rustup.rs) toolchain (desktop app only)
 
 ### Linux (desktop app only)
@@ -22,7 +22,7 @@ xcode-select --install
 
 ### Windows (desktop app only)
 
-- [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) — pre-installed on Windows 10/11; install manually if missing
+- [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) - pre-installed on Windows 10/11; install manually if missing
 - [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with **Desktop development with C++** workload
 
 **Build on Windows (PowerShell):**

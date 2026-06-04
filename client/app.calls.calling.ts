@@ -4,7 +4,7 @@
    Uses the browser's RTCPeerConnection API directly (no PeerJS).
 
    Signaling (SDP offers/answers, ICE candidates) flows through the
-   Autobase room channel via 'call-signal' messages — the same P2P
+   Autobase room channel via 'call-signal' messages - the same P2P
    replication layer already used for chat.  No separate signaling
    server is needed.
 
@@ -131,14 +131,14 @@ function createPeerConnection (remotePeerId: string): RtcPeer {
   pc.oniceconnectionstatechange = () => {
     console.log('[WebRTC] ICE state (' + remotePeerId.slice(0, 8) + '):', pc.iceConnectionState)
     if (pc.iceConnectionState === 'failed') {
-      console.warn('[WebRTC] ICE failed — restarting ICE')
+      console.warn('[WebRTC] ICE failed - restarting ICE')
       restartIce(remotePeerId)
     }
     if (pc.iceConnectionState === 'disconnected') {
       // Give it a moment to recover before restarting
       setTimeout(() => {
         if (pc.iceConnectionState === 'disconnected') {
-          console.warn('[WebRTC] Still disconnected — restarting ICE')
+          console.warn('[WebRTC] Still disconnected - restarting ICE')
           restartIce(remotePeerId)
         }
       }, 3000)

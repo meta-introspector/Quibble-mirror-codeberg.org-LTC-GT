@@ -82,7 +82,7 @@ for (const instance of instances) {
 process.stdout.write('Dual Quibble dev instances are running:\n')
 process.stdout.write('  - client-a: http://127.0.0.1:3003\n')
 process.stdout.write('  - client-b: http://127.0.0.1:3004\n')
-process.stdout.write('  WebRTC signaling flows through Autobase — no separate signaling server needed.\n')
+process.stdout.write('  WebRTC signaling flows through Autobase - no separate signaling server needed.\n')
 process.stdout.write('Use separate browser profiles/incognito windows to avoid shared browser session state.\n')
 
 process.on('SIGINT', () => shutdown('SIGINT'))

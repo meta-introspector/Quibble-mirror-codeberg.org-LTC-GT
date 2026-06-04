@@ -267,6 +267,7 @@ function renderFriendsHome () {
       renderFriendsHome()
     })
     row.querySelector('.decline')?.addEventListener('click', () => {
+      send({ type: 'decline-friend-request', fromKey: key })
       state.friendRequests.delete(key)
       renderFriendsHome()
     })

@@ -256,9 +256,16 @@ export class Quibble extends EventEmitter {
     if (!msg) return
 
     if (msg.targetKey !== ownKey) return
-    if (msg.type !== 'friend-request' && msg.type !== 'friend-accept') return
+    if (msg.type !== 'friend-request' && msg.type !== 'friend-accept' && msg.type !== 'friend-decline') return
     const fromKey = String(msg.fromKey || '')
     if (!HEX_KEY_RE.test(fromKey)) return
+
+    if (msg.type === 'friend-decline') {
+      this._pendingFriendMessages.delete(fromKey)
+      this.emit('friend-pending-changed', this._pendingFriendMessages)
+      this.emit('friend-message', msg)
+      return
+    }
 
     if (msg.type === 'friend-accept') {
       const signature = String(msg.signature || '')
@@ -279,6 +286,7 @@ export class Quibble extends EventEmitter {
       } catch { return }
 
       this._pendingFriendMessages.delete(fromKey)
+      this.emit('friend-pending-changed', this._pendingFriendMessages)
 
       // Derive the DM encryption key via ECDH — never transmitted over the wire
       const derivedEncKey = msg.dmRoomLink
@@ -325,6 +333,7 @@ export class Quibble extends EventEmitter {
       this._pendingFriendMessages.set(targetKeyHex, [])
     }
     this._pendingFriendMessages.get(targetKeyHex)!.push(buf)
+    this.emit('friend-pending-changed', this._pendingFriendMessages)
   }
 
   /** Sends a friend request to the target identity. */
@@ -343,9 +352,34 @@ export class Quibble extends EventEmitter {
     this._dmRoomFriends.set(roomKeyHex.toLowerCase(), friendIdentityKeyHex.toLowerCase())
   }
 
+  /** Restores persisted pending friend messages on startup and re-joins swarm topics for each target. */
+  restorePendingFriendMessages (data: Map<string, Buffer[]>) {
+    for (const [targetKeyHex, bufs] of data) {
+      if (!bufs.length) continue
+      this._pendingFriendMessages.set(targetKeyHex, bufs)
+      const targetPk = b4a.from(targetKeyHex, 'hex')
+      const topicHex = b4a.toString(crypto.discoveryKey(targetPk), 'hex')
+      this._inboxTopicToIdentity.set(topicHex, targetKeyHex)
+      this.swarm.join(crypto.discoveryKey(targetPk), { server: false, client: true })
+    }
+  }
+
+  /** Sends a decline to the original requester — fire-and-forget, not buffered. */
+  sendFriendDecline (targetKeyHex: string) {
+    const fromKey = b4a.toString(this.identity.publicKey, 'hex')
+    const buf = encryptFriendMessage(
+      { type: 'friend-decline', fromKey, targetKey: targetKeyHex },
+      this.identity.secretKey, fromKey, targetKeyHex
+    )
+    for (const channel of this._friendChannelsBySocket.values()) {
+      try { channel.messages[0].send(buf) } catch {}
+    }
+  }
+
   /** Clears any pending outgoing friend request, signs the accept payload, and delivers it to the target. */
   sendFriendAccept (targetKeyHex: string, fromName: string, dmRoomLink?: string) {
     this._pendingFriendMessages.delete(targetKeyHex)
+    this.emit('friend-pending-changed', this._pendingFriendMessages)
     const fromKey = b4a.toString(this.identity.publicKey, 'hex')
     const timestamp = Date.now()
     const sigData = friendAcceptSigData(fromKey, targetKeyHex, dmRoomLink ?? null, timestamp)

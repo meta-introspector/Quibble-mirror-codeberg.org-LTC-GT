@@ -54,24 +54,26 @@ For quick development tips and build instructions, see [Development Tips of INST
 
 ## Architecture
 
+```mermaid
+graph TD
+    Client["Browser / Desktop<br/>(HTML + TypeScript)"]
+    Server["Local Node.js Server<br/>HTTP + WebSocket"]
+    P2PNode["Quibble P2P Node<br/>Identity · Rooms · Files · Calls"]
+    Hyperswarm["Hyperswarm<br/>DHT peer discovery"]
+    Corestore["Corestore<br/>Hypercore persistence"]
+    Autobase["Autobase<br/>multi-writer room log"]
+    Tauri["Tauri Shell (Rust)<br/>Desktop wrapper"]
+
+    Client <-->|"WebSocket / JSON"| Server
+    Server -->|"creates / owns"| P2PNode
+    P2PNode -->|"peer discovery"| Hyperswarm
+    P2PNode -->|"read/write cores"| Corestore
+    Corestore -->|"wraps"| Autobase
+    Tauri -->|"spawns + opens WebView"| Server
 ```
-┌──────────────────────────────────────────────────┐
-│                 Quibble node                     │
-│                                                  │
-│  Identity        Ed25519 keypair (~/.quibble/)   │
-│  Corestore       Persistent Hypercore storage    │
-│  Hyperswarm      DHT-based peer discovery        │
-│                                                  │
-│  ┌──────────── Room (Autobase) ───────────────┐  │
-│  │  Writer cores  →  linearized view core     │  │
-│  │  apply: routes add-writer → host.addWriter │  │
-│  │         routes messages  → view.append     │  │
-│  └────────────────────────────────────────────┘  │
-│                                                  │
-│  File transfer   Dedicated Hypercore per file    │
-│  Voice/Video     WebRTC P2P media, Autobase sig. │
-└──────────────────────────────────────────────────┘
-```
+
+> [!NOTE]
+> The server is always a local process — never a remote service. All P2P networking happens inside the Node.js process. The browser/WebView talks only to `localhost`.
 
 ### Key concepts
 
@@ -79,6 +81,6 @@ For quick development tips and build instructions, see [Development Tips of INST
 - **Messages** - JSON objects with a `type` field: `text`, `file`, `system`, `reaction`, `voice`, etc. All carry a sender public key, display name, timestamp, and unique ID.
 - **Default encryption** - Room messages are encrypted by default with libsodium (`crypto_secretbox`) using a per-room key derived from the room key. `add-writer` control messages remain plaintext so Autobase membership updates still work.
 - **File sharing** - Files are split into 64 KiB blocks in a new Hypercore. A `file` message in the room references the core key; recipients replicate it via Corestore.
-- **Voice/Video** - Real-time audio, video, and screen-share use the browser's native `RTCPeerConnection` (no PeerJS). Signaling - SDP offers/answers and ICE candidates - flows through the Autobase room channel as `call-signal` messages, reusing the same Hyperswarm replication layer as chat. Call lifecycle events (`call-start`, `call-join`, `call-end`) are also broadcast via Autobase so every member's UI stays in sync. Media itself flows directly peer-to-peer over WebRTC (DTLS/SRTP encrypted) and never touches Autobase. STUN (Cloudflare) and TURN (relay.metered.ca) servers are included by default for NAT traversal; override with `QUIBBLE_ICE_SERVERS_JSON`. The implementation uses the W3C Perfect Negotiation pattern to handle simultaneous offers gracefully.
+- **Voice/Video** - Real-time audio, video, and screen-share over native `RTCPeerConnection`. Signaling (SDP + ICE) flows through the Autobase room channel as `call-signal` messages, reusing the Hyperswarm connection. Media flows P2P over WebRTC (DTLS/SRTP) and never touches Autobase. STUN/TURN servers included for NAT traversal; override with `QUIBBLE_ICE_SERVERS_JSON`.
 - **Offline delivery** - Because messages live in Hypercores replicated through Corestore, a peer joining later will catch up on the full view history.
 - **Paged sync (Git/Torrent-style)** - The Web UI fetches message history in pages by sequence cursor (`beforeSeq`) and loads older pages only when needed, so peers do not transmit an entire database file on each join.

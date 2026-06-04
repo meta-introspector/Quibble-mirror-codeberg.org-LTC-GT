@@ -2,7 +2,7 @@
  * Persists joined rooms to a JSON file so they survive process restarts.
  *
  * Each entry stores both the roomKey (hex) and the invite link. The invite
- * link is required because quibble.joinRoom() needs it to reconnect — the
+ * link is required because quibble.joinRoom() needs it to reconnect - the
  * roomKey alone is not enough to re-establish the P2P connection on startup.
  */
 
@@ -60,7 +60,7 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
     savePersistedRooms(rooms)
   }
 
-  /** Removes a room entry from disk. Matches on roomKey or invite link — either is sufficient. */
+  /** Removes a room entry from disk. Matches on roomKey or invite link - either is sufficient. */
   function unpersistRoom (roomKey: string, link: string | null = null) {
     const key = String(roomKey || '').trim()
     const invite = String(link || '').trim()

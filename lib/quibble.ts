@@ -241,7 +241,7 @@ export class Quibble extends EventEmitter {
     channel.open()
     this._friendChannelsBySocket.set(socket, channel)
 
-    // Flush all pending friend messages to every new peer — encryption handles access control
+    // Flush all pending friend messages to every new peer - encryption handles access control
     for (const pending of this._pendingFriendMessages.values()) {
       for (const buf of pending) {
         try { channel.messages[0].send(buf) } catch {}
@@ -249,7 +249,7 @@ export class Quibble extends EventEmitter {
     }
   }
 
-  /** Handles an incoming friend protocol message — decrypts, validates, verifies signature on accepts, then emits 'friend-message'. */
+  /** Handles an incoming friend protocol message - decrypts, validates, verifies signature on accepts, then emits 'friend-message'. */
   _onFriendMessage (buf: Buffer) {
     const ownKey = b4a.toString(this.identity.publicKey, 'hex')
     const msg = decryptFriendMessage(buf, this.identity.secretKey, ownKey)
@@ -280,7 +280,7 @@ export class Quibble extends EventEmitter {
 
       this._pendingFriendMessages.delete(fromKey)
 
-      // Derive the DM encryption key via ECDH — never transmitted over the wire
+      // Derive the DM encryption key via ECDH - never transmitted over the wire
       const derivedEncKey = msg.dmRoomLink
         ? deriveDmEncryptionKey(this.identity.secretKey, fromKey)
         : null
@@ -313,7 +313,7 @@ export class Quibble extends EventEmitter {
     const topicHex = b4a.toString(crypto.discoveryKey(targetPk), 'hex')
     this._inboxTopicToIdentity.set(topicHex, targetKeyHex)
 
-    // Broadcast to all peers with a friend channel open — crypto_box ensures only
+    // Broadcast to all peers with a friend channel open - crypto_box ensures only
     // the intended recipient can decrypt; everyone else gets a failed open and drops it
     for (const channel of this._friendChannelsBySocket.values()) {
       try { channel.messages[0].send(buf) } catch {}
@@ -399,7 +399,7 @@ export class Quibble extends EventEmitter {
     } catch {}
   }
 
-  /** Handles an incoming writer-sync message — verifies the signature and grants write access if the peer is authorized. */
+  /** Handles an incoming writer-sync message - verifies the signature and grants write access if the peer is authorized. */
   _onWriterSyncMessage (buf: Buffer) {
     let payload = null
     try {

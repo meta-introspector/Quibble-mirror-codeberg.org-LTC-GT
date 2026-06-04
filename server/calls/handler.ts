@@ -55,7 +55,7 @@ export async function handleStartCall (ctx: PipelineContext) {
   const activeCall = getActiveCall(String(msg.roomKey), scope, channelId, dmKey)
   if (activeCall && String(activeCall.startedBy || '') !== senderHex) {
     const alreadyMsg = dmKey
-      ? 'Call already in progress — this user is already calling you.'
+      ? 'Call already in progress - this user is already calling you.'
       : 'Call already in progress in this channel.'
     ws.send(JSON.stringify({ type: 'error', message: alreadyMsg }))
     return

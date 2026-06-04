@@ -1,8 +1,8 @@
 /**
  * Broadcast utilities for pushing messages to all connected WebSocket clients.
  *
- * broadcast — sends any message to every open connection.
- * broadcastSwarmStats — sends a snapshot of current P2P connection and room state.
+ * broadcast - sends any message to every open connection.
+ * broadcastSwarmStats - sends a snapshot of current P2P connection and room state.
  */
 
 import type { WebSocketServer } from 'ws'
@@ -17,7 +17,7 @@ export function createBroadcaster (wss: WebSocketServer, quibble: Quibble) {
     }
   }
 
-  /** Sends a swarm-stats snapshot — peer connection count, room count, and active writers per room. */
+  /** Sends a swarm-stats snapshot - peer connection count, room count, and active writers per room. */
   function broadcastSwarmStats () {
     const connections = quibble.swarm.connections?.size ?? 0
     const rooms = quibble.rooms.size

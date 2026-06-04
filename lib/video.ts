@@ -3,7 +3,7 @@
  *
  * All real-time media now flows over native WebRTC (RTCPeerConnection).
  * Signaling (SDP offers/answers, ICE candidates) is relayed through
- * the existing Autobase channel — no separate signaling server needed.
+ * the existing Autobase channel - no separate signaling server needed.
  *
  * TURN servers are included by default so calls work across different
  * networks (symmetric NAT, firewalls, carrier-grade NAT, etc.).

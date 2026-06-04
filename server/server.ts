@@ -1,13 +1,13 @@
 /**
  * Main HTTP + WebSocket server.
  *
- *   1. HTTP + WebSocket listen — starts immediately so the browser doesn't
+ *   1. HTTP + WebSocket listen - starts immediately so the browser doesn't
  *      spin on retries while the P2P node is warming up.
- *   2. P2P init — loads identity, starts Quibble, restores persisted rooms.
- *   3. p2pReady resolves — WebSocket connections accepted before this point
+ *   2. P2P init - loads identity, starts Quibble, restores persisted rooms.
+ *   3. p2pReady resolves - WebSocket connections accepted before this point
  *      are held and released once the P2P node is ready.
  *
- * Each WebSocket connection gets a SessionContext — a snapshot of the shared
+ * Each WebSocket connection gets a SessionContext - a snapshot of the shared
  * server state (identity, profile, quibble) scoped to that connection's
  * lifetime. Handlers receive a PipelineContext (SessionContext + parsed
  * message) and write mutations back via ctx.profile after dispatch.
@@ -191,7 +191,7 @@ wss.on('connection', async (ws) => {
   }
 
   /**
-   * SessionContext — per-connection
+   * SessionContext - per-connection
    *
    * Holds references to the P2P node, identity, and profile so that
    * every message handler on this connection shares the same live state.
@@ -227,7 +227,7 @@ wss.on('connection', async (ws) => {
   }
 
   /**
-   * Message pipeline — runs once per incoming WebSocket frame.
+   * Message pipeline - runs once per incoming WebSocket frame.
    *
    * Flow:
    *   raw bytes -> JSON parse -> PipelineContext -> dispatchMessage -> handler

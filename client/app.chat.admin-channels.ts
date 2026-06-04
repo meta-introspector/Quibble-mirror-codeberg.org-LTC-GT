@@ -61,7 +61,7 @@ function rebuildRoomProfile (roomKey: string) {
   const deterministicFallback = pickDefaultRoomEmoji(roomKey)
 
   if (!latest) {
-    // No profile-set message yet — use existing emoji if already assigned,
+    // No profile-set message yet - use existing emoji if already assigned,
     // otherwise fall back to deterministic hash of room key.
     if (!room.iconEmoji) room.iconEmoji = deterministicFallback
     // Don't overwrite iconImage if it was already set
@@ -250,7 +250,7 @@ function showSearchResultsView ({ title, subtitle, rows }: { title: string; subt
     <div class="flex items-center justify-between mb-4 px-4 pt-2">
       <div>
         <h3 class="text-base font-semibold text-quibble-text">${esc(title)}</h3>
-        <p class="text-xs text-quibble-text-m mt-0.5">${esc(subtitle)} — ${rows.length} result${rows.length === 1 ? '' : 's'}</p>
+        <p class="text-xs text-quibble-text-m mt-0.5">${esc(subtitle)} - ${rows.length} result${rows.length === 1 ? '' : 's'}</p>
       </div>
       <button id="btnCloseSearchResults" class="p-1.5 rounded hover:bg-quibble-hover text-quibble-text-m hover:text-quibble-text transition-colors" title="Close Search">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -398,7 +398,7 @@ function runHeaderSearch () {
   dom.chatHeaderDesc.textContent = `${scopeLabel} • "${query}"`
   showSearchResultsView({
     title: 'Server Search Results',
-    subtitle: `Scope: ${scopeLabel} — "${query}"`,
+    subtitle: `Scope: ${scopeLabel} - "${query}"`,
     rows: results
   })
 }

@@ -34,9 +34,21 @@ export function handleFriendRequest (ctx: PipelineContext) {
 }
 
 
+/** Declines an incoming friend request, clears its notification, and notifies the sender. */
+export function handleDeclineFriendRequest (ctx: PipelineContext) {
+  const { quibble, msg, loadNotifications, dismissNotification } = ctx
+  const fromKey = String(msg.fromKey || '').trim()
+  if (!fromKey) return
+  const notification = loadNotifications().find(
+    n => n.type === 'friend-request' && n.payload.fromKey === fromKey
+  )
+  if (notification) dismissNotification(notification.id)
+  quibble.sendFriendDecline(fromKey)
+}
+
 /** Accepts a friend request, creates an encrypted DM room, and sends the accept over P2P. */
 export async function handleFriendAccept (ctx: PipelineContext) {
-  const { ws, quibble, identity, saveFriend, persistRoom, msg } = ctx
+  const { ws, quibble, identity, saveFriend, persistRoom, loadNotifications, dismissNotification, msg } = ctx
   const targetKey = String(msg.targetKey || '').trim()
   const targetName = String(msg.targetName || '')
   if (!targetKey) return
@@ -51,6 +63,11 @@ export async function handleFriendAccept (ctx: PipelineContext) {
   quibble.registerDmRoom(dmRoomKey, targetKey)
   persistRoom(dmRoomKey, dmRoomLink, dmEncryptionKey)
   saveFriend(targetKey, targetName, dmRoomKey)
+
+  const friendNotification = loadNotifications().find(
+    n => n.type === 'friend-request' && n.payload.fromKey === targetKey
+  )
+  if (friendNotification) dismissNotification(friendNotification.id)
 
   ws.send(JSON.stringify({
     type: 'friend-saved',

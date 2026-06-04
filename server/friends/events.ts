@@ -5,6 +5,7 @@
 
 import b4a from 'b4a'
 import type { Quibble } from '../../lib/quibble.js'
+import type { NotificationEntry } from '../context.js'
 
 /** Handles incoming P2P friend events - joins the DM room on accept, or broadcasts the request to the UI. */
 export async function handleFriendMessageEvent (
@@ -14,9 +15,16 @@ export async function handleFriendMessageEvent (
     persistRoom: (roomKey: string, link: string, encryptionKey?: string | null) => void
     saveFriend: (key: string, name: string, dmRoomKey?: string) => void
     broadcast: (msg: Record<string, unknown>) => void
+    pushNotification: (type: NotificationEntry['type'], payload: Record<string, unknown>) => NotificationEntry
+    loadNotifications: () => NotificationEntry[]
   }
 ) {
-  const { quibble, persistRoom, saveFriend, broadcast } = opts
+  const { quibble, persistRoom, saveFriend, broadcast, pushNotification, loadNotifications } = opts
+
+  if (msg.type === 'friend-decline') {
+    broadcast({ type: 'friend-request-declined', fromKey: msg.fromKey })
+    return
+  }
 
   if (msg.type === 'friend-accept') {
     const key = String(msg.fromKey)
@@ -40,6 +48,16 @@ export async function handleFriendMessageEvent (
     saveFriend(key, name, dmRoomKey)
     broadcast({ type: 'friend-saved', key, name: name || key.slice(0, 8), dmRoomKey: dmRoomKey ?? null, dmRoomLink: dmRoomLink ?? null })
   } else {
+    const alreadyQueued = loadNotifications().some(
+      n => n.type === 'friend-request' && n.payload.fromKey === msg.fromKey
+    )
+    if (!alreadyQueued) {
+      pushNotification('friend-request', {
+        fromKey: msg.fromKey,
+        fromName: msg.fromName,
+        timestamp: msg.timestamp
+      })
+    }
     broadcast({
       type: 'friend-request-received',
       fromKey: msg.fromKey,

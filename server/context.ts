@@ -13,6 +13,15 @@ import type { WebSocket } from 'ws'
 import type { Room } from '../lib/room.js'
 import type { Quibble } from '../lib/quibble.js'
 
+/** A queued notification, persisted until the browser drains it. */
+export type NotificationEntry = {
+  id: string
+  type: 'friend-request' | 'mention' | 'call'
+  payload: Record<string, unknown>
+  timestamp: number
+  read: boolean
+}
+
 /** The local user's persisted profile data. */
 export type Profile = {
   fullName?: string
@@ -43,6 +52,11 @@ export interface SessionContext {
   setActiveCall: (roomKey: string, scope: string | null | undefined, channelId: string | null | undefined, dmKey: string | null | undefined, payload: { callId: string; startedBy: string; startedAt: number }) => void
   clearActiveCallByRoomCallId: (roomKey: string, callId: string) => void
   clearActiveCallsForRoom: (roomKey: string) => void
+  loadNotifications: () => NotificationEntry[]
+  pushNotification: (type: NotificationEntry['type'], payload: Record<string, unknown>) => NotificationEntry
+  markNotificationRead: (id: string) => void
+  dismissNotification: (id: string) => void
+  markAllNotificationsRead: () => void
   scheduleLocalReset: () => void
   scheduleIdentityReload: () => void
 }

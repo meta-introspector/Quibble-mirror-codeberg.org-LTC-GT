@@ -10,6 +10,6 @@ Quibble was created by the Georgia Tech LibreTech Collective under Project Sine 
 - [Dr. Richard Stallman](https://www.stallman.org/): Provided guidance on Quibble's architecture and design.
 - [Alexander Praetorius (Serapath)](https://www.linkedin.com/in/serapath/): Mentor and technical advisor throughout development.
 - [Nina Breznik](https://www.linkedin.com/in/ninabreznik/): For her helping Serapath with technical advice and guidance on the project.
-- [Georgia Tech Open Source Program Office](https://www.opensource.gatech.edu/): Funded development via VSIP and provided institutional support.
+- [Georgia Tech Open Source Program Office](https://ospo.cc.gatech.edu/): Funded development via VSIP and provided institutional support.
 - [Apereo Foundation](https://www.apereo.org/): Supporting Project Sine Iugum as a Community of Interest.
-- [LibreTech Collective](https://libretechcollective.org/): For being part of the vision and mission that led to the creation of Quibble.
+- [LibreTech Collective Community](https://ltc.gtorg.gatech.edu/): For being part of the mission that led to the creation of Quibble.

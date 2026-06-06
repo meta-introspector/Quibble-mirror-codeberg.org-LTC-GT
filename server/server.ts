@@ -43,7 +43,10 @@ import type { SessionContext, PipelineContext } from './context.js'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PROJECT_ROOT = join(__dirname, '..', '..')
 const PUBLIC_COMPILED = join(__dirname, '..', 'client')
-const PUBLIC_STATIC = join(PROJECT_ROOT, 'client')
+// In packaged/Hyperdrive mode the project root is outside the drive; fall back
+// to the compiled dir which has all static assets co-located.
+const _staticCandidate = join(PROJECT_ROOT, 'client')
+const PUBLIC_STATIC = existsSync(_staticCandidate) ? _staticCandidate : PUBLIC_COMPILED
 const DEFAULT_PORT = Number(process.env.PORT || 3000)
 const LISTEN_HOST = process.env.HOST || '0.0.0.0'
 const IDENTITY_DIR = process.env.QUIBBLE_IDENTITY_DIR ? String(process.env.QUIBBLE_IDENTITY_DIR) : undefined

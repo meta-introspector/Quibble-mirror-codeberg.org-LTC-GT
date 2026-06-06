@@ -46,7 +46,8 @@ export async function handleCreateRoom (ctx: PipelineContext) {
     type: 'room-created',
     roomKey: keyHex,
     link: room.inviteLink,
-    writable: room.writable
+    writable: room.writable,
+    roomType: 'room'
   }))
 
   startWatching(room, keyHex)
@@ -108,7 +109,8 @@ export async function handleJoinRoom (ctx: PipelineContext) {
     type: 'room-joined',
     roomKey: keyHex,
     link: room.inviteLink!,
-    writable: room.writable
+    writable: room.writable,
+    roomType: 'room'
   }))
 
   try {

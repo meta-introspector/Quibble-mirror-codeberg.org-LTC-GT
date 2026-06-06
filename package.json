@@ -11,8 +11,11 @@
     "test": "pnpm run build:ts && node --test dist/test/lib/messages.test.js dist/test/lib/identity.test.js dist/test/server/typecheck.test.js",
     "test:lib": "pnpm run build:ts && node --test dist/test/lib/messages.test.js dist/test/lib/identity.test.js",
     "test:server": "pnpm run build:ts && node --test dist/test/server/typecheck.test.js",
+    "test:hyperdrive": "pnpm run build:ts && node --test dist/test/hyperdrive/build.test.js",
     "test:desktop": "bash test/desktop/build.sh",
     "build:ts": "tsc -p tsconfig.json",
+    "build:hyperdrive": "node scripts/build-hyperdrive.mjs",
+    "hyperdrive": "pnpm run build:hyperdrive && node hyperdrive/server/server.js",
     "start": "pnpm run build:ts && node dist/bin/quibble.js",
     "dev": "pnpm run build:ts && node dist/server/server.js",
     "dev:dual": "pnpm run build:ts && node dist/bin/dev-dual.js",
@@ -46,10 +49,10 @@
     "autobase": "^7.28.1",
     "b4a": "^1.8.1",
     "bip39": "^3.1.0",
-    "compact-encoding": "^2.19.2",
+    "compact-encoding": "^3.2.0",
     "compact-encoding-struct": "^1.3.0",
-    "corestore": "^7.9.2",
-    "hypercore": "^11.30.2",
+    "corestore": "^7.10.1",
+    "hypercore": "^11.33.1",
     "hypercore-crypto": "^3.7.0",
     "hyperdht": "^6.32.0",
     "hyperswarm": "^4.17.0",
@@ -59,11 +62,11 @@
     "z32": "^1.1.0"
   },
   "devDependencies": {
-    "@tailwindcss/cli": "4.2.0",
-    "@types/node": "^24.12.4",
+    "@tailwindcss/cli": "4.3.0",
+    "@types/node": "^25.9.2",
     "autoprefixer": "^10.5.0",
     "postcss": "^8.5.15",
     "tailwindcss": "^4.3.0",
-    "typescript": "^5.9.3"
+    "typescript": "^6.0.3"
   }
 }

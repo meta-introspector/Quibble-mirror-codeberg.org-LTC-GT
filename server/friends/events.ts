@@ -12,7 +12,7 @@ export async function handleFriendMessageEvent (
   msg: Record<string, unknown>,
   opts: {
     quibble: Quibble
-    persistRoom: (roomKey: string, link: string, encryptionKey?: string | null) => void
+    persistRoom: (roomKey: string, link: string, encryptionKey?: string | null, type?: 'room' | 'dm') => void
     saveFriend: (key: string, name: string, dmRoomKey?: string) => void
     broadcast: (msg: Record<string, unknown>) => void
     pushNotification: (type: NotificationEntry['type'], payload: Record<string, unknown>) => NotificationEntry
@@ -38,7 +38,7 @@ export async function handleFriendMessageEvent (
         const encryptionKey = dmEncryptionKey ? b4a.from(dmEncryptionKey, 'hex') : null
         const dmRoom = await quibble.joinRoom(dmRoomLink, { encryptionKey })
         dmRoomKey = b4a.toString(dmRoom!.key!, 'hex')
-        persistRoom(dmRoomKey, dmRoomLink, dmEncryptionKey)
+        persistRoom(dmRoomKey, dmRoomLink, dmEncryptionKey, 'dm')
         quibble.registerDmRoom(dmRoomKey, key)
       } catch (err) {
         console.error('friend-accept joinRoom failed:', (err as Error).message)

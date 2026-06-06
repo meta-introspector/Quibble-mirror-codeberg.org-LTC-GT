@@ -187,13 +187,14 @@ function pickDefaultRoomEmoji (seed = '') {
   return ROOM_ICON_FALLBACKS[hash % ROOM_ICON_FALLBACKS.length]
 }
 
-function addRoom (keyHex: string, link: string, opts: { writable?: boolean } = {}) {
+function addRoom (keyHex: string, link: string, opts: { writable?: boolean; type?: 'room' | 'dm' } = {}) {
   const writable = typeof opts.writable === 'boolean' ? opts.writable : true
 
   if (state.rooms.has(keyHex)) {
     const room = state.rooms.get(keyHex)
     if (link) room!.link = link
     if (typeof opts.writable === 'boolean') room!.writable = opts.writable
+    if (opts.type) room!.type = opts.type
     renderServerList()
     if (state.activeRoom === keyHex) updateComposerAccess()
     return
@@ -205,7 +206,8 @@ function addRoom (keyHex: string, link: string, opts: { writable?: boolean } = {
     name: roomName,
     iconEmoji: pickDefaultRoomEmoji(keyHex),
     iconImage: null,
-    writable
+    writable,
+    type: opts.type ?? 'room'
   })
   state.messagesByRoom.set(keyHex, state.messagesByRoom.get(keyHex) || [])
   state.seenSeqByRoom.set(keyHex, state.seenSeqByRoom.get(keyHex) || new Set())
@@ -344,7 +346,7 @@ function selectRoom (keyHex: string) {
 
 function isActiveDmRoom (): boolean {
   if (!state.activeRoom) return false
-  return [...state.friends.values()].some(f => f.dmRoomKey === state.activeRoom)
+  return state.rooms.get(state.activeRoom)?.type === 'dm'
 }
 
 function getActiveDmRoomFriend (): { key: string; name: string } | null {
@@ -358,10 +360,8 @@ function getActiveDmRoomFriend (): { key: string; name: string } | null {
 function renderServerList () {
   dom.serverList.innerHTML = ''
 
-  const dmRoomKeys = new Set([...state.friends.values()].map(f => f.dmRoomKey).filter(Boolean))
-
   for (const [keyHex, room] of state.rooms) {
-    if (dmRoomKeys.has(keyHex)) continue
+    if (room.type === 'dm') continue
     const initial = (room.name || 'R').charAt(0).toUpperCase()
     const iconEmoji = room.iconEmoji || pickDefaultRoomEmoji(keyHex)
     const iconMarkup = room.iconImage

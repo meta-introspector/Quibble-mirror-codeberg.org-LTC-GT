@@ -21,6 +21,7 @@
   - [Session & Pipeline Context](#session--pipeline-context)
   - [Handler Modules](#handler-modules)
 - [Application (`application/`)](#application-application)
+- [Hyperdrive Packaging](#hyperdrive-packaging)
 - [Cryptography Summary](#cryptography-summary)
 - [Data Flow Diagrams](#data-flow-diagrams)
 - [Environment Variables](#environment-variables)
@@ -501,6 +502,44 @@ sequenceDiagram
 
 ---
 
+## Hyperdrive Packaging
+
+**Script:** [scripts/build-hyperdrive.mjs](scripts/build-hyperdrive.mjs)
+
+Assembles a self-contained `hyperdrive/` directory from precompiled JS, suitable for seeding to a Hyperdrive or running with the Pear runtime. TypeScript is compiled ahead of time — no TS toolchain needed at runtime.
+
+**Build steps:**
+
+1. `pnpm build:css` — compile Tailwind CSS
+2. `pnpm build:ts` — compile TS → `dist/`
+3. Copy compiled JS trees (`dist/{client,server,lib,bin}`) into `hyperdrive/`
+4. Copy static assets (`index.html`, `*.css`, `*.webp`) from `client/` into `hyperdrive/client/` alongside the compiled JS
+5. Write `hyperdrive/package.json` — runtime deps only, Pear metadata
+
+**Output layout:**
+
+| Path | Contents |
+|---|---|
+| `hyperdrive/{server,lib,bin}/` | Compiled server, library, and bin JS |
+| `hyperdrive/client/` | Compiled client JS + all static assets co-located |
+| `hyperdrive/package.json` | `"main": "server/server.js"`, `"pear": { "type": "terminal" }`, runtime deps |
+
+**Path resolution in packaged mode:**
+
+`server/server.ts` detects whether it is running inside a Hyperdrive by checking if `PROJECT_ROOT/client/` exists. In a Hyperdrive the project root resolves outside the drive, so the check fails and `PUBLIC_STATIC` falls back to `PUBLIC_COMPILED` — both then point to `hyperdrive/client/` which holds all assets. In dev the source `client/` exists so the two-root fallback behaviour is unchanged.
+
+**Pear commands:**
+
+```bash
+pear seed ./hyperdrive    # publish to Hyperdrive network
+pear dev ./hyperdrive     # run locally via Pear runtime
+```
+
+> [!NOTE]
+> `"pear": { "type": "terminal" }` starts the HTTP + WebSocket server; the user opens a browser to the printed port. Change to `"type": "desktop"` and add `Pear.Window` management if a native window is required.
+
+---
+
 ## Cryptography Summary
 
 | Operation | Algorithm | Key material |
@@ -607,6 +646,10 @@ pnpm watch:css
 pnpm test              # all
 pnpm test:lib          # identity + messages unit tests
 pnpm test:server       # typecheck test
+
+# Hyperdrive / Pear packaging
+pnpm build:hyperdrive  # compile + assemble hyperdrive/ output directory
+pnpm hyperdrive        # build + run server from hyperdrive/ (mirrors pnpm dev)
 
 # Desktop (Tauri)
 pnpm desktop:dev

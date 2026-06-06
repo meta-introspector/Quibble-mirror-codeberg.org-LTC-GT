@@ -61,7 +61,7 @@ export async function handleFriendAccept (ctx: PipelineContext) {
   const dmRoomLink = dmRoom.inviteLink!
 
   quibble.registerDmRoom(dmRoomKey, targetKey)
-  persistRoom(dmRoomKey, dmRoomLink, dmEncryptionKey)
+  persistRoom(dmRoomKey, dmRoomLink, dmEncryptionKey, 'dm')
   saveFriend(targetKey, targetName, dmRoomKey)
 
   const friendNotification = loadNotifications().find(

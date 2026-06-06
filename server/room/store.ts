@@ -21,7 +21,8 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
           roomKey: String(entry?.roomKey || '').trim(),
           link: String(entry?.link || '').trim(),
           encryptionKey: entry?.encryptionKey ? String(entry.encryptionKey).trim() : null,
-          addedAt: Number(entry?.addedAt) || Date.now()
+          addedAt: Number(entry?.addedAt) || Date.now(),
+          type: (entry?.type === 'dm' ? 'dm' : 'room') as 'room' | 'dm'
         }))
         .filter((entry: { roomKey: string; link: string }) => entry.roomKey && entry.link)
     } catch {
@@ -29,8 +30,8 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
     }
   }
 
-  function savePersistedRooms (rooms: { roomKey?: string; link?: string; encryptionKey?: string | null; addedAt?: number }[]) {
-    const clean: { roomKey: string; link: string; encryptionKey: string | null; addedAt: number }[] = []
+  function savePersistedRooms (rooms: { roomKey?: string; link?: string; encryptionKey?: string | null; addedAt?: number; type?: 'room' | 'dm' }[]) {
+    const clean: { roomKey: string; link: string; encryptionKey: string | null; addedAt: number; type: 'room' | 'dm' }[] = []
     const seen = new Set<string>()
     for (const entry of rooms) {
       const roomKey = String(entry?.roomKey || '').trim()
@@ -39,13 +40,13 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
       const dedupeKey = `${roomKey}:${link}`
       if (seen.has(dedupeKey)) continue
       seen.add(dedupeKey)
-      clean.push({ roomKey, link, encryptionKey: entry.encryptionKey ?? null, addedAt: Number(entry?.addedAt) || Date.now() })
+      clean.push({ roomKey, link, encryptionKey: entry.encryptionKey ?? null, addedAt: Number(entry?.addedAt) || Date.now(), type: entry.type === 'dm' ? 'dm' : 'room' })
     }
     writeFileSync(roomsPath, JSON.stringify({ rooms: clean }, null, 2))
   }
 
   /** Adds or updates a room entry on disk. Matches on roomKey or invite link. */
-  function persistRoom (roomKey: string, link: string, encryptionKey?: string | null) {
+  function persistRoom (roomKey: string, link: string, encryptionKey?: string | null, type?: 'room' | 'dm') {
     const key = String(roomKey || '').trim()
     const invite = String(link || '').trim()
     if (!key || !invite) return
@@ -53,9 +54,9 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
     const rooms = loadPersistedRooms()
     const idx = rooms.findIndex((entry: { roomKey: string; link: string }) => entry.roomKey === key || entry.link === invite)
     if (idx >= 0) {
-      rooms[idx] = { ...rooms[idx], roomKey: key, link: invite, encryptionKey: encryptionKey ?? rooms[idx].encryptionKey ?? null, addedAt: rooms[idx].addedAt || Date.now() }
+      rooms[idx] = { ...rooms[idx], roomKey: key, link: invite, encryptionKey: encryptionKey ?? rooms[idx].encryptionKey ?? null, addedAt: rooms[idx].addedAt || Date.now(), type: type ?? rooms[idx].type ?? 'room' }
     } else {
-      rooms.push({ roomKey: key, link: invite, encryptionKey: encryptionKey ?? null, addedAt: Date.now() })
+      rooms.push({ roomKey: key, link: invite, encryptionKey: encryptionKey ?? null, addedAt: Date.now(), type: type ?? 'room' })
     }
     savePersistedRooms(rooms)
   }
@@ -85,7 +86,7 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
         const encryptionKey = entry.encryptionKey ? b4a.from(entry.encryptionKey, 'hex') : null
         const room = (await quibble.joinRoom(entry.link, { encryptionKey }))!
         const roomKey = b4a.toString(room.key!, 'hex')
-        restored.push({ roomKey, link: room.inviteLink!, encryptionKey: entry.encryptionKey ?? null, addedAt: entry.addedAt || Date.now() })
+        restored.push({ roomKey, link: room.inviteLink!, encryptionKey: entry.encryptionKey ?? null, addedAt: entry.addedAt || Date.now(), type: entry.type ?? 'room' })
       } catch (err) {
         console.warn(`Skipping persisted room ${entry.roomKey}: ${(err as Error).message}`)
       }
@@ -94,5 +95,10 @@ export function createRoomStore (roomsPath: string, quibble: Quibble) {
     savePersistedRooms(restored)
   }
 
-  return { persistRoom, unpersistRoom, restorePersistedRooms }
+  function getRoomType (roomKey: string): 'room' | 'dm' {
+    const rooms = loadPersistedRooms()
+    return rooms.find((e: { roomKey: string; type: 'room' | 'dm' }) => e.roomKey === roomKey)?.type ?? 'room'
+  }
+
+  return { persistRoom, unpersistRoom, restorePersistedRooms, getRoomType }
 }

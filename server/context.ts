@@ -44,7 +44,7 @@ export interface SessionContext {
   removeFriend: (key: string) => { key: string; name: string; dmRoomKey?: string } | null
   getFriend: (key: string) => { key: string; name: string; dmRoomKey?: string } | null
   hasFriend: (key: string) => boolean
-  persistRoom: (roomKey: string, link: string, encryptionKey?: string | null) => void
+  persistRoom: (roomKey: string, link: string, encryptionKey?: string | null, type?: 'room' | 'dm') => void
   unpersistRoom: (roomKey: string, link?: string | null) => void
   startWatching: (room: Room, keyHex: string) => void
   stopWatching: (keyHex: string) => void

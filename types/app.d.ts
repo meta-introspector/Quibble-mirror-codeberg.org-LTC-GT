@@ -163,6 +163,7 @@ interface ClientRoomMeta {
   link: string
   name: string
   writable: boolean
+  type?: 'room' | 'dm'
   icon?: string
   iconEmoji?: string | null
   iconImage?: string | null

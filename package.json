@@ -11,6 +11,7 @@
     "test": "pnpm run build:ts && node --test dist/test/lib/messages.test.js dist/test/lib/identity.test.js dist/test/server/typecheck.test.js",
     "test:lib": "pnpm run build:ts && node --test dist/test/lib/messages.test.js dist/test/lib/identity.test.js",
     "test:server": "pnpm run build:ts && node --test dist/test/server/typecheck.test.js",
+    "test:hyperdrive": "pnpm run build:ts && node --test dist/test/hyperdrive/build.test.js",
     "test:desktop": "bash test/desktop/build.sh",
     "build:ts": "tsc -p tsconfig.json",
     "build:hyperdrive": "node scripts/build-hyperdrive.mjs",

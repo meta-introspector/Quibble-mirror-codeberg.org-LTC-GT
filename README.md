@@ -28,6 +28,8 @@ Quibble is built on the `quibble` protocol, a self contained Typescript abstract
 
 Every room is an [Autobase](https://github.com/holepunchto/autobase) multi-writer log backed by [Corestore](https://github.com/holepunchto/corestore), so messages persist and can be delivered to peers who join later (offline delivery). Invite links use the `pear://quibble/...` format. Each peer's messages live in an append-only [Hypercore](https://github.com/holepunchto/hypercore) log, managed alongside file cores by [Corestore](https://github.com/holepunchto/corestore), and merged into a consistent room view by [Autobase](https://github.com/holepunchto/autobase). Peers discover each other and open noise-encrypted connections via [Hyperswarm](https://github.com/holepunchto/hyperswarm) - a DHT built on [HyperDHT](https://github.com/holepunchto/hyperdht) - with chat, replication, and WebRTC signaling all sharing a single pipe through [Protomux](https://github.com/holepunchto/protomux). No brokers, no central servers - no one to spy on you.
 
+Quibble ships as a precompiled [Hyperdrive](https://github.com/holepunchto/hyperdrive) package. TypeScript is compiled to JavaScript ahead of time so the [Pear runtime](https://pears.com) can install and run the app directly from a `dat://` address - no build toolchain required at runtime. The app can also be packaged as a native desktop binary via [Tauri](https://tauri.app).
+
 ## Quick start
 
 For install instructions, see [INSTALL.md](./INSTALL.md/#installing-quibble).
@@ -63,6 +65,7 @@ graph TD
     Corestore["Corestore<br/>Hypercore persistence"]
     Autobase["Autobase<br/>multi-writer room log"]
     Tauri["Tauri Shell (Rust)<br/>Desktop wrapper"]
+    Hyperdrive["Hyperdrive<br/>Pear distribution"]
 
     Client <-->|"WebSocket / JSON"| Server
     Server -->|"creates / owns"| P2PNode
@@ -70,6 +73,7 @@ graph TD
     P2PNode -->|"read/write cores"| Corestore
     Corestore -->|"wraps"| Autobase
     Tauri -->|"spawns + opens WebView"| Server
+    Hyperdrive -->|"seeds precompiled app"| Server
 ```
 
 > [!NOTE]
@@ -84,3 +88,5 @@ graph TD
 - **Voice/Video** - Real-time audio, video, and screen-share over native `RTCPeerConnection`. Signaling (SDP + ICE) flows through the Autobase room channel as `call-signal` messages, reusing the Hyperswarm connection. Media flows P2P over WebRTC (DTLS/SRTP) and never touches Autobase. STUN/TURN servers included for NAT traversal; override with `QUIBBLE_ICE_SERVERS_JSON`.
 - **Offline delivery** - Because messages live in Hypercores replicated through Corestore, a peer joining later will catch up on the full view history.
 - **Paged sync (Git/Torrent-style)** - The Web UI fetches message history in pages by sequence cursor (`beforeSeq`) and loads older pages only when needed, so peers do not transmit an entire database file on each join.
+- **Room types** - Every room carries an explicit `type` field (`room` or `dm`). DM rooms are end-to-end encrypted using an ECDH-derived key and are excluded from the main server list. Regular rooms and DM rooms are structurally identical at the Autobase layer; the type is stored in `rooms.json` and propagated to the client on connection.
+- **Hyperdrive distribution** - The app can be packaged as a precompiled Hyperdrive (`pnpm build:hyperdrive`) and distributed via the Pear runtime (`pear seed ./hyperdrive`). TypeScript is compiled to JavaScript ahead of time so no compiler is needed at runtime.

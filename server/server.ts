@@ -135,7 +135,7 @@ const { loadFriends, saveFriend, removeFriend, loadPendingFriendMessages, savePe
 
 // Room persistence
 const roomsPath = join(identity.dir!, 'rooms.json')
-const { persistRoom, unpersistRoom, restorePersistedRooms } = createRoomStore(roomsPath, quibble)
+const { persistRoom, unpersistRoom, restorePersistedRooms, getRoomType } = createRoomStore(roomsPath, quibble)
 
 // Active calls
 const { setActiveCall, getActiveCall, clearActiveCallByRoomCallId, clearActiveCallsForRoom } = createCallTracker()
@@ -194,7 +194,8 @@ wss.on('connection', async (ws) => {
       type: 'room-info',
       roomKey: keyHex,
       link: room.inviteLink,
-      writable: room.writable
+      writable: room.writable,
+      roomType: getRoomType(keyHex)
     }))
   }
 

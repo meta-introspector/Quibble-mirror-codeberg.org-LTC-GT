@@ -344,6 +344,7 @@ interface ServerEnvelope {
   key?: string
   dmRoomKey?: string | null
   dmRoomLink?: string | null
+  roomType?: string
   notifications?: { id: string; type: string; payload: Record<string, unknown>; timestamp: number; read: boolean }[]
 }
 
@@ -438,7 +439,7 @@ function handleServerMessage (msg: ServerEnvelope) {
 
     case 'room-created':
       if (!msg.roomKey || !msg.link) break
-      addRoom(msg.roomKey, msg.link, { writable: msg.writable })
+      addRoom(msg.roomKey, msg.link, { writable: msg.writable, type: 'room' })
       applyPendingCreatedRoomProfile(msg.roomKey)
       selectRoom(msg.roomKey)
       requestRoomHistory(msg.roomKey, { count: 100 })
@@ -446,7 +447,7 @@ function handleServerMessage (msg: ServerEnvelope) {
 
     case 'room-joined':
       if (!msg.roomKey || !msg.link) break
-      addRoom(msg.roomKey, msg.link, { writable: msg.writable })
+      addRoom(msg.roomKey, msg.link, { writable: msg.writable, type: 'room' })
       selectRoom(msg.roomKey)
       requestRoomHistory(msg.roomKey, { count: 100 })
       break
@@ -476,7 +477,7 @@ function handleServerMessage (msg: ServerEnvelope) {
       state.friendRequests.delete(savedKey)
 
       if (savedDmRoomKey && savedDmRoomLink) {
-        addRoom(savedDmRoomKey, savedDmRoomLink, { writable: true })
+        addRoom(savedDmRoomKey, savedDmRoomLink, { writable: true, type: 'dm' })
         send({ type: 'watch-room', roomKey: savedDmRoomKey })
         requestRoomHistory(savedDmRoomKey, { count: 100 })
       }
@@ -530,7 +531,7 @@ function handleServerMessage (msg: ServerEnvelope) {
 
     case 'room-info':
       if (!msg.roomKey || !msg.link) break
-      addRoom(msg.roomKey, msg.link, { writable: msg.writable })
+      addRoom(msg.roomKey, msg.link, { writable: msg.writable, type: msg.roomType === 'dm' ? 'dm' : 'room' })
       send({ type: 'watch-room', roomKey: msg.roomKey })
       requestRoomHistory(msg.roomKey, { count: 100 })
       break

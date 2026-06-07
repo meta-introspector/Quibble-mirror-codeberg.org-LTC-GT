@@ -12,5 +12,6 @@ steps:
       - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
       - export PATH="$HOME/.cargo/bin:$PATH"
       - npm install -g pnpm
+      - pnpm config set minimum-release-age 0
       - pnpm install
       - bash test/desktop/build.sh

@@ -4,6 +4,7 @@
  */
 
 import b4a from 'b4a'
+import { parseLink } from '../../lib/room.js'
 import { systemMsg } from '../../lib/messages.js'
 import {
   isRoomAdmin,
@@ -101,8 +102,17 @@ export async function handleSetRoomName (ctx: PipelineContext) {
 export async function handleJoinRoom (ctx: PipelineContext) {
   const { ws, quibble, identity, persistRoom, startWatching, msg } = ctx
 
-  const room = (await quibble.joinRoom(String(msg.link || '')))!
-  const keyHex = b4a.toString(room.key!, 'hex')
+  const link = String(msg.link || '')
+  let keyHex: string
+  try {
+    keyHex = b4a.toString(parseLink(link), 'hex')
+  } catch {
+    ws.send(JSON.stringify({ type: 'error', message: 'Invalid room link.' }))
+    return
+  }
+
+  const alreadyMember = quibble.rooms.has(keyHex)
+  const room = (await quibble.joinRoom(link))!
   persistRoom(keyHex, room.inviteLink!)
 
   ws.send(JSON.stringify({
@@ -113,9 +123,11 @@ export async function handleJoinRoom (ctx: PipelineContext) {
     roomType: 'room'
   }))
 
-  try {
-    await room.append(systemMsg('join', { name: identity.name }, identity))
-  } catch {}
+  if (!alreadyMember) {
+    try {
+      await room.append(systemMsg('join', { name: identity.name }, identity))
+    } catch {}
+  }
 
   ws.send(JSON.stringify({
     type: 'room-permission',

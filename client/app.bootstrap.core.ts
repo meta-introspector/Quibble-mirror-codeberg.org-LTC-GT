@@ -158,6 +158,7 @@ const dom = {
   btnCreateRoomContinue: $('#btnCreateRoomContinue'),
   btnJoinRoom: $('#btnJoinRoom'),
   joinLinkInput: $('#joinLinkInput'),
+  joinRoomError: $('#joinRoomError'),
   createRoomNameInput: $('#createRoomNameInput'),
   createRoomIconPreview: $('#createRoomIconPreview'),
   btnCreateRoomUploadIcon: $('#btnCreateRoomUploadIcon'),

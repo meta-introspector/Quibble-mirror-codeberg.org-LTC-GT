@@ -555,6 +555,9 @@ function openRoomModal () {
   dom.roomModal.classList.remove('hidden')
   dom.joinLinkInput.value = ''
   dom.btnJoinRoom.disabled = true
+  dom.btnJoinRoom.textContent = 'Join'
+  dom.joinRoomError.classList.add('hidden')
+  dom.joinRoomError.textContent = ''
   resetCreateRoomDraft()
   renderCreateRoomDraft()
   showRoomModalStep('pick')
@@ -643,7 +646,13 @@ dom.btnCreateRoomContinue?.addEventListener('click', () => {
 })
 
 dom.joinLinkInput.addEventListener('input', () => {
-  dom.btnJoinRoom.disabled = !dom.joinLinkInput.value.trim()
+  const link = dom.joinLinkInput.value.trim()
+  dom.btnJoinRoom.disabled = !link
+  dom.joinRoomError.classList.add('hidden')
+  dom.joinRoomError.textContent = ''
+
+  const memberEntry = [...state.rooms.entries()].find(([, r]) => r.link === link)
+  dom.btnJoinRoom.textContent = memberEntry ? 'Go to Room' : 'Join'
 })
 
 dom.joinLinkInput.addEventListener('keydown', (e) => {
@@ -658,6 +667,14 @@ dom.btnJoinRoom.addEventListener('click', joinRoom)
 function joinRoom () {
   const link = dom.joinLinkInput.value.trim()
   if (!link) return
+
+  const memberEntry = [...state.rooms.entries()].find(([, r]) => r.link === link)
+  if (memberEntry) {
+    selectRoom(memberEntry[0])
+    closeRoomModal()
+    return
+  }
+
   send({ type: 'join-room', link })
   closeRoomModal()
 }

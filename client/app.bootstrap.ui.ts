@@ -636,6 +636,7 @@ dom.btnCreateRoomContinue?.addEventListener('click', () => {
 
   send({
     type: 'create-room',
+    name: state.pendingCreatedRoomProfile.name || null,
     emoji: state.pendingCreatedRoomProfile.emoji || '😀',
     imageData: state.pendingCreatedRoomProfile.imageData || null,
     mimeType: state.pendingCreatedRoomProfile.mimeType || null

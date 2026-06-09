@@ -24,10 +24,13 @@ export async function handleCreateRoom (ctx: PipelineContext) {
   const keyHex = b4a.toString(room.key!, 'hex')
   persistRoom(keyHex, room.inviteLink!)
 
+  const name = String(msg.name || '').replace(/\s+/g, ' ').trim().slice(0, 48)
   const emoji = String(msg.emoji || '').trim() || deterministicRoomEmoji(keyHex)
   const imageData = typeof msg.imageData === 'string' && msg.imageData.startsWith('data:image/')
     ? msg.imageData.slice(0, 2_000_000)
     : null
+
+  if (name) await room.append(systemMsg('room-name-set', { name }, identity))
 
   const roomProfileMsg = systemMsg('room-profile-set', {
     emoji,

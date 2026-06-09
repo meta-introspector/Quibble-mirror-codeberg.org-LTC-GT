@@ -5,6 +5,12 @@
 
   *Futura Vox Libera*
 
+  ---
+
+![In Active Development | Help Wanted](https://img.shields.io/badge/IN%20ACTIVE%20DEVELOPMENT-HELP%20WANTED-orange?style=for-the-badge)
+
+---
+
   [![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
   [![Node.js](https://img.shields.io/badge/node.js-6DA55F?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
   [![DAT](https://img.shields.io/badge/DAT-peer--to--peer-blue?style=for-the-badge)](https://dat-ecosystem.org/)

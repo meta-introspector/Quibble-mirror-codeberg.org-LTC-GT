@@ -33,7 +33,7 @@ Everything about P2P rooms - persisting joined rooms, watching for live updates,
 The friends system - persisting the friends list, pure lookup utilities, handling friend request/accept/remove WebSocket messages, and handling incoming P2P friend events (joining DM rooms on accept).
 
 ### `calls/`
-Voice/video calls - tracking which calls are currently active in memory, and handling call signaling WebSocket messages (start, join, signal relay, end).
+Voice/video calls - tracking which calls are currently active in memory, and relaying call signaling WebSocket messages (start, join, signal relay, end) through the room log. PeerJS runs in the browser; the server only forwards the opaque `call-signal` payloads, so it needs no PeerServer broker.
 
 ### `profile/`
 The local user's display data - persisting name, avatar, and presence status to disk, utility functions for normalising presence and generating anonymous usernames, and handling profile update WebSocket messages.
@@ -55,6 +55,15 @@ Chat message operations - handling all message-related WebSocket messages (send,
 | `broadcast.ts` | Pushes messages to all connected WebSocket clients |
 | `http-handler.ts` | Serves static client files and handles the reset endpoint |
 | `quibble-init.ts` | Initialises the P2P node with retry logic for the storage lock |
-| `rtc.ts` | ICE/STUN/TURN server configuration for WebRTC |
+| `rtc.ts` | Resolves the ICE server list pushed to clients (delegates to `lib/rtc-config.ts`) |
 | `net.ts` | Finds an open TCP port on startup |
+
+## ICE servers
+
+On connect the server sends each client an `rtc-config` message with the ICE server list. Defaults come from `lib/rtc-config.ts` (Cloudflare STUN + shared Metered TURN). Override with environment variables:
+
+- `QUIBBLE_ICE_SERVERS_JSON` - a full JSON array of `{ urls, username?, credential? }`, used verbatim.
+- `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` - point every client at your own TURN server.
+
+Users can also set their own STUN/TURN server in Settings, which overrides the server defaults locally. See [stun-turn.md](../docs/stun-turn.md).
 

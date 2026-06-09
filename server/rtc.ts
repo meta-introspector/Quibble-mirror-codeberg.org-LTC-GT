@@ -1,4 +1,5 @@
 import os from 'node:os'
+import { buildIceServers } from '../lib/rtc-config.js'
 
 /**
  * 
@@ -36,28 +37,18 @@ export function parseIceServersFromEnv (): IceServer[] | null {
 }
 
 /**
- * TODO: 
- * Returns the default ICE server list.
- * Always includes two public STUN servers.
- * TURN servers are added only when TURN_USERNAME and TURN_CREDENTIAL env vars are set.
+ * Returns the default ICE server list pushed to clients.
+ *
+ * Defaults to Cloudflare STUN plus the shared Metered open-relay TURN, which
+ * needs no setup. Set TURN_URL (with optional TURN_USERNAME / TURN_CREDENTIAL)
+ * to point every client at your own TURN server instead.
  */
 export function getDefaultIceServers (): IceServer[] {
-  const servers: IceServer[] = [
-    { urls: 'stun:stun.cloudflare.com:3478' },
-    { urls: 'stun:stun.relay.metered.ca:80' },
-  ]
-  const turnUsername = process.env.TURN_USERNAME
-  const turnCredential = process.env.TURN_CREDENTIAL
-  if (turnUsername && turnCredential) {
-    servers.push(
-      { urls: 'turn:global.relay.metered.ca:80', username: turnUsername, credential: turnCredential },
-      { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: turnUsername, credential: turnCredential },
-      { urls: 'turn:global.relay.metered.ca:443', username: turnUsername, credential: turnCredential },
-      { urls: 'turn:global.relay.metered.ca:443?transport=tcp', username: turnUsername, credential: turnCredential }
-    )
-  }
-
-  return servers
+  return buildIceServers({
+    turnUrl: process.env.TURN_URL,
+    turnUsername: process.env.TURN_USERNAME,
+    turnCredential: process.env.TURN_CREDENTIAL
+  })
 }
 
 /**

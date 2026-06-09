@@ -122,7 +122,41 @@ interface ClientSettings {
   ringtone: string
   stunPreset: string
   customStunUrl: string
+  turnUrl: string
+  turnUsername: string
+  turnCredential: string
 }
+
+// ─── PeerJS (loaded as a UMD bundle on window) ───
+
+interface PeerJsMediaConnection {
+  peer: string
+  peerConnection: RTCPeerConnection
+  open: boolean
+  metadata: unknown
+  answer (stream?: MediaStream, options?: Record<string, unknown>): void
+  on (event: string, cb: (...args: any[]) => void): void
+  close (): void
+}
+
+interface PeerJsInstance {
+  id: string
+  disconnected: boolean
+  destroyed: boolean
+  _socket: unknown
+  _options: Record<string, unknown>
+  _handleMessage (data: unknown): void
+  call (peerId: string, stream: MediaStream, options?: Record<string, unknown>): PeerJsMediaConnection
+  on (event: string, cb: (...args: any[]) => void): void
+  reconnect (): void
+  destroy (): void
+}
+
+interface PeerJsConstructor {
+  new (id?: string, options?: Record<string, unknown>): PeerJsInstance
+}
+
+declare const Peer: PeerJsConstructor
 
 interface CallRecordingState {
   active: boolean
@@ -257,7 +291,12 @@ interface ClientState {
   activeCall: ActiveCall | null
   localCallStream: MediaStream | null
   rtcIceServers: IceServer[]
+  /** Underlying RTCPeerConnections (from each PeerJS MediaConnection), keyed by peer id. */
   peerConnections: Map<string, RTCPeerConnection>
+  /** PeerJS media connections, keyed by peer id. */
+  mediaConnections: Map<string, PeerJsMediaConnection>
+  /** The local PeerJS peer for the active call. */
+  dhtPeer: PeerJsInstance | null
   remoteStreams: Map<string, MediaStream>
   callTheater: boolean
   callScreenStream: MediaStream | null

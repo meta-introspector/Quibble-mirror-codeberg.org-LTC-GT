@@ -13,7 +13,9 @@ The `lib/` layer is the P2P engine. It has no dependency on HTTP, WebSockets, or
 | `file-transfer.ts` | File storage in a dedicated Hypercore, referenced by key from the room log |
 | `friend-protocol.ts` | Cryptographic primitives for friend requests and DM key exchange |
 | `voice.ts` | Voice call protocol constants and signaling model |
-| `video.ts` | Video call ICE/STUN/TURN server configuration |
+| `video.ts` | Video call protocol constant; ICE helper (delegates to `rtc-config.ts`) |
+| `rtc-config.ts` | STUN/TURN presets, defaults, and `buildIceServers()` - shared by server and tests |
+| `peerjs-bridge.ts` | Pure helpers for tunnelling PeerJS signaling over the DHT and ordering codecs |
 
 
 ## Room Model

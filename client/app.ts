@@ -5,6 +5,7 @@ const APP_PARTS = [
   'app.chat.rooms-messages.js',
   'app.chat.admin-channels.js',
   'app.chat.channels-calls.js',
+  'app.calls.peerjs-adapter.js',
   'app.calls.calling.js',
   'app.calls.presence-members.js',
   'app.calls.home-utils.js',

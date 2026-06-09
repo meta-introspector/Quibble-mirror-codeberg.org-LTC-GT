@@ -114,6 +114,9 @@ function hydrateSettingsModal () {
     toggleCustomStunVisibility(state.settings.stunPreset)
   }
   if (dom.settingsCustomStunUrl) dom.settingsCustomStunUrl.value = state.settings.customStunUrl || ''
+  if (dom.settingsTurnUrl) dom.settingsTurnUrl.value = state.settings.turnUrl || ''
+  if (dom.settingsTurnUsername) dom.settingsTurnUsername.value = state.settings.turnUsername || ''
+  if (dom.settingsTurnCredential) dom.settingsTurnCredential.value = state.settings.turnCredential || ''
 
   if (state.profile.avatar) {
     dom.settingsAvatarPreview.innerHTML = `<img src="${state.profile.avatar}" class="w-full h-full object-cover">`
@@ -389,6 +392,9 @@ dom.btnSaveUserSettings?.addEventListener('click', async () => {
   state.settings.ringtone = dom.settingsRingtone?.value || 'ring-bell'
   state.settings.stunPreset = dom.settingsStunPreset?.value || 'cloudflare'
   state.settings.customStunUrl = (dom.settingsCustomStunUrl?.value || '').trim()
+  state.settings.turnUrl = (dom.settingsTurnUrl?.value || '').trim()
+  state.settings.turnUsername = (dom.settingsTurnUsername?.value || '').trim()
+  state.settings.turnCredential = (dom.settingsTurnCredential?.value || '').trim()
   saveClientSettings()
   if (state.activeCall && typeof applyCallBitrate === 'function') {
     applyCallBitrate(state.settings.callBitrateMode || 'auto')

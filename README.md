@@ -7,7 +7,7 @@
 
   ---
 
-![In Active Development | Help Wanted](https://img.shields.io/badge/IN%20ACTIVE%20DEVELOPMENT-HELP%20WANTED-orange?style=for-the-badge)
+[![In Active Development | Help Wanted](https://img.shields.io/badge/IN%20ACTIVE%20DEVELOPMENT-HELP%20WANTED-orange?style=for-the-badge)](https://codeberg.org/LTC-GT/Quibble/issues/12)
 
 ---
 
@@ -35,6 +35,17 @@ Quibble is built on the `quibble` protocol, a self contained Typescript abstract
 Every room is an [Autobase](https://github.com/holepunchto/autobase) multi-writer log backed by [Corestore](https://github.com/holepunchto/corestore), so messages persist and can be delivered to peers who join later (offline delivery). Invite links use the `pear://quibble/...` format. Each peer's messages live in an append-only [Hypercore](https://github.com/holepunchto/hypercore) log, managed alongside file cores by [Corestore](https://github.com/holepunchto/corestore), and merged into a consistent room view by [Autobase](https://github.com/holepunchto/autobase). Peers discover each other and open noise-encrypted connections via [Hyperswarm](https://github.com/holepunchto/hyperswarm) - a DHT built on [HyperDHT](https://github.com/holepunchto/hyperdht) - with chat, replication, and WebRTC signaling all sharing a single pipe through [Protomux](https://github.com/holepunchto/protomux). No brokers, no central servers - no one to spy on you.
 
 Quibble ships as a precompiled [Hyperdrive](https://github.com/holepunchto/hyperdrive) package. TypeScript is compiled to JavaScript ahead of time so the [Pear runtime](https://pears.com) can install and run the app directly from a `dat://` address - no build toolchain required at runtime. The app can also be packaged as a native desktop binary via [Tauri](https://tauri.app).
+
+---
+
+### Quibble aims to replace traditional chat and messaging platforms - from IRC to Discord and Slack - by building a fully free and user-owned ecosystem. 
+
+Instead of relying on centralized services, Quibble gives you direct control: your device maintains a copy of the distributed hash table (DHT), so your data and network presence are truly yours.
+
+Learn more on our website at https://quibble.chat
+
+---
+
 
 ## Quick start
 
@@ -83,7 +94,7 @@ graph TD
 ```
 
 > [!NOTE]
-> The server is always a local process — never a remote service. All P2P networking happens inside the Node.js process. The browser/WebView talks only to `localhost`.
+> The server is always a local process - never a remote service. All P2P networking happens inside the Node.js process. The browser/WebView talks only to `localhost`.
 
 ### Key concepts
 

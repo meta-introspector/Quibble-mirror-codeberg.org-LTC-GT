@@ -454,23 +454,24 @@ export class Quibble extends EventEmitter {
     const localWriterKey = b4a.toString(room.base.local.key, 'hex')
     if (writerKey === localWriterKey) return
 
-    // DM rooms: verify identity claim and allowlist before granting
+    // All rooms: verify the sender controls the identity key they are claiming.
+    // DM rooms additionally restrict grants to the one allowlisted friend.
+    const identityKey = String(payload.identityKey || '').trim().toLowerCase()
+    const signature = String(payload.signature || '')
+    if (!HEX_KEY_RE.test(identityKey) || !signature) return
+
+    try {
+      const sigData = _writerSyncSigData(roomKey, writerKey, identityKey)
+      const ok = sodium.crypto_sign_verify_detached(
+        b4a.from(signature, 'hex'),
+        sigData,
+        b4a.from(identityKey, 'hex')
+      )
+      if (!ok) return
+    } catch { return }
+
     const allowedFriend = this._dmRoomFriends.get(roomKey)
-    if (allowedFriend !== undefined) {
-      const identityKey = String(payload.identityKey || '').trim().toLowerCase()
-      const signature = String(payload.signature || '')
-      if (!HEX_KEY_RE.test(identityKey) || !signature) return
-      if (identityKey !== allowedFriend) return
-      try {
-        const sigData = _writerSyncSigData(roomKey, writerKey, identityKey)
-        const ok = sodium.crypto_sign_verify_detached(
-          b4a.from(signature, 'hex'),
-          sigData,
-          b4a.from(identityKey, 'hex')
-        )
-        if (!ok) return
-      } catch { return }
-    }
+    if (allowedFriend !== undefined && identityKey !== allowedFriend) return
 
     if (!this._writerGrantCache.has(roomKey)) this._writerGrantCache.set(roomKey, new Set())
     const granted = this._writerGrantCache.get(roomKey)!

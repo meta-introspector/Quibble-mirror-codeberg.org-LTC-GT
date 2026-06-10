@@ -515,18 +515,16 @@ document.addEventListener('click', (e: MouseEvent) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     dom.roomModal.classList.add('hidden')
-    dom.inviteModal.classList.add('hidden')
+    if (typeof closeInvitePanel === 'function') closeInvitePanel()
     dom.emojiPicker.classList.add('hidden')
     dom.adminModal?.classList.add('hidden')
     dom.userSettingsModal?.classList.add('hidden')
   }
 })
 
-for (const modal of [dom.roomModal, dom.inviteModal]) {
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) modal.classList.add('hidden')
-  })
-}
+dom.roomModal.addEventListener('click', (e) => {
+  if (e.target === dom.roomModal) dom.roomModal.classList.add('hidden')
+})
 
 // ─── Friend Link sharing ───
 function generateFriendLink () {

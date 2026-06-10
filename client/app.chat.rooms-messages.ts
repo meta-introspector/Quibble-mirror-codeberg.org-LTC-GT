@@ -258,6 +258,19 @@ function removeRoomLocal (roomKey: string, { navigateHome = false } = {}) {
   renderServerList()
 }
 
+dom.btnLeaveRoom?.addEventListener('click', async () => {
+  const roomKey = state.activeRoom
+  if (!roomKey) return
+  const room = state.rooms.get(roomKey)
+  const confirmed = await appConfirm(
+    `Leave ${room?.name || 'this room'}? You can rejoin with an invite link.`,
+    { title: 'Leave Room', confirmText: 'Leave' }
+  )
+  if (!confirmed) return
+  send({ type: 'leave-room', roomKey })
+  removeRoomLocal(roomKey, { navigateHome: true })
+})
+
 function handleRoomDisband (roomKey: string, msg: ClientMessage) {
   const by = msg?.senderName || 'The owner'
   if (state.activeRoom === roomKey) {
@@ -272,6 +285,7 @@ function selectRoom (keyHex: string) {
     return
   }
 
+  if (typeof closeInvitePanel === 'function') closeInvitePanel()
   state.activeRoom = keyHex
   state.activeSearchChannelId = null
   state.activeThreadRootId = null
@@ -293,7 +307,7 @@ function selectRoom (keyHex: string) {
 
     dom.roomTitle.textContent = `@${displayName}`
     dom.channelItems.classList.add('hidden')
-    dom.btnInvite.classList.add('hidden')
+    dom.btnChannelInvite.classList.add('hidden')
     dom.chatHeaderTitle.textContent = `@${displayName}`
     dom.chatHeaderDesc.textContent = 'Direct Message'
     dom.messageInput.placeholder = `Message @${displayName}`
@@ -307,7 +321,7 @@ function selectRoom (keyHex: string) {
 
     dom.roomTitle.textContent = room.name
     dom.channelItems.classList.remove('hidden')
-    dom.btnInvite.classList.remove('hidden')
+    dom.btnChannelInvite.classList.remove('hidden')
 
     const channels = state.channelsByRoom.get(keyHex) || { text: [{ id: 'general', name: 'general' }], voice: [] }
     let textId = state.activeTextChannelByRoom.get(keyHex) || 'general'
@@ -558,12 +572,12 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
   `
 
   if (grouped) {
-    wrapper.className = 'flex pl-[72px] pr-4 py-0.5 msg-hover relative group fade-in'
+    wrapper.className = 'flex pl-[72px] pr-4 py-0.5 relative group'
     wrapper.innerHTML = `<div class="min-w-0 flex-1">${fileCard}</div>`
   } else {
     const avatar = getSenderAvatarMarkup(msg)
 
-    wrapper.className = 'flex gap-4 px-4 pt-4 pb-0.5 msg-hover fade-in'
+    wrapper.className = 'flex gap-4 px-4 pt-4 pb-0.5'
     wrapper.innerHTML = `
       <div class="w-10 h-10 rounded-full bg-quibble-blurple flex items-center justify-center text-sm font-bold flex-shrink-0 overflow-hidden mt-0.5">${avatar}</div>
       <div class="min-w-0 flex-1">
@@ -631,7 +645,7 @@ function createTextMessageEl (msg: ClientMessage, lastSender: string | null, las
   `
 
   if (grouped) {
-    div.className = 'flex pl-[72px] pr-4 py-0.5 msg-hover relative group fade-in'
+    div.className = 'flex pl-[72px] pr-4 py-0.5 relative group'
     div.innerHTML = `
       <span class="absolute left-4 top-1 text-[10px] text-quibble-text-m opacity-0 group-hover:opacity-100 w-[44px] text-right">${formatTimeShort(msg.timestamp)}</span>
       <div class="min-w-0 flex-1">
@@ -659,7 +673,7 @@ function createTextMessageEl (msg: ClientMessage, lastSender: string | null, las
 
   const avatar = getSenderAvatarMarkup(msg)
 
-  div.className = 'flex gap-4 px-4 pt-4 pb-0.5 msg-hover fade-in'
+  div.className = 'flex gap-4 px-4 pt-4 pb-0.5'
   div.innerHTML = `
     <div class="w-10 h-10 rounded-full bg-quibble-blurple flex items-center justify-center text-sm font-bold flex-shrink-0 overflow-hidden mt-0.5">${avatar}</div>
     <div class="min-w-0 flex-1">

@@ -4,6 +4,7 @@
  */
 
 import b4a from 'b4a'
+import { parseLink } from '../../lib/room.js'
 import { systemMsg } from '../../lib/messages.js'
 import {
   isRoomAdmin,
@@ -23,10 +24,13 @@ export async function handleCreateRoom (ctx: PipelineContext) {
   const keyHex = b4a.toString(room.key!, 'hex')
   persistRoom(keyHex, room.inviteLink!)
 
+  const name = String(msg.name || '').replace(/\s+/g, ' ').trim().slice(0, 48)
   const emoji = String(msg.emoji || '').trim() || deterministicRoomEmoji(keyHex)
   const imageData = typeof msg.imageData === 'string' && msg.imageData.startsWith('data:image/')
     ? msg.imageData.slice(0, 2_000_000)
     : null
+
+  if (name) await room.append(systemMsg('room-name-set', { name }, identity))
 
   const roomProfileMsg = systemMsg('room-profile-set', {
     emoji,
@@ -101,8 +105,17 @@ export async function handleSetRoomName (ctx: PipelineContext) {
 export async function handleJoinRoom (ctx: PipelineContext) {
   const { ws, quibble, identity, persistRoom, startWatching, msg } = ctx
 
-  const room = (await quibble.joinRoom(String(msg.link || '')))!
-  const keyHex = b4a.toString(room.key!, 'hex')
+  const link = String(msg.link || '')
+  let keyHex: string
+  try {
+    keyHex = b4a.toString(parseLink(link), 'hex')
+  } catch {
+    ws.send(JSON.stringify({ type: 'error', message: 'Invalid room link.' }))
+    return
+  }
+
+  const alreadyMember = quibble.rooms.has(keyHex)
+  const room = (await quibble.joinRoom(link))!
   persistRoom(keyHex, room.inviteLink!)
 
   ws.send(JSON.stringify({
@@ -113,9 +126,11 @@ export async function handleJoinRoom (ctx: PipelineContext) {
     roomType: 'room'
   }))
 
-  try {
-    await room.append(systemMsg('join', { name: identity.name }, identity))
-  } catch {}
+  if (!alreadyMember) {
+    try {
+      await room.append(systemMsg('join', { name: identity.name }, identity))
+    } catch {}
+  }
 
   ws.send(JSON.stringify({
     type: 'room-permission',

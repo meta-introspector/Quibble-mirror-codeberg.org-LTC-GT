@@ -2,6 +2,7 @@ const APP_PARTS = [
   'app.bootstrap.core.js',
   'app.bootstrap.connection.js',
   'app.bootstrap.ui.js',
+  'app.invite-panel.js',
   'app.chat.rooms-messages.js',
   'app.chat.admin-channels.js',
   'app.chat.channels-calls.js',

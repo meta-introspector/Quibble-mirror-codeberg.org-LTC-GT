@@ -98,12 +98,7 @@ function rebuildRoomName (roomKey: string) {
   state.rooms.set(roomKey, room)
 
   if (state.activeRoom === roomKey) {
-    const activeTextChannelId = state.activeTextChannelByRoom.get(roomKey) || 'general'
-    const activeTextChannel = getChannelById(roomKey, 'text', activeTextChannelId)
     dom.roomTitle.textContent = latestName
-    dom.chatHeaderDesc.textContent = activeTextChannelId === 'general'
-      ? `${latestName} channel`
-      : `#${activeTextChannel?.name || 'general'}`
   }
 
   renderServerList()
@@ -164,6 +159,7 @@ function updateHeaderActionVisibility () {
   const showHeaderAdminCog = inRoom && !inDm && isAdmin
   dom.btnUserSettings?.classList.toggle('hidden', !showHeaderUserCog)
   dom.btnAdmin?.classList.toggle('hidden', !showHeaderAdminCog)
+  dom.btnLeaveRoom?.classList.toggle('hidden', !(inRoom && !inDm && !isAdmin))
 
   dom.securityStatusBtn?.parentElement?.classList.toggle('hidden', !showSecurityStatus)
   if (!showSecurityStatus) dom.securityTooltip?.classList.add('hidden')

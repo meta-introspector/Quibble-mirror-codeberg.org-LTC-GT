@@ -322,7 +322,7 @@ dom.btnUserSettingsSidebar?.addEventListener('click', (e) => {
   openUserSettings()
 })
 dom.btnProfileQuick?.addEventListener('click', (event) => {
-  if ((event.target as HTMLElement)?.closest('#btnToggleMicGlobal') || (event.target as HTMLElement)?.closest('#btnToggleCameraGlobal') || (event.target as HTMLElement)?.closest('#btnUserSettingsSidebar') || (event.target as HTMLElement)?.closest('#btnInvite')) return
+  if ((event.target as HTMLElement)?.closest('#btnToggleMicGlobal') || (event.target as HTMLElement)?.closest('#btnToggleCameraGlobal') || (event.target as HTMLElement)?.closest('#btnUserSettingsSidebar')) return
   event.stopPropagation()
   toggleStatusMenu()
 })
@@ -555,6 +555,7 @@ function openRoomModal () {
   dom.roomModal.classList.remove('hidden')
   dom.joinLinkInput.value = ''
   dom.btnJoinRoom.disabled = true
+  dom.btnJoinRoom.textContent = 'Join'
   resetCreateRoomDraft()
   renderCreateRoomDraft()
   showRoomModalStep('pick')
@@ -635,6 +636,7 @@ dom.btnCreateRoomContinue?.addEventListener('click', () => {
 
   send({
     type: 'create-room',
+    name: state.pendingCreatedRoomProfile.name || null,
     emoji: state.pendingCreatedRoomProfile.emoji || '😀',
     imageData: state.pendingCreatedRoomProfile.imageData || null,
     mimeType: state.pendingCreatedRoomProfile.mimeType || null
@@ -643,7 +645,11 @@ dom.btnCreateRoomContinue?.addEventListener('click', () => {
 })
 
 dom.joinLinkInput.addEventListener('input', () => {
-  dom.btnJoinRoom.disabled = !dom.joinLinkInput.value.trim()
+  const link = dom.joinLinkInput.value.trim()
+  dom.btnJoinRoom.disabled = !link
+
+  const memberEntry = [...state.rooms.entries()].find(([, r]) => r.link === link)
+  dom.btnJoinRoom.textContent = memberEntry ? 'Go to Room' : 'Join'
 })
 
 dom.joinLinkInput.addEventListener('keydown', (e) => {
@@ -658,6 +664,14 @@ dom.btnJoinRoom.addEventListener('click', joinRoom)
 function joinRoom () {
   const link = dom.joinLinkInput.value.trim()
   if (!link) return
+
+  const memberEntry = [...state.rooms.entries()].find(([, r]) => r.link === link)
+  if (memberEntry) {
+    selectRoom(memberEntry[0])
+    closeRoomModal()
+    return
+  }
+
   send({ type: 'join-room', link })
   closeRoomModal()
 }
@@ -700,21 +714,5 @@ function clearHistoryTimers () {
   state.historyTimeoutByRoom.clear()
 }
 
-// Invite modal
 
-dom.btnInvite.addEventListener('click', (event) => {
-  event.stopPropagation()
-  if (!state.activeRoom) return
-  const room = state.rooms.get(state.activeRoom)
-  if (!room) return
-  dom.inviteLinkDisplay.value = room.link
-  dom.inviteModal.classList.remove('hidden')
-})
-
-dom.btnCloseInviteModal.addEventListener('click', () => dom.inviteModal.classList.add('hidden'))
-dom.btnCopyInvite.addEventListener('click', async () => {
-  await navigator.clipboard.writeText(dom.inviteLinkDisplay.value)
-  dom.btnCopyInvite.textContent = 'Copied!'
-  setTimeout(() => { dom.btnCopyInvite.textContent = 'Copy' }, 1400)
-})
 

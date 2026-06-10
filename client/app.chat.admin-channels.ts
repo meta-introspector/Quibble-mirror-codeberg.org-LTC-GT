@@ -98,12 +98,7 @@ function rebuildRoomName (roomKey: string) {
   state.rooms.set(roomKey, room)
 
   if (state.activeRoom === roomKey) {
-    const activeTextChannelId = state.activeTextChannelByRoom.get(roomKey) || 'general'
-    const activeTextChannel = getChannelById(roomKey, 'text', activeTextChannelId)
     dom.roomTitle.textContent = latestName
-    dom.chatHeaderDesc.textContent = activeTextChannelId === 'general'
-      ? `${latestName} channel`
-      : `#${activeTextChannel?.name || 'general'}`
   }
 
   renderServerList()

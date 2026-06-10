@@ -322,7 +322,7 @@ dom.btnUserSettingsSidebar?.addEventListener('click', (e) => {
   openUserSettings()
 })
 dom.btnProfileQuick?.addEventListener('click', (event) => {
-  if ((event.target as HTMLElement)?.closest('#btnToggleMicGlobal') || (event.target as HTMLElement)?.closest('#btnToggleCameraGlobal') || (event.target as HTMLElement)?.closest('#btnUserSettingsSidebar') || (event.target as HTMLElement)?.closest('#btnInvite')) return
+  if ((event.target as HTMLElement)?.closest('#btnToggleMicGlobal') || (event.target as HTMLElement)?.closest('#btnToggleCameraGlobal') || (event.target as HTMLElement)?.closest('#btnUserSettingsSidebar')) return
   event.stopPropagation()
   toggleStatusMenu()
 })
@@ -714,21 +714,5 @@ function clearHistoryTimers () {
   state.historyTimeoutByRoom.clear()
 }
 
-// Invite modal
 
-dom.btnInvite.addEventListener('click', (event) => {
-  event.stopPropagation()
-  if (!state.activeRoom) return
-  const room = state.rooms.get(state.activeRoom)
-  if (!room) return
-  dom.inviteLinkDisplay.value = room.link
-  dom.inviteModal.classList.remove('hidden')
-})
-
-dom.btnCloseInviteModal.addEventListener('click', () => dom.inviteModal.classList.add('hidden'))
-dom.btnCopyInvite.addEventListener('click', async () => {
-  await navigator.clipboard.writeText(dom.inviteLinkDisplay.value)
-  dom.btnCopyInvite.textContent = 'Copied!'
-  setTimeout(() => { dom.btnCopyInvite.textContent = 'Copy' }, 1400)
-})
 

@@ -793,7 +793,8 @@ dom.btnHome.addEventListener('click', () => {
   dom.chatHeaderDesc.textContent = 'Direct messages'
   dom.noRoomSelected.classList.remove('hidden')
   dom.channelItems.classList.add('hidden')
-  dom.btnInvite.classList.add('hidden')
+  dom.btnChannelInvite.classList.add('hidden')
+  if (typeof closeInvitePanel === 'function') closeInvitePanel()
   dom.welcomeState.classList.remove('hidden')
   dom.chatArea.classList.add('hidden')
   dom.dmArea.classList.add('hidden')

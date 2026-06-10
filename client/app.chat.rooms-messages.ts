@@ -258,6 +258,19 @@ function removeRoomLocal (roomKey: string, { navigateHome = false } = {}) {
   renderServerList()
 }
 
+dom.btnLeaveRoom?.addEventListener('click', async () => {
+  const roomKey = state.activeRoom
+  if (!roomKey) return
+  const room = state.rooms.get(roomKey)
+  const confirmed = await appConfirm(
+    `Leave ${room?.name || 'this room'}? You can rejoin with an invite link.`,
+    { title: 'Leave Room', confirmText: 'Leave' }
+  )
+  if (!confirmed) return
+  send({ type: 'leave-room', roomKey })
+  removeRoomLocal(roomKey, { navigateHome: true })
+})
+
 function handleRoomDisband (roomKey: string, msg: ClientMessage) {
   const by = msg?.senderName || 'The owner'
   if (state.activeRoom === roomKey) {

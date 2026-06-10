@@ -198,6 +198,7 @@ const dom = {
   cameraDisabledSlash: $('#cameraDisabledSlash'),
   btnUserSettingsSidebar: $('#btnUserSettingsSidebar'),
   btnUserSettings: $('#btnUserSettings'),
+  btnLeaveRoom: $('#btnLeaveRoom'),
   btnChannelInvite: $('#btnChannelInvite'),
   roomInvitePanel: $('#roomInvitePanel'),
   btnCloseInvitePanel: $('#btnCloseInvitePanel'),

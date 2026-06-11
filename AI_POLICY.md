@@ -1,8 +1,8 @@
 # Use of LLMs and "AI Tools" at Quibble
 
-### Let's be clear upfront: Quibble is a no hype platform, just brains.
+## Let's be clear upfront: Quibble is a no hype platform, just brains.
 
-["Artificial Intelligence" is a misnomer](https://stallman.org/chatgpt.html). LLMs are not intelligent - they are statistical text generators that predict plausible-sounding output without any actual understanding, reasoning, or accountability. They generate output with indefferance to truth, accuracy, or appropriateness.
+["Artificial Intelligence" is a misnomer](https://stallman.org/chatgpt.html). LLMs are not intelligent - they are statistical text generators that predict plausible-sounding output without any actual understanding, reasoning, or accountability. They generate output with indifference to truth, accuracy, or appropriateness.
 
 **Confident output is not correct output.** Fluent writing is not accurate writing. Keep that distinction front of mind when working on Quibble.
 
@@ -21,8 +21,8 @@ If you choose to use LLMs in this community, you are required to:
 
 We're here for your best thinking - not the path of least resistance. LLMs can be useful as a sounding board, a spell-checker, or a rubber duck, but they should never be the author of record for anything you share here. That means never letting them directly commit to the codebase, write your PR descriptions, or draft your documentation without significant human revision.
 
-We're not "never sloppers," but we do expect human commitment and accountability - not a proprietary black box. It's not our place to tell you how to do your computing, that's the very mindset Quibble was built to fight against!
+We’re not in the business of banning tools outright or dictating how people use their own systems - so this is not a "Ban" on LLM/AI/ML tools. **But we expect human commitment and accountability on every commit to Quibble, not a proprietary black box**. It's not our place to tell you how to do your computing - that's the very mindset Quibble was built to fight against! 
 
-We operate on the honor system regarding your own work. You will be held accountable for your contributions. So ask yourself before you open a pull request: would I stake my reputation on this? If the answer is anything other than a very confident yes, keep working on it and bring it up to standard before sharing with us.
+You will be held accountable for your contributions. So ask yourself before you open a pull request: would I stake my reputation on this? If the answer is anything other than a very confident yes, keep working on it and bring it up to standard before sharing with us.
 
 #### Bring your brain. That's what we're here for.

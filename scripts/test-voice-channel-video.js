@@ -13,11 +13,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import CDP from 'chrome-remote-interface';
 
-const CHROME_PATH = process.env.CHROME_PATH ?? (
-  process.platform === 'darwin'
-    ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-    : 'google-chrome-stable'
-);
+function findChrome () {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  if (process.platform === 'darwin') {
+    return '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  }
+  for (const name of ['google-chrome-stable', 'google-chrome', 'chromium-browser', 'chromium']) {
+    try { return execSync(`which ${name}`, { encoding: 'utf8' }).trim(); } catch {}
+  }
+  return null;
+}
+
+const CHROME_PATH = findChrome();
 
 function wait(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
@@ -125,8 +132,8 @@ async function run() {
   // ── Step 4: Launch Chrome instances ─────────────────────────────────────
   log('Step 4: Launching Chrome for Alice (9222) and Bob (9223)...');
 
-  if (!fs.existsSync(CHROME_PATH)) {
-    log(`FAIL: Chrome not found at ${CHROME_PATH}`);
+  if (!CHROME_PATH || !fs.existsSync(CHROME_PATH)) {
+    log(`FAIL: Chrome not found. Tried google-chrome-stable, google-chrome, chromium-browser, chromium. Set CHROME_PATH env var to override.`);
     await cleanup(devServer);
     process.exit(1);
   }

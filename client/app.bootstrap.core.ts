@@ -44,6 +44,8 @@ const state: ClientState = {
   remoteStreams: new Map(), // peerKey → MediaStream
   callTheater: false,
   callScreenStream: null,
+  voiceCallVideoActive: false,
+  remoteCameraStates: new Map(),
   callRecording: {
     active: false,
     recorder: null,

@@ -117,7 +117,6 @@ export async function handleJoinCall (ctx: PipelineContext) {
   }, identity))
 }
 
-/** Relays a WebRTC signaling message (offer, answer, ICE candidate) through the room log. */
 export async function handleCallSignal (ctx: PipelineContext) {
   const { quibble, identity, msg } = ctx
 
@@ -148,3 +147,23 @@ export async function handleEndCall (ctx: PipelineContext) {
 
   clearActiveCallByRoomCallId(String(msg.roomKey), String(msg.callId))
 }
+
+/** Leaves a call and appends a leave event to the room log. */
+export async function handleLeaveCall (ctx: PipelineContext) {
+  const { ws, quibble, identity, msg } = ctx
+
+  const room = quibble.rooms.get(String(msg.roomKey || ''))
+  if (!room || !msg.callId) return
+
+  if (!(await ensureWritable(ctx, room, msg.roomKey))) return
+
+  const channelId = String(msg.channelId || 'general')
+  const dmKey = msg.dmKey ? String(msg.dmKey) : null
+
+  await room.append(systemMsg('call-leave', {
+    callId: msg.callId,
+    channelId,
+    dmKey
+  }, identity))
+}
+

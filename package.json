@@ -14,6 +14,9 @@
     "test:server": "pnpm run build:ts && node --test dist/test/server/typecheck.test.js",
     "test:hyperdrive": "pnpm run build:ts && node --test dist/test/hyperdrive/build.test.js",
     "test:desktop": "bash test/desktop/build.sh",
+    "test:voice-call": "node scripts/test-voice-call.js",
+"test:voice-channel-video": "node scripts/test-voice-channel-video.js",
+    "test:dm-call": "node scripts/test-dm-call.js",
     "copy:vendor": "node scripts/copy-vendor.mjs",
     "clean": "rm -rf .quibble-dev",
     "build:ts": "node scripts/copy-vendor.mjs && tsc -p tsconfig.json",
@@ -69,6 +72,7 @@
     "@tailwindcss/cli": "4.3.0",
     "@types/node": "^25.9.2",
     "autoprefixer": "^10.5.0",
+    "chrome-remote-interface": "^0.34.0",
     "postcss": "^8.5.15",
     "tailwindcss": "^4.3.0",
     "typescript": "^6.0.3"

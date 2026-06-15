@@ -99,6 +99,12 @@ function monitorPeerIce (remotePeerId: string, pc: RTCPeerConnection) {
       }, 3000)
     }
   }
+
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+      cleanupPeer(remotePeerId)
+    }
+  }
 }
 
 function cleanupPeer (remotePeerId: string) {
@@ -107,7 +113,9 @@ function cleanupPeer (remotePeerId: string) {
   state.mediaConnections.delete(remotePeerId)
   state.peerConnections.delete(remotePeerId)
   state.remoteStreams.delete(remotePeerId)
+  state.remoteCameraStates?.delete(remotePeerId)
   renderRemoteVideos()
+  if (typeof renderChannelLists === 'function') renderChannelLists()
 }
 
 /* ─── Outgoing call to a remote peer ───────────────────────────────── */
@@ -177,8 +185,42 @@ function getCallScopeLabel (scope: { scope?: string; roomKey?: string; channelId
 
 /* ─── Media acquisition ────────────────────────────────────────────── */
 
+function createDummyVideoTrack (): MediaStreamTrack {
+  const canvas = document.createElement('canvas')
+  canvas.width = 640
+  canvas.height = 480
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+  }
+  const stream = (canvas as any).captureStream
+    ? (canvas as any).captureStream(10)
+    : (canvas as any).mozCaptureStream
+      ? (canvas as any).mozCaptureStream(10)
+      : null
+  if (stream && stream.getVideoTracks().length > 0) {
+    const track = stream.getVideoTracks()[0]
+    track.enabled = false
+    ;(track as any).isDummy = true
+    return track
+  }
+  throw new Error('Canvas captureStream not supported')
+}
+
 async function requestCallMedia (mode: string) {
   try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      const msg = !window.isSecureContext
+        ? 'Media devices are unavailable because this site is loaded over an insecure connection (HTTP). Please use HTTPS or localhost.'
+        : 'Media devices are not supported or blocked by your browser.'
+      console.error(msg)
+      if (typeof appAlert === 'function') {
+        await appAlert(msg, { title: 'Media Access Error' })
+      }
+      return null
+    }
+
     const micEnabled = state.settings.micEnabled !== false
     const camEnabled = state.settings.cameraEnabled !== false
     const audio: MediaTrackConstraintSet & { deviceId?: { exact: string } } = {
@@ -200,7 +242,7 @@ async function requestCallMedia (mode: string) {
     if (state.settings.cameraId) video.deviceId = { exact: state.settings.cameraId }
 
     let constraints = null
-    if (mode === 'video') {
+    if (mode === 'video' || mode === 'voice') {
       constraints = { audio: micEnabled ? audio : false, video: camEnabled ? video : false }
     } else {
       constraints = { audio: micEnabled ? audio : false, video: false }
@@ -212,7 +254,18 @@ async function requestCallMedia (mode: string) {
       forceMutedTracks = true
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    let stream = null
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(constraints)
+    } catch (err) {
+      if (constraints.video) {
+        console.warn('Initial media capture with video failed, trying audio-only fallback:', err)
+        constraints.video = false
+        stream = await navigator.mediaDevices.getUserMedia(constraints)
+      } else {
+        throw err
+      }
+    }
     (window as any).localStream = stream
 
     if (mode === 'video' && camEnabled) {
@@ -231,6 +284,16 @@ async function requestCallMedia (mode: string) {
       }
     }
 
+    if (stream && stream.getVideoTracks().length === 0) {
+      try {
+        const dummyTrack = createDummyVideoTrack()
+        stream.addTrack(dummyTrack)
+        console.log('Added dummy video track to call stream.')
+      } catch (dummyErr) {
+        console.warn('Failed to create/add dummy video track:', dummyErr)
+      }
+    }
+
     if (forceMutedTracks) {
       for (const t of stream.getTracks()) t.enabled = false
     }
@@ -241,11 +304,19 @@ async function requestCallMedia (mode: string) {
   }
 }
 
+
 /* ─── Call lifecycle ───────────────────────────────────────────────── */
 
 async function startCall (mode: string, options: { inlineChannelUi?: boolean; channelId?: string } = {}) {
   const scope = resolveCallScope(options)
   if (!scope) return
+
+  const isDm = state.rooms.get(scope.roomKey)?.type === 'dm'
+  if (!isDm && scope.scope === 'text') {
+    await appAlert('Calls in rooms must be joined via persistent voice channels.', { title: 'Call blocked' })
+    return
+  }
+
   if (state.activeCall) await endCall(true)
 
   if (isCurrentUserBannedFromRoom(scope.roomKey) || isCurrentUserKickedFromChannel(scope.roomKey, scope.channelId)) {
@@ -257,6 +328,8 @@ async function startCall (mode: string, options: { inlineChannelUi?: boolean; ch
   const stream = await requestCallMedia(mode)
   if (!stream) return
 
+  state.voiceCallVideoActive = false
+  state.remoteCameraStates = new Map()
   state.activeCall = { id: callId, mode, roomKey: scope.roomKey, channelId: scope.channelId, scope: scope.scope }
   state.localCallStream = stream
   ensurePeer()
@@ -289,12 +362,20 @@ async function joinCall (callId: string, mode: string, channelId: string, option
   const stream = await requestCallMedia(mode)
   if (!stream || !state.activeRoom) return
 
+  const isDm = state.rooms.get(state.activeRoom)?.type === 'dm'
+  const scopeType = options.scope || (options.inlineChannelUi ? 'voice' : 'text')
+  if (!isDm && scopeType === 'text') {
+    return
+  }
+
   const scope = {
-    scope: options.scope || (options.inlineChannelUi ? 'voice' : 'text'),
+    scope: scopeType,
     roomKey: state.activeRoom,
     channelId: channelId || state.activeTextChannelByRoom.get(state.activeRoom) || 'general'
   }
 
+  state.voiceCallVideoActive = false
+  state.remoteCameraStates = new Map()
   state.activeCall = { id: callId, mode, roomKey: scope.roomKey, channelId: scope.channelId, scope: scope.scope }
   state.localCallStream = stream
   if (scope.scope === 'voice') state.activeVoiceChannelByRoom.set(state.activeRoom, scope.channelId)
@@ -345,6 +426,11 @@ async function onIncomingCallStart (msg: ClientMessage, roomKey: string) {
   }
   if (!callId) return
 
+  const isDm = state.rooms.get(roomKey)?.type === 'dm'
+  if (!isDm && scope.scope === 'text') {
+    return
+  }
+
   // Voice channels follow Discord: no ringing, no prompt. Activity shows in
   // the channel list and the user clicks Join when they want to connect.
   if (scope.scope === 'voice') {
@@ -373,13 +459,45 @@ async function onIncomingCallJoin (msg: ClientMessage, roomKey: string) {
   const remotePeerId = msg.data?.peerId ? String(msg.data.peerId) : ''
   if (remotePeerId && remotePeerId !== getLocalPeerId() && state.localCallStream) {
     callPeer(remotePeerId)
+
+    if (state.activeCall.scope === 'voice' && state.voiceCallVideoActive) {
+      send({
+        type: 'call-signal',
+        roomKey: state.activeRoom,
+        channelId: state.activeCall.channelId,
+        callId: state.activeCall.id,
+        target: remotePeerId,
+        signal: {
+          kind: 'camera-toggle',
+          peerId: getLocalPeerId(),
+          cameraActive: true
+        }
+      })
+    }
   }
 }
 
 function onIncomingCallSignal (msg: ClientMessage, _roomKey: string) {
   if (!state.activeCall) return
   const signal = ((msg.data as Record<string, unknown> | undefined)?.signal || msg.signal) as { kind?: string } | undefined
-  if (!signal || signal.kind !== 'peerjs') return
+  if (!signal) return
+
+  if (signal.kind === 'camera-toggle') {
+    const peerId = String((signal as any).peerId || '')
+    const cameraActive = Boolean((signal as any).cameraActive)
+    if (peerId) {
+      state.remoteCameraStates = state.remoteCameraStates || new Map()
+      state.remoteCameraStates.set(peerId, cameraActive)
+      if (typeof renderRemoteVideos === 'function') {
+        renderRemoteVideos()
+      } else if (typeof updateVoiceChannelStageVisibility === 'function') {
+        updateVoiceChannelStageVisibility()
+      }
+    }
+    return
+  }
+
+  if (signal.kind !== 'peerjs') return
   routeInboundPeerjsSignal(signal as unknown as Parameters<typeof routeInboundPeerjsSignal>[0])
 }
 
@@ -402,8 +520,9 @@ async function endCall (notifyRemote: boolean) {
   }
 
   if (notifyRemote) {
+    const isVoiceChannel = state.activeCall.scope === 'voice'
     send({
-      type: 'end-call',
+      type: isVoiceChannel ? 'leave-call' : 'end-call',
       roomKey: state.activeCall.roomKey,
       channelId: state.activeCall.channelId,
       callId: state.activeCall.id
@@ -432,7 +551,9 @@ async function endCall (notifyRemote: boolean) {
   }
 
   state.localCallStream = null
-  state.activeCall = null;
+  state.activeCall = null
+  state.voiceCallVideoActive = false
+  state.remoteCameraStates = new Map();
   (window as any).localStream = null;
   (window as any).peer_stream = null
   ensureAutoCallBitrateLoop?.()
@@ -451,6 +572,64 @@ function showInlineVoiceCallControls () {
   dom.btnVideoCall.classList.remove('text-quibble-green')
   refreshCallControlsMenu()
   updateHeaderActionVisibility?.()
+}
+
+function updateVoiceChannelStageVisibility () {
+  if (!state.activeCall) return
+
+  // For non-voice channel calls (e.g. DM video calls), the stage is always shown.
+  if (state.activeCall.scope !== 'voice') {
+    return
+  }
+
+  // Check if local camera is active
+  const localVideoActive = Boolean(
+    state.localCallStream &&
+    state.localCallStream.getVideoTracks().some(t => !(t as any).isDummy && t.enabled && t.readyState === 'live')
+  )
+
+  // Check if any remote video is active based on camera signal state
+  let remoteVideoActive = false
+  if (state.remoteCameraStates) {
+    for (const cameraActive of state.remoteCameraStates.values()) {
+      if (cameraActive) {
+        remoteVideoActive = true
+        break
+      }
+    }
+  }
+
+  const shouldShowStage = localVideoActive || remoteVideoActive
+  if (shouldShowStage) {
+    // Show the call stage
+    dom.callStage?.classList.remove('hidden')
+    if (dom.callStatus) {
+      dom.callStatus.textContent = 'Video call active'
+    }
+    dom.btnVideoCall?.classList.add('text-quibble-green')
+
+    // Update local video element visibility
+    if (dom.localVideo) {
+      if (localVideoActive) {
+        if (dom.localVideo.srcObject !== state.localCallStream) {
+          dom.localVideo.srcObject = state.localCallStream
+        }
+        dom.localVideo.classList.remove('hidden')
+        if (typeof bindCallVideoFullscreen === 'function') {
+          bindCallVideoFullscreen(dom.localVideo, 'you')
+        }
+      } else {
+        dom.localVideo.classList.add('hidden')
+      }
+    }
+  } else {
+    // Hide the call stage, keeping voice channel active
+    dom.callStage?.classList.add('hidden')
+    dom.btnVideoCall?.classList.remove('text-quibble-green')
+    if (dom.localVideo) {
+      dom.localVideo.classList.add('hidden')
+    }
+  }
 }
 
 function showCallStage (mode: string) {
@@ -497,4 +676,11 @@ function attachLocalStream (stream: MediaStream) {
 
 function getRtcIceServers () {
   return getRtcConfig().iceServers
+}
+
+function onIncomingCallLeave (msg: ClientMessage, roomKey: string) {
+  if (!state.activeRoom || state.activeRoom !== roomKey) return
+  if (!msg.sender) return
+
+  cleanupPeer(msg.sender)
 }

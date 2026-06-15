@@ -300,6 +300,8 @@ interface ClientState {
   remoteStreams: Map<string, MediaStream>
   callTheater: boolean
   callScreenStream: MediaStream | null
+  voiceCallVideoActive?: boolean
+  remoteCameraStates?: Map<string, boolean>
   callRecording: CallRecordingState
   sessionCallEventsByRoom: Map<string, { id: string; msg: ClientMessage }[]>
   settings: ClientSettings

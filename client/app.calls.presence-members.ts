@@ -115,15 +115,26 @@ function applyLocalMediaTrackState () {
   }
 
   const micEnabled = state.settings.micEnabled !== false
-  const camEnabled = state.settings.cameraEnabled !== false
+  let camEnabled = state.settings.cameraEnabled !== false
+  if (state.activeCall && state.activeCall.scope === 'voice') {
+    camEnabled = camEnabled && Boolean(state.voiceCallVideoActive)
+  }
+
   for (const track of state.localCallStream.getAudioTracks()) track.enabled = micEnabled
   for (const track of state.localCallStream.getVideoTracks()) track.enabled = camEnabled
   updateGlobalMediaButtons()
+
+  if (typeof updateVoiceChannelStageVisibility === 'function') {
+    updateVoiceChannelStageVisibility()
+  }
 }
 
 function updateGlobalMediaButtons () {
   const micEnabled = state.settings.micEnabled !== false
-  const camEnabled = state.settings.cameraEnabled !== false
+  let camEnabled = state.settings.cameraEnabled !== false
+  if (state.activeCall && state.activeCall.scope === 'voice') {
+    camEnabled = camEnabled && Boolean(state.voiceCallVideoActive)
+  }
 
   if (dom.btnToggleMicGlobal) {
     dom.btnToggleMicGlobal.classList.toggle('text-quibble-red', !micEnabled)
@@ -149,9 +160,44 @@ function toggleGlobalMicrophone () {
   applyLocalMediaTrackState()
 }
 
-function toggleGlobalCamera () {
-  state.settings.cameraEnabled = !(state.settings.cameraEnabled !== false)
-  saveClientSettings()
+async function toggleGlobalCamera () {
+  if (state.activeCall && state.activeCall.scope === 'voice') {
+    state.voiceCallVideoActive = !state.voiceCallVideoActive
+    try {
+      if (state.voiceCallVideoActive) {
+        const camTrack = await ensureLocalCameraTrack()
+        if (camTrack) {
+          await replaceVideoTrack(camTrack)
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to update local camera track:', err)
+    }
+    send({
+      type: 'call-signal',
+      roomKey: state.activeRoom,
+      channelId: state.activeCall.channelId,
+      callId: state.activeCall.id,
+      signal: {
+        kind: 'camera-toggle',
+        peerId: getLocalPeerId(),
+        cameraActive: state.voiceCallVideoActive
+      }
+    })
+  } else {
+    state.settings.cameraEnabled = !(state.settings.cameraEnabled !== false)
+    saveClientSettings()
+    try {
+      if (state.settings.cameraEnabled) {
+        const camTrack = await ensureLocalCameraTrack()
+        if (camTrack) {
+          await replaceVideoTrack(camTrack)
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to update global camera track:', err)
+    }
+  }
   applyLocalMediaTrackState()
 }
 
@@ -160,6 +206,13 @@ function renderRemoteVideos () {
   dom.remoteVideos.innerHTML = ''
 
   for (const [peer, stream] of state.remoteStreams) {
+    if (state.activeCall && state.activeCall.scope === 'voice') {
+      const cameraActive = state.remoteCameraStates?.get(peer)
+      if (!cameraActive) {
+        continue
+      }
+    }
+
     const video = document.createElement('video')
     video.autoplay = true
     video.playsInline = true
@@ -168,6 +221,10 @@ function renderRemoteVideos () {
     video.srcObject = stream
     bindCallVideoFullscreen(video, peer)
     dom.remoteVideos.appendChild(video)
+  }
+
+  if (typeof updateVoiceChannelStageVisibility === 'function') {
+    updateVoiceChannelStageVisibility()
   }
 }
 
@@ -459,7 +516,7 @@ function getPeerVideoSender (pc: RTCPeerConnection) {
 
 async function ensureLocalCameraTrack () {
   if (!state.localCallStream) return null
-  const existing = state.localCallStream.getVideoTracks().find((track) => track.readyState === 'live') || null
+  const existing = state.localCallStream.getVideoTracks().find((track) => !(track as any).isDummy && track.readyState === 'live') || null
   if (existing) return existing
 
   try {
@@ -520,14 +577,18 @@ async function toggleCallScreenShare () {
 
 async function replaceVideoTrack (track: MediaStreamTrack | null) {
   for (const pc of state.peerConnections.values()) {
-    const sender = getPeerVideoSender(pc)
-    if (sender) {
-      await sender.replaceTrack(track || null)
-    } else if (track && state.localCallStream) {
-      const sourceStream = state.callScreenStream && state.callScreenStream.getVideoTracks().includes(track)
-        ? state.callScreenStream
-        : state.localCallStream
-      pc.addTrack(track, sourceStream)
+    try {
+      const sender = getPeerVideoSender(pc)
+      if (sender) {
+        await sender.replaceTrack(track || null)
+      } else if (track && state.localCallStream) {
+        const sourceStream = state.callScreenStream && state.callScreenStream.getVideoTracks().includes(track)
+          ? state.callScreenStream
+          : state.localCallStream
+        pc.addTrack(track, sourceStream)
+      }
+    } catch (err) {
+      console.warn('replaceVideoTrack failed for peer connection:', err)
     }
   }
 }

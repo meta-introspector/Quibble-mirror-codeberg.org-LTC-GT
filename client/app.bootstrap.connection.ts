@@ -668,6 +668,11 @@ function handleServerMessage (msg: ServerEnvelope) {
         if (action === 'call-join') onIncomingCallJoin(msg.msg, String(msg.roomKey))
         if (action === 'call-signal') onIncomingCallSignal(msg.msg, String(msg.roomKey))
         if (action === 'call-end') onIncomingCallEnd(msg.msg, String(msg.roomKey))
+        if (action === 'call-leave') {
+          if (typeof onIncomingCallLeave === 'function') {
+            onIncomingCallLeave(msg.msg, String(msg.roomKey))
+          }
+        }
         if (action === 'call-start' || action === 'call-end' || action === 'call-join') addCallEventCard(msg.msg)
       }
 
@@ -731,6 +736,7 @@ function handleServerMessage (msg: ServerEnvelope) {
       state.peers.add(String(msg.peerKey))
       updateMemberList()
       updateSecurityStatus()
+      if (typeof renderChannelLists === 'function') renderChannelLists()
       break
 
     case 'peer-disconnected':
@@ -738,6 +744,7 @@ function handleServerMessage (msg: ServerEnvelope) {
       state.peers.delete(String(msg.peerKey))
       updateMemberList()
       updateSecurityStatus()
+      if (typeof renderChannelLists === 'function') renderChannelLists()
       break
 
     case 'swarm-stats':

@@ -14,6 +14,8 @@ import { createRequire } from 'node:module'
 import { EventEmitter } from 'node:events'
 import Corestore from 'corestore'
 import Hyperswarm from 'hyperswarm'
+// @ts-ignore
+import DHT from 'hyperdht'
 import b4a from 'b4a'
 
 import { Room, parseLink, createLink } from './room.js'
@@ -58,7 +60,16 @@ export class Quibble extends EventEmitter {
     super()
     this.identity = opts.identity
     this.store = new Corestore(opts.storage)
-    this.swarm = new Hyperswarm(opts.swarmOpts)
+    const swarmOpts = opts.swarmOpts || {}
+    if (!swarmOpts.dht && process.env.QUIBBLE_DHT_BOOTSTRAP) {
+      try {
+        const bootstrap = JSON.parse(process.env.QUIBBLE_DHT_BOOTSTRAP)
+        swarmOpts.dht = new DHT({ bootstrap })
+      } catch (err) {
+        console.error('Failed to parse QUIBBLE_DHT_BOOTSTRAP:', err)
+      }
+    }
+    this.swarm = new Hyperswarm(swarmOpts)
     this.rooms = new Map()
     this._peersByKey = new Map()
     this._sockets = new Set()
@@ -211,9 +222,7 @@ export class Quibble extends EventEmitter {
       messages: [
         {
           encoding: c.buffer,
-          onmessage: (buf: Buffer) => {
-            this._onWriterSyncMessage(buf)
-          }
+          onmessage: (buf: Buffer) => this._onWriterSyncMessage(buf)
         }
       ]
     })

@@ -1130,99 +1130,55 @@
           </div>
         </div>
 
-        <!-- Welcome / No room state -->
-        <div
-          id="welcomeState"
-          class="flex-1 flex flex-col items-center justify-center text-center px-8"
-        >
-          <div
-            class="w-16 h-16 rounded-full bg-quibble-blurple/20 flex items-center justify-center mb-4"
-          >
-            <img
-              src="mascot_icon.webp"
-              alt="Quibble mascot"
-              class="w-10 h-10 object-contain"
-            />
-          </div>
-          <h3 class="text-xl font-bold mb-1">Welcome to Quibble</h3>
-          <p class="text-quibble-text-s text-sm max-w-sm">
-            Select a room from the sidebar or create a new one to start chatting
-            peer-to-peer. Everything is encrypted & decentralized.
-          </p>
+      <!-- Welcome / No room state -->
+      <div id="welcomeState" class="flex-1 flex flex-col items-center justify-center text-center px-8">
+        <div class="w-16 h-16 rounded-full bg-quibble-blurple/20 flex items-center justify-center mb-4">
+          <img src="mascot_icon.webp" alt="Quibble mascot" class="w-10 h-10 object-contain">
+        </div>
+        <h3 class="text-xl font-bold mb-1">Welcome to Quibble</h3>
+        <p class="text-quibble-text-s text-sm max-w-sm">Select a room from the sidebar or create a new one to start chatting peer-to-peer. Everything is encrypted & decentralized.</p>
 
-          <div id="friendsHome" class="mt-8 w-full max-w-3xl text-center">
-            <div class="bg-quibble-sidebar rounded p-6">
-              <p class="text-quibble-text text-base font-semibold">
-                No friends yet
-              </p>
-              <p class="text-quibble-text-s text-sm mt-2">
-                Join a room and send friend requests from the member list to
-                start a DM.
-              </p>
-            </div>
+        <div id="friendsHome" class="mt-8 w-full max-w-3xl text-center">
+          <div class="bg-quibble-sidebar rounded p-6">
+            <p class="text-quibble-text text-base font-semibold">No friends yet</p>
+            <p class="text-quibble-text-s text-sm mt-2">Join a room and send friend requests from the member list to start a DM.</p>
           </div>
         </div>
+      </div>
 
-        <!-- Room messages area -->
-        <div id="chatArea" class="flex-1 flex flex-col min-h-0 hidden">
-          <div
-            id="callStage"
-            class="hidden px-4 pt-3 pb-2 border-b border-quibble-divider bg-quibble-sidebar/40"
-          >
-            <div class="flex items-center justify-between mb-2 gap-2">
-              <p id="callStatus" class="text-sm text-quibble-text-s">
-                No active call
-              </p>
-              <div class="flex items-center gap-2">
-                <label class="text-xs text-quibble-text-m">Bitrate</label>
-                <select
-                  id="callBitrate"
-                  class="bg-quibble-serverbar rounded px-2 py-1 text-xs focus:outline-none"
-                >
-                  <option value="auto" selected>Auto</option>
-                  <option value="24000">24 kbps</option>
-                  <option value="48000">48 kbps</option>
-                  <option value="64000">64 kbps</option>
-                  <option value="96000">96 kbps</option>
-                  <option value="128000">128 kbps</option>
-                  <option value="256000">256 kbps</option>
-                  <option value="512000">512 kbps</option>
-                  <option value="1000000">1 Mbps</option>
-                  <option value="2000000">2 Mbps</option>
-                  <option value="4000000">4 Mbps</option>
-                  <option value="8000000">8 Mbps</option>
-                </select>
-                <button
-                  id="btnCallScreenShare"
-                  class="px-2 py-1 rounded bg-quibble-active text-xs"
-                >
-                  Screen
-                </button>
-                <button
-                  id="btnCallTheater"
-                  class="px-2 py-1 rounded bg-quibble-active text-xs"
-                >
-                  Theater
-                </button>
-                <button
-                  id="btnCallFullscreen"
-                  class="px-2 py-1 rounded bg-quibble-active text-xs"
-                >
-                  Full
-                </button>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 gap-2" id="videoGrid">
-              <video
-                id="localVideo"
-                autoplay
-                playsinline
-                muted
-                class="w-full rounded bg-black/40 hidden"
-              ></video>
-              <div id="remoteVideos" class="contents"></div>
-            </div>
+      <!-- Call stage (moved outside chatArea so it is visible in both rooms and DMs) -->
+      <div id="callStage" class="hidden px-4 pt-3 pb-2 border-b border-quibble-divider bg-quibble-sidebar/40">
+        <div class="flex items-center justify-between mb-2 gap-2">
+          <p id="callStatus" class="text-sm text-quibble-text-s">No active call</p>
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-quibble-text-m">Bitrate</label>
+            <select id="callBitrate" class="bg-quibble-serverbar rounded px-2 py-1 text-xs focus:outline-none">
+              <option value="auto" selected>Auto</option>
+              <option value="24000">24 kbps</option>
+              <option value="48000">48 kbps</option>
+              <option value="64000">64 kbps</option>
+              <option value="96000">96 kbps</option>
+              <option value="128000">128 kbps</option>
+              <option value="256000">256 kbps</option>
+              <option value="512000">512 kbps</option>
+              <option value="1000000">1 Mbps</option>
+              <option value="2000000">2 Mbps</option>
+              <option value="4000000">4 Mbps</option>
+              <option value="8000000">8 Mbps</option>
+            </select>
+            <button id="btnCallScreenShare" class="px-2 py-1 rounded bg-quibble-active text-xs">Screen</button>
+            <button id="btnCallTheater" class="px-2 py-1 rounded bg-quibble-active text-xs">Theater</button>
+            <button id="btnCallFullscreen" class="px-2 py-1 rounded bg-quibble-active text-xs">Full</button>
           </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2" id="videoGrid">
+          <video id="localVideo" autoplay playsinline muted class="w-full rounded bg-black/40 hidden"></video>
+          <div id="remoteVideos" class="contents"></div>
+        </div>
+      </div>
+
+      <!-- Room messages area -->
+      <div id="chatArea" class="flex-1 flex flex-col min-h-0 hidden">
 
           <div id="callEventFeed" class="px-4 pt-2 space-y-2"></div>
 
@@ -1915,6 +1871,35 @@
                       Enter a full STUN URI (e.g. stun:host:port)
                     </p>
                   </div>
+
+                  <label
+                    class="text-xs uppercase tracking-wide text-quibble-text-m mt-3"
+                    >TURN Server (optional)</label
+                  >
+                  <input
+                    id="settingsTurnUrl"
+                    type="text"
+                    placeholder="turn:your.server.com:3478"
+                    class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none"
+                  />
+                  <div class="grid grid-cols-2 gap-2 mt-1">
+                    <input
+                      id="settingsTurnUsername"
+                      type="text"
+                      placeholder="Username"
+                      class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none"
+                    />
+                    <input
+                      id="settingsTurnCredential"
+                      type="password"
+                      placeholder="Password / API key"
+                      class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none"
+                    />
+                  </div>
+                  <p class="text-[11px] text-quibble-text-m mt-1">
+                    Leave blank to use the shared default relay (rate-limited).
+                    Your own TURN server replaces it. See docs/stun-turn.md.
+                  </p>
                 </div>
               </div>
 
@@ -2104,6 +2089,7 @@
       </div>
     </div>
 
+    <script src="vendor/peerjs.min.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

@@ -38,10 +38,14 @@ const state: ClientState = {
   activeCall: null, // { id, mode, roomKey, channelId }
   localCallStream: null,
   rtcIceServers: [],
-  peerConnections: new Map(), // peerKey → RTCPeerConnection
+  peerConnections: new Map(), // peerKey → RTCPeerConnection (from PeerJS MediaConnection)
+  mediaConnections: new Map(), // peerKey → PeerJS MediaConnection
+  dhtPeer: null,
   remoteStreams: new Map(), // peerKey → MediaStream
   callTheater: false,
   callScreenStream: null,
+  voiceCallVideoActive: false,
+  remoteCameraStates: new Map(),
   callRecording: {
     active: false,
     recorder: null,
@@ -73,7 +77,10 @@ const state: ClientState = {
     notificationTone: 'chime',
     ringtone: 'ring-bell',
     stunPreset: 'cloudflare',
-    customStunUrl: ''
+    customStunUrl: '',
+    turnUrl: '',
+    turnUsername: '',
+    turnCredential: ''
   },
   p2pNetworkTest: {
     status: 'idle',
@@ -349,7 +356,10 @@ const dom = {
   remoteVideos: $('#remoteVideos'),
   settingsStunPreset: $('#settingsStunPreset'),
   settingsCustomStunUrl: $('#settingsCustomStunUrl'),
-  settingsCustomStunWrap: $('#settingsCustomStunWrap')
+  settingsCustomStunWrap: $('#settingsCustomStunWrap'),
+  settingsTurnUrl: $('#settingsTurnUrl'),
+  settingsTurnUsername: $('#settingsTurnUsername'),
+  settingsTurnCredential: $('#settingsTurnCredential')
 } as unknown as DomRefs
 
 type AppDialogMode = 'alert' | 'confirm' | 'prompt'
@@ -575,7 +585,10 @@ function loadClientSettings () {
       notificationTone: String(parsed.notificationTone || 'chime'),
       ringtone: String(parsed.ringtone || 'ring-bell'),
       stunPreset: String(parsed.stunPreset || 'cloudflare') === 'mozilla' ? 'cloudflare' : String(parsed.stunPreset || 'cloudflare'),
-      customStunUrl: String(parsed.customStunUrl || '')
+      customStunUrl: String(parsed.customStunUrl || ''),
+      turnUrl: String(parsed.turnUrl || ''),
+      turnUsername: String(parsed.turnUsername || ''),
+      turnCredential: String(parsed.turnCredential || '')
     }
   } catch {}
 }
@@ -595,7 +608,10 @@ function saveClientSettings () {
       notificationTone: state.settings.notificationTone,
       ringtone: state.settings.ringtone,
       stunPreset: state.settings.stunPreset || 'cloudflare',
-      customStunUrl: state.settings.customStunUrl || ''
+      customStunUrl: state.settings.customStunUrl || '',
+      turnUrl: state.settings.turnUrl || '',
+      turnUsername: state.settings.turnUsername || '',
+      turnCredential: state.settings.turnCredential || ''
     }))
   } catch {}
 }

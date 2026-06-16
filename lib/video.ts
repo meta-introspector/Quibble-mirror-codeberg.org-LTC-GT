@@ -1,32 +1,20 @@
 /**
  * Video call helpers for Quibble.
  *
- * All real-time media now flows over native WebRTC (RTCPeerConnection).
- * Signaling (SDP offers/answers, ICE candidates) is relayed through
- * the existing Autobase channel - no separate signaling server needed.
- *
- * TURN servers are included by default so calls work across different
- * networks (symmetric NAT, firewalls, carrier-grade NAT, etc.).
+ * Real-time media flows over WebRTC via PeerJS, with signaling relayed
+ * through the existing Autobase channel. TURN is included by default so
+ * calls work across symmetric NATs, firewalls and carrier-grade NAT.
  */
+
+import { buildIceServers as buildDefaultIceServers } from './rtc-config.js'
 
 /**
  * Build the ICE server list used by RTCPeerConnection on the client.
- * Defaults include both STUN *and* TURN so P2P calls work across
- * different networks (symmetric NAT, firewalls, mobile data, etc.).
- *
- * @param {Array|null} custom – optional list from QUIBBLE_ICE_SERVERS_JSON
- * @returns {Array}
+ * Passing a custom list (e.g. from QUIBBLE_ICE_SERVERS_JSON) returns it
+ * verbatim; otherwise the shared default (Cloudflare STUN + Metered TURN).
  */
 export function buildIceServers (custom: IceServer[] | null | undefined) {
-  if (Array.isArray(custom) && custom.length > 0) return custom
-  return [
-    { urls: 'stun:stun.cloudflare.com:3478' },
-    { urls: 'stun:stun.relay.metered.ca:80' },
-    { urls: 'turn:global.relay.metered.ca:80', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' },
-    { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' },
-    { urls: 'turn:global.relay.metered.ca:443', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' },
-    { urls: 'turn:global.relay.metered.ca:443?transport=tcp', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' }
-  ]
+  return buildDefaultIceServers({ custom })
 }
 
 export const VIDEO_PROTOCOL = 'quibble-video-webrtc'

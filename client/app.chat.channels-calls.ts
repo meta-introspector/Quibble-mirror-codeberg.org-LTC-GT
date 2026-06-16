@@ -1,7 +1,39 @@
+declare function joinCall (callId: string, mode: string, channelId: string, options?: any): Promise<any>;
+declare function send (msg: any): void;
+
+
+function findActiveCallInChannel (channelId: string): { callId: string; mode: string } | null {
+  if (!state.activeRoom || !channelId) return null
+  const roomMsgs = state.messagesByRoom.get(state.activeRoom) || []
+  const endedCalls = new Set<string>()
+
+  for (const msg of roomMsgs) {
+    if (msg?.type === 'system' && msg.action === 'call-end' && msg.data?.callId) {
+      endedCalls.add(String(msg.data.callId))
+    }
+  }
+
+  for (let i = roomMsgs.length - 1; i >= 0; i--) {
+    const msg = roomMsgs[i]
+    if (msg?.type === 'system' && msg.action === 'call-start' && msg.data?.channelId === channelId) {
+      const callId = String(msg.data.callId)
+      if (!endedCalls.has(callId)) {
+        return {
+          callId,
+          mode: String(msg.data.mode || 'voice')
+        }
+      }
+    }
+  }
+
+  return null
+}
+
 function getVoiceChannelParticipants (channelId: string) {
   if (!state.activeRoom || !channelId || !state.activeCall) return []
   if (state.activeCall.roomKey !== state.activeRoom || state.activeCall.channelId !== channelId) return []
 
+  const callId = state.activeCall.id
   const participants = new Map()
   const selfKey = state.identity?.publicKey
   if (selfKey) {
@@ -15,15 +47,30 @@ function getVoiceChannelParticipants (channelId: string) {
   const roomMsgs = state.messagesByRoom.get(state.activeRoom) || []
   for (const msg of roomMsgs) {
     if (msg?.type !== 'system') continue
-    if (msg.action !== 'call-start' && msg.action !== 'call-join') continue
+    if (msg.action !== 'call-start' && msg.action !== 'call-join' && msg.action !== 'call-leave') continue
     if (msg.data?.channelId !== channelId) continue
-    if (msg.data?.callId !== state.activeCall.id) continue
+    if (msg.data?.callId !== callId) continue
     if (!msg.sender) continue
+
+    if (msg.action === 'call-leave') {
+      participants.delete(msg.sender)
+      continue
+    }
+
+    const isSelf = msg.sender === selfKey
+    if (!isSelf) {
+      const isConnected = state.mediaConnections.has(msg.sender) || state.remoteStreams.has(msg.sender)
+      const msgTime = Number(msg.timestamp) || 0
+      const isRecent = Date.now() - msgTime < 3000
+      if (!isConnected && !isRecent) {
+        continue
+      }
+    }
 
     participants.set(msg.sender, {
       name: msg.senderName || msg.sender.slice(0, 8),
       avatar: msg.senderAvatar || null,
-      isSelf: msg.sender === selfKey
+      isSelf: isSelf
     })
   }
 
@@ -96,7 +143,7 @@ function renderChannelLists () {
           return `
             <div class="flex items-center gap-2 pl-6 text-xs text-quibble-text-s">
               <div class="w-5 h-5 rounded-full bg-quibble-blurple flex items-center justify-center text-[10px] font-bold overflow-hidden">${avatar}</div>
-              <span class="truncate">${esc(participant.name)}${participant.isSelf ? ' (You)' : ''}</span>
+              <span id="voice-participant-${esc(participant.name)}" class="truncate voice-participant-name" data-peer="${esc(participant.key)}">${esc(participant.name)}${participant.isSelf ? ' (You)' : ''}</span>
             </div>
           `
         }).join('')}</div>`
@@ -125,7 +172,13 @@ function renderChannelLists () {
       if (isConnectedHere) return
       if (!state.activeRoom) return
       state.activeVoiceChannelByRoom.set(state.activeRoom, channel.id)
-      await startCall('voice', { inlineChannelUi: true })
+
+      const active = findActiveCallInChannel(channel.id)
+      if (active && typeof joinCall === 'function') {
+        await joinCall(active.callId, active.mode, channel.id, { scope: 'voice', inlineChannelUi: true })
+      } else {
+        await startCall('voice', { inlineChannelUi: true })
+      }
       renderChannelLists()
     })
 

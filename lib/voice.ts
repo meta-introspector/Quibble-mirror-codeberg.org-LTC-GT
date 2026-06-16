@@ -1,9 +1,9 @@
 /**
  * Voice call helpers for Quibble.
  *
- * All real-time audio now flows over native WebRTC (RTCPeerConnection).
- * Signaling (SDP offers/answers, ICE candidates) is relayed through
- * the existing Autobase channel - no separate signaling server needed.
+ * Real-time audio flows over WebRTC via PeerJS. Signaling (offers, answers,
+ * ICE candidates) is relayed through the existing Autobase channel rather
+ * than a PeerServer broker - no separate signaling server needed.
  *
  * TURN servers are included by default so calls work across different
  * networks (symmetric NAT, firewalls, carrier-grade NAT, etc.).

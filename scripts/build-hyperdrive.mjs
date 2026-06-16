@@ -55,6 +55,11 @@ for (const file of readdirSync(join(ROOT, 'client'))) {
   }
 }
 
+// Copy vendored browser bundles (e.g. PeerJS) loaded via <script> tags
+if (existsSync(join(ROOT, 'client', 'vendor'))) {
+  cpSync(join(ROOT, 'client', 'vendor'), join(OUT, 'client', 'vendor'), { recursive: true })
+}
+
 // Generate hyperdrive/package.json — runtime only, Pear metadata
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf-8'))
 const hyperPkg = {

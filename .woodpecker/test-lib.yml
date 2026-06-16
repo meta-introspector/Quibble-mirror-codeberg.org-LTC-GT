@@ -10,4 +10,4 @@ steps:
       - pnpm config set minimum-release-age 0
       - pnpm install
       - pnpm build:ts
-      - node --test dist/test/lib/messages.test.js dist/test/lib/identity.test.js
+      - node --test dist/test/lib/messages.test.js dist/test/lib/identity.test.js dist/test/lib/rtc-config.test.js

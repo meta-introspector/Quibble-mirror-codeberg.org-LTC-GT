@@ -10,7 +10,7 @@ import { handleSetProfile, handleSetPresenceStatus } from './profile/handler.js'
 import { downloadSeedPhrase, importSeedPhraseHandler, resetLocalDb } from './identity/handler.js'
 import { handleCreateRoom, handleSetRoomProfile, handleSetRoomName, handleJoinRoom, handleKickUserChannel, handleBanUser, handleUnbanUser, handleSetRoomAdmins, handleSetRoomOwner, handleDisbandRoom, handleWatchRoom, handleLeaveRoom } from './room/handler.js'
 import { handleSendMessage, handleEditMessage, handleToggleMessageReaction, handleAddChannel, handleUploadFile, handlePinMessage, handleUnpinMessage, handleGetHistory, handleDownloadFile, handleAddCustomEmoji, handleRemoveCustomEmoji } from './messages/handler.js'
-import { handleStartCall, handleJoinCall, handleCallSignal, handleEndCall } from './calls/handler.js'
+import { handleStartCall, handleJoinCall, handleCallSignal, handleEndCall, handleLeaveCall } from './calls/handler.js'
 import { handleFriendRequest, handleFriendAccept, handleRemoveFriend, handleDeclineFriendRequest } from './friends/handler.js'
 import { handleMarkNotificationRead, handleDismissNotification, handleMarkAllNotificationsRead } from './notifications/handler.js'
 
@@ -46,6 +46,7 @@ export async function dispatchMessage (pctx: PipelineContext): Promise<void> {
     case 'join-call':                 await handleJoinCall(pctx); break
     case 'call-signal':               await handleCallSignal(pctx); break
     case 'end-call':                  await handleEndCall(pctx); break
+    case 'leave-call':                await handleLeaveCall(pctx); break
     case 'get-history':               await handleGetHistory(pctx); break
     case 'watch-room':                handleWatchRoom(pctx); break
     case 'leave-room':                await handleLeaveRoom(pctx); break

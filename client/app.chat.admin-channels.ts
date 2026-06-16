@@ -129,7 +129,7 @@ function updateHeaderActionVisibility () {
   const activeTextChannelId = inRoom
     ? (state.activeTextChannelByRoom.get(state.activeRoom!) || 'general')
     : 'general'
-  const canCallFromHeader = inDm || inTextChannel
+  const canCallFromHeader = inDm
   const hasLiveCall = Boolean(state.activeCall && state.activeCall.roomKey === state.activeRoom)
   const isAdmin = inRoom && isCurrentUserAdmin()
   const showSecurityStatus = inRoom && !inDm

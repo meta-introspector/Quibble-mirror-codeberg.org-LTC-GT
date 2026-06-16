@@ -336,9 +336,25 @@ sequenceDiagram
 
 ### Voice / Video
 
-**File:** [lib/voice.ts](lib/voice.ts)
+**Files:** [lib/voice.ts](lib/voice.ts), [lib/video.ts](lib/video.ts), [lib/rtc-config.ts](lib/rtc-config.ts), [lib/peerjs-bridge.ts](lib/peerjs-bridge.ts), [client/app.calls.peerjs-adapter.ts](client/app.calls.peerjs-adapter.ts), [client/app.calls.calling.ts](client/app.calls.calling.ts)
 
-##### ***TO BE ADDED***
+Calls run on **PeerJS**. PeerJS expects a central PeerServer broker, which Quibble does not have.
+Instead, `app.calls.peerjs-adapter.ts` subclasses `Peer` and overrides `_createServerConnection()`
+to return a `DhtSignalingSocket`. That socket tunnels PeerJS's OFFER/ANSWER/CANDIDATE messages
+through the existing `call-signal` channel (Autobase, replicated over Hyperswarm) and feeds inbound
+ones back in. No broker, and it works on Pear mobile where no Node server runs.
+
+The call mesh forms by one rule: members already in a call dial each newcomer (on `call-join`); the
+newcomer only answers. That gives exactly one connection per pair and scales to any number of peers.
+
+Codecs prefer **AV1 > VP9 > VP8** for video and **Opus** for audio via `setCodecPreferences`,
+falling back automatically where AV1 is not available (most mobile). ICE config comes from
+`lib/rtc-config.ts` (server defaults) layered with the user's Settings; see
+[docs/stun-turn.md](docs/stun-turn.md).
+
+PeerJS ships as a browser UMD bundle copied to `client/vendor/peerjs.min.js` by
+`scripts/copy-vendor.mjs` (run automatically by `pnpm build:ts`), since the client loads plain
+`<script>` tags with no bundler.
 
 ---
 
@@ -619,7 +635,8 @@ sequenceDiagram
 | `QUIBBLE_IDENTITY_DIR` | `~/.quibble` | Identity storage directory |
 | `QUIBBLE_UI_STORAGE` | `<identity.dir>/storage-ui` | Corestore data directory |
 | `QUIBBLE_ICE_SERVERS_JSON` | - | JSON array of ICE server objects; overrides all defaults |
-| `TURN_USERNAME` | - | TURN credential username (added to default ICE servers) |
+| `TURN_URL` | - | TURN server URL handed to every client (replaces the shared default relay) |
+| `TURN_USERNAME` | - | TURN credential username |
 | `TURN_CREDENTIAL` | - | TURN credential password |
 
 ---
@@ -644,7 +661,8 @@ pnpm watch:css
 
 # Tests
 pnpm test              # all
-pnpm test:lib          # identity + messages unit tests
+pnpm test:lib          # identity + messages + rtc-config unit tests
+pnpm test:client       # peerjs signaling bridge + codec preference tests
 pnpm test:server       # typecheck test
 
 # Hyperdrive / Pear packaging

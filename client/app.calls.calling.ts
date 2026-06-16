@@ -1,30 +1,18 @@
 /* ===================================================================
-   Native WebRTC video/voice calling for Quibble
+   Video/voice calling for Quibble
    ===================================================================
-   Uses the browser's RTCPeerConnection API directly (no PeerJS).
+   Built on PeerJS. PeerJS normally signals through a central broker;
+   here its signaling rides the Autobase 'call-signal' channel instead
+   (see app.calls.peerjs-adapter.ts), so calls stay fully P2P with no
+   signaling server - the same replication layer already used for chat.
 
-   Signaling (SDP offers/answers, ICE candidates) flows through the
-   Autobase room channel via 'call-signal' messages - the same P2P
-   replication layer already used for chat.  No separate signaling
-   server is needed.
+   The Autobase channel also announces call-start / call-join / call-end
+   so every member's UI stays in sync. Media flows P2P (DTLS/SRTP), with
+   TURN relay in the default ICE config for symmetric NATs and firewalls.
 
-   The Autobase room channel also announces call-start / call-join /
-   call-end events so every member's UI stays in sync.
-
-   Media flows P2P between browsers via WebRTC (DTLS/SRTP encrypted).
-   TURN servers are included in the default ICE config so calls work
-   across different networks, symmetric NATs and firewalls.
-
-   Peer IDs are the Hypercore public key hex strings.
-
-   Implements the 'Perfect Negotiation' pattern to handle simultaneous
-   offers gracefully (see https://w3c.github.io/webrtc-pc/#perfect-negotiation-example).
-   =================================================================== */
-
-/* ─── Module state ─────────────────────────────────────────────────── */
-
-const pendingIceCandidates = new Map()  // remotePeerId → [RTCIceCandidate]
-type RtcPeer = RTCPeerConnection & { _makingOffer: boolean; _ignoreOffer: boolean }
+   Peer IDs are the Hypercore public key hex strings. The call mesh is
+   formed by having members already in a call dial each newcomer, which
+   gives one connection per pair and scales to any number of peers. */
 
 /* ─── Peer identity ────────────────────────────────────────────────── */
 
@@ -34,38 +22,12 @@ function getLocalPeerId (): string | null {
   return String(pub)
 }
 
-/* ─── ICE config (STUN + TURN for cross-network P2P) ──────────────── */
+/* ─── ICE config ───────────────────────────────────────────────────
+   STUN/TURN selection lives in app.calls.peerjs-adapter.ts
+   (buildClientRtcConfig), driven by server defaults + user settings. */
 
-const STUN_PRESETS: Record<'cloudflare' | 'google' | 'metered' | 'twilio', IceServer> = {
-  cloudflare: { urls: 'stun:stun.cloudflare.com:3478' },
-  google:     { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-  metered:    { urls: 'stun:stun.relay.metered.ca:80' },
-  twilio:     { urls: 'stun:global.stun.twilio.com:3478' }
-}
-
-function getStunServerEntry (): IceServer {
-  const preset = state.settings.stunPreset || 'cloudflare'
-  if (preset === 'custom') {
-    const url = (state.settings.customStunUrl || '').trim()
-    if (url) return { urls: url }
-    return STUN_PRESETS.cloudflare
-  }
-  if (preset in STUN_PRESETS) return STUN_PRESETS[preset as keyof typeof STUN_PRESETS]
-  return STUN_PRESETS.cloudflare
-}
-
-function getRtcConfig () {
-  const hasCustom = state.rtcIceServers && state.rtcIceServers.length > 0
-  const servers = hasCustom
-    ? state.rtcIceServers
-    : [
-        getStunServerEntry(),
-        { urls: 'turn:global.relay.metered.ca:80', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' },
-        { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' },
-        { urls: 'turn:global.relay.metered.ca:443', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' },
-        { urls: 'turn:global.relay.metered.ca:443?transport=tcp', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' }
-      ]
-  return { iceServers: servers, sdpSemantics: 'unified-plan' }
+function getRtcConfig (): RTCConfiguration {
+  return buildClientRtcConfig()
 }
 
 /* ─── Signaling via Autobase ───────────────────────────────────────── */
@@ -80,200 +42,98 @@ function sendCallSignal (payload: Record<string, unknown>) {
   })
 }
 
-/* ─── RTCPeerConnection management (Perfect Negotiation) ──────────── */
+/* ─── PeerJS mesh management ────────────────────────────────────────
+   Each member runs one PeerJS peer whose signaling rides the DHT (see
+   app.calls.peerjs-adapter.ts). The mesh is formed by a single rule:
+   members already in the call place the outgoing call to every newcomer
+   (onIncomingCallJoin). Newcomers only answer. That gives one connection
+   per pair with no duplicate offers and scales to any number of peers. */
 
-/**
- * Determine politeness for the Perfect Negotiation pattern.
- * The peer with the lexicographically smaller ID is 'polite'.
- */
-function isPolite (remotePeerId: string): boolean {
-  const local = getLocalPeerId()
-  if (!local) return false
-  return local < remotePeerId
+/** Lazily create the local PeerJS peer and wire incoming calls. */
+function ensurePeer (): PeerJsInstance | null {
+  if (state.dhtPeer) return state.dhtPeer
+  const localId = getLocalPeerId()
+  if (!localId) return null
+
+  const peer = createDhtPeer(localId)
+  state.dhtPeer = peer
+
+  peer.on('call', (incoming: PeerJsMediaConnection) => {
+    if (!state.localCallStream) return
+    try { incoming.answer(state.localCallStream) } catch (err) { console.error('[call] answer failed', err) }
+    wireMediaConnection(incoming)
+  })
+  peer.on('error', (err: unknown) => console.warn('[call] peer error', err))
+  peer.on('disconnected', () => { try { peer.reconnect() } catch {} })
+
+  return peer
 }
 
-/**
- * Create an RTCPeerConnection for the given remote peer.
- */
-function createPeerConnection (remotePeerId: string): RtcPeer {
-  if (state.peerConnections.has(remotePeerId)) {
-    return state.peerConnections.get(remotePeerId) as RtcPeer
+/** Attach handlers to a PeerJS media connection (inbound or outbound). */
+function wireMediaConnection (mc: PeerJsMediaConnection) {
+  const remotePeerId = String(mc.peer || '')
+  state.mediaConnections.set(remotePeerId, mc)
+  if (mc.peerConnection) {
+    state.peerConnections.set(remotePeerId, mc.peerConnection)
+    applyCodecPreferences(mc.peerConnection)
+    monitorPeerIce(remotePeerId, mc.peerConnection)
   }
 
-  const config = getRtcConfig()
-  const pc = new RTCPeerConnection(config) as RtcPeer
-  state.peerConnections.set(remotePeerId, pc)
+  mc.on('stream', (stream: MediaStream) => {
+    state.remoteStreams.set(remotePeerId, stream)
+    renderRemoteVideos()
+    applyCallBitrate(state.settings.callBitrateMode || 'auto')
+  })
+  mc.on('close', () => cleanupPeer(remotePeerId))
+  mc.on('error', (err: unknown) => { console.warn('[call] media connection error', err); cleanupPeer(remotePeerId) })
+}
 
-  // Track negotiation state for Perfect Negotiation
-  pc._makingOffer = false
-  pc._ignoreOffer = false
-
-  // Add local tracks
-  if (state.localCallStream) {
-    for (const track of state.localCallStream.getTracks()) {
-      pc.addTrack(track, state.localCallStream)
-    }
-  }
-
-  // ── ICE candidates → send via Autobase ──
-  pc.onicecandidate = ({ candidate }) => {
-    if (candidate) {
-      sendCallSignal({
-        type: 'ice-candidate',
-        from: getLocalPeerId(),
-        to: remotePeerId,
-        candidate: candidate.toJSON()
-      })
-    }
-  }
-
-  // ── ICE connection state monitoring ──
+/** Restart ICE if a connection drops, mirroring the old recovery behaviour. */
+function monitorPeerIce (remotePeerId: string, pc: RTCPeerConnection) {
   pc.oniceconnectionstatechange = () => {
-    console.log('[WebRTC] ICE state (' + remotePeerId.slice(0, 8) + '):', pc.iceConnectionState)
     if (pc.iceConnectionState === 'failed') {
-      console.warn('[WebRTC] ICE failed - restarting ICE')
-      restartIce(remotePeerId)
-    }
-    if (pc.iceConnectionState === 'disconnected') {
-      // Give it a moment to recover before restarting
+      try { pc.restartIce() } catch {}
+    } else if (pc.iceConnectionState === 'disconnected') {
       setTimeout(() => {
-        if (pc.iceConnectionState === 'disconnected') {
-          console.warn('[WebRTC] Still disconnected - restarting ICE')
-          restartIce(remotePeerId)
-        }
+        if (pc.iceConnectionState === 'disconnected') { try { pc.restartIce() } catch {} }
       }, 3000)
     }
   }
 
-  // ── Remote tracks ──
-  pc.ontrack = (event) => {
-    console.log('[WebRTC] Remote track from:', remotePeerId.slice(0, 8), event.track.kind)
-    let remoteStream = state.remoteStreams.get(remotePeerId)
-    if (!remoteStream) {
-      remoteStream = new MediaStream()
-      state.remoteStreams.set(remotePeerId, remoteStream)
-    }
-    remoteStream.addTrack(event.track)
-
-    event.track.onended = () => {
-      remoteStream.removeTrack(event.track)
-      if (remoteStream.getTracks().length === 0) {
-        state.remoteStreams.delete(remotePeerId)
-      }
-      renderRemoteVideos()
-    }
-
-    renderRemoteVideos()
-  }
-
-  // ── Negotiation needed (Perfect Negotiation: polite/impolite) ──
-  pc.onnegotiationneeded = async () => {
-    try {
-      pc._makingOffer = true
-      await pc.setLocalDescription()
-      sendCallSignal({
-        type: 'offer',
-        from: getLocalPeerId(),
-        to: remotePeerId,
-        sdp: pc.localDescription?.sdp || ''
-      })
-    } catch (err) {
-      console.error('[WebRTC] negotiationneeded error:', err)
-    } finally {
-      pc._makingOffer = false
-    }
-  }
-
-  return pc
-}
-
-/* ─── Handle incoming signaling messages ───────────────────────────── */
-
-async function handleOffer (remotePeerId: string, sdp: string) {
-  const pc = createPeerConnection(remotePeerId)
-  const polite = isPolite(remotePeerId)
-
-  const offerCollision = pc._makingOffer || pc.signalingState !== 'stable'
-
-  if (offerCollision && !polite) {
-    // Impolite peer ignores the incoming offer during collision
-    pc._ignoreOffer = true
-    console.log('[WebRTC] Ignoring colliding offer (impolite)')
-    return
-  }
-  pc._ignoreOffer = false
-
-  await pc.setRemoteDescription({ type: 'offer', sdp })
-  drainPendingCandidates(remotePeerId, pc)
-
-  await pc.setLocalDescription()
-  sendCallSignal({
-    type: 'answer',
-    from: getLocalPeerId(),
-    to: remotePeerId,
-    sdp: pc.localDescription?.sdp || ''
-  })
-}
-
-async function handleAnswer (remotePeerId: string, sdp: string) {
-  const pc = state.peerConnections.get(remotePeerId)
-  if (!pc) return
-
-  if (pc.signalingState === 'stable') {
-    console.log('[WebRTC] Ignoring answer in stable state')
-    return
-  }
-
-  await pc.setRemoteDescription({ type: 'answer', sdp })
-  drainPendingCandidates(remotePeerId, pc)
-}
-
-async function handleIceCandidate (remotePeerId: string, candidate: RTCIceCandidateInit) {
-  const pc = state.peerConnections.get(remotePeerId)
-  if (!pc || !pc.remoteDescription) {
-    // Buffer the candidate until we have a remote description
-    if (!pendingIceCandidates.has(remotePeerId)) {
-      pendingIceCandidates.set(remotePeerId, [])
-    }
-    pendingIceCandidates.get(remotePeerId).push(candidate)
-    return
-  }
-
-  try {
-    await pc.addIceCandidate(new RTCIceCandidate(candidate))
-  } catch (err) {
-    if (!pc._ignoreOffer) {
-      console.error('[WebRTC] addIceCandidate error:', err)
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+      cleanupPeer(remotePeerId)
     }
   }
 }
 
-function drainPendingCandidates (remotePeerId: string, pc: RTCPeerConnection) {
-  const buffered = pendingIceCandidates.get(remotePeerId)
-  if (!buffered || buffered.length === 0) return
-  pendingIceCandidates.delete(remotePeerId)
-  for (const c of buffered) {
-    try { pc.addIceCandidate(new RTCIceCandidate(c)) } catch (e) { console.warn('[WebRTC] drain candidate err:', e) }
-  }
-}
-
-function restartIce (remotePeerId: string) {
-  const pc = state.peerConnections.get(remotePeerId)
-  if (!pc || pc.connectionState === 'closed') return
-  try { pc.restartIce() } catch (e) { console.warn('[WebRTC] restartIce error:', e) }
+function cleanupPeer (remotePeerId: string) {
+  const mc = state.mediaConnections.get(remotePeerId)
+  if (mc) { try { mc.close() } catch {} }
+  state.mediaConnections.delete(remotePeerId)
+  state.peerConnections.delete(remotePeerId)
+  state.remoteStreams.delete(remotePeerId)
+  state.remoteCameraStates?.delete(remotePeerId)
+  renderRemoteVideos()
+  if (typeof renderChannelLists === 'function') renderChannelLists()
 }
 
 /* ─── Outgoing call to a remote peer ───────────────────────────────── */
 
-async function callPeer (remotePeerId: string) {
-  if (!state.localCallStream) { console.error('[WebRTC] callPeer: no local stream'); return }
-  if (remotePeerId === getLocalPeerId()) return  // don't call self
+function callPeer (remotePeerId: string) {
+  if (!state.localCallStream) { console.error('[call] callPeer: no local stream'); return }
+  if (!remotePeerId || remotePeerId === getLocalPeerId()) return
+  if (state.mediaConnections.has(remotePeerId)) return  // already connected
 
-  // createPeerConnection triggers onnegotiationneeded which sends the offer
-  createPeerConnection(remotePeerId)
+  const peer = ensurePeer()
+  if (!peer) return
+  try {
+    const mc = peer.call(remotePeerId, state.localCallStream)
+    wireMediaConnection(mc)
+  } catch (err) {
+    console.error('[call] callPeer failed', err)
+  }
 }
-
-function delay (ms: number) { return new Promise((r) => setTimeout(r, ms)) }
 
 /* ─── Scope helpers ──────────────────────────────────────────────── */
 
@@ -325,8 +185,42 @@ function getCallScopeLabel (scope: { scope?: string; roomKey?: string; channelId
 
 /* ─── Media acquisition ────────────────────────────────────────────── */
 
+function createDummyVideoTrack (): MediaStreamTrack {
+  const canvas = document.createElement('canvas')
+  canvas.width = 640
+  canvas.height = 480
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+  }
+  const stream = (canvas as any).captureStream
+    ? (canvas as any).captureStream(10)
+    : (canvas as any).mozCaptureStream
+      ? (canvas as any).mozCaptureStream(10)
+      : null
+  if (stream && stream.getVideoTracks().length > 0) {
+    const track = stream.getVideoTracks()[0]
+    track.enabled = false
+    ;(track as any).isDummy = true
+    return track
+  }
+  throw new Error('Canvas captureStream not supported')
+}
+
 async function requestCallMedia (mode: string) {
   try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      const msg = !window.isSecureContext
+        ? 'Media devices are unavailable because this site is loaded over an insecure connection (HTTP). Please use HTTPS or localhost.'
+        : 'Media devices are not supported or blocked by your browser.'
+      console.error(msg)
+      if (typeof appAlert === 'function') {
+        await appAlert(msg, { title: 'Media Access Error' })
+      }
+      return null
+    }
+
     const micEnabled = state.settings.micEnabled !== false
     const camEnabled = state.settings.cameraEnabled !== false
     const audio: MediaTrackConstraintSet & { deviceId?: { exact: string } } = {
@@ -348,7 +242,7 @@ async function requestCallMedia (mode: string) {
     if (state.settings.cameraId) video.deviceId = { exact: state.settings.cameraId }
 
     let constraints = null
-    if (mode === 'video') {
+    if (mode === 'video' || mode === 'voice') {
       constraints = { audio: micEnabled ? audio : false, video: camEnabled ? video : false }
     } else {
       constraints = { audio: micEnabled ? audio : false, video: false }
@@ -360,7 +254,18 @@ async function requestCallMedia (mode: string) {
       forceMutedTracks = true
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    let stream = null
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(constraints)
+    } catch (err) {
+      if (constraints.video) {
+        console.warn('Initial media capture with video failed, trying audio-only fallback:', err)
+        constraints.video = false
+        stream = await navigator.mediaDevices.getUserMedia(constraints)
+      } else {
+        throw err
+      }
+    }
     (window as any).localStream = stream
 
     if (mode === 'video' && camEnabled) {
@@ -379,6 +284,16 @@ async function requestCallMedia (mode: string) {
       }
     }
 
+    if (stream && stream.getVideoTracks().length === 0) {
+      try {
+        const dummyTrack = createDummyVideoTrack()
+        stream.addTrack(dummyTrack)
+        console.log('Added dummy video track to call stream.')
+      } catch (dummyErr) {
+        console.warn('Failed to create/add dummy video track:', dummyErr)
+      }
+    }
+
     if (forceMutedTracks) {
       for (const t of stream.getTracks()) t.enabled = false
     }
@@ -389,11 +304,19 @@ async function requestCallMedia (mode: string) {
   }
 }
 
+
 /* ─── Call lifecycle ───────────────────────────────────────────────── */
 
 async function startCall (mode: string, options: { inlineChannelUi?: boolean; channelId?: string } = {}) {
   const scope = resolveCallScope(options)
   if (!scope) return
+
+  const isDm = state.rooms.get(scope.roomKey)?.type === 'dm'
+  if (!isDm && scope.scope === 'text') {
+    await appAlert('Calls in rooms must be joined via persistent voice channels.', { title: 'Call blocked' })
+    return
+  }
+
   if (state.activeCall) await endCall(true)
 
   if (isCurrentUserBannedFromRoom(scope.roomKey) || isCurrentUserKickedFromChannel(scope.roomKey, scope.channelId)) {
@@ -405,8 +328,11 @@ async function startCall (mode: string, options: { inlineChannelUi?: boolean; ch
   const stream = await requestCallMedia(mode)
   if (!stream) return
 
+  state.voiceCallVideoActive = false
+  state.remoteCameraStates = new Map()
   state.activeCall = { id: callId, mode, roomKey: scope.roomKey, channelId: scope.channelId, scope: scope.scope }
   state.localCallStream = stream
+  ensurePeer()
 
   const inlineChannelUi = Boolean(options.inlineChannelUi) && mode === 'voice'
   if (inlineChannelUi) {
@@ -436,15 +362,24 @@ async function joinCall (callId: string, mode: string, channelId: string, option
   const stream = await requestCallMedia(mode)
   if (!stream || !state.activeRoom) return
 
+  const isDm = state.rooms.get(state.activeRoom)?.type === 'dm'
+  const scopeType = options.scope || (options.inlineChannelUi ? 'voice' : 'text')
+  if (!isDm && scopeType === 'text') {
+    return
+  }
+
   const scope = {
-    scope: options.scope || (options.inlineChannelUi ? 'voice' : 'text'),
+    scope: scopeType,
     roomKey: state.activeRoom,
     channelId: channelId || state.activeTextChannelByRoom.get(state.activeRoom) || 'general'
   }
 
+  state.voiceCallVideoActive = false
+  state.remoteCameraStates = new Map()
   state.activeCall = { id: callId, mode, roomKey: scope.roomKey, channelId: scope.channelId, scope: scope.scope }
   state.localCallStream = stream
   if (scope.scope === 'voice') state.activeVoiceChannelByRoom.set(state.activeRoom, scope.channelId)
+  ensurePeer()
 
   const inlineChannelUi = Boolean(options.inlineChannelUi) && mode === 'voice' && scope.scope === 'voice'
   if (inlineChannelUi) {
@@ -468,17 +403,8 @@ async function joinCall (callId: string, mode: string, channelId: string, option
     peerId: getLocalPeerId()
   })
 
-  // Initiate WebRTC connection to the call starter
-  if (options.peerId && options.peerId !== getLocalPeerId()) {
-    setTimeout(() => {
-      if (state.activeCall && state.localCallStream) {
-        const peerId = options.peerId
-        if (!peerId) return
-        console.log('[WebRTC] Joiner calling starter:', peerId.slice(0, 8))
-        callPeer(peerId)
-      }
-    }, 500)
-  }
+  // The newcomer only answers. Every member already in the call places the
+  // outgoing connection to us when they see this join-call message.
 }
 
 /* ─── Incoming Autobase messages ───────────────────────────────────── */
@@ -499,6 +425,18 @@ async function onIncomingCallStart (msg: ClientMessage, roomKey: string) {
     channelId
   }
   if (!callId) return
+
+  const isDm = state.rooms.get(roomKey)?.type === 'dm'
+  if (!isDm && scope.scope === 'text') {
+    return
+  }
+
+  // Voice channels follow Discord: no ringing, no prompt. Activity shows in
+  // the channel list and the user clicks Join when they want to connect.
+  if (scope.scope === 'voice') {
+    if (typeof renderChannelLists === 'function') renderChannelLists()
+    return
+  }
 
   const label = getCallScopeLabel(scope)
   startRingtoneLoop()
@@ -521,40 +459,46 @@ async function onIncomingCallJoin (msg: ClientMessage, roomKey: string) {
   const remotePeerId = msg.data?.peerId ? String(msg.data.peerId) : ''
   if (remotePeerId && remotePeerId !== getLocalPeerId() && state.localCallStream) {
     callPeer(remotePeerId)
+
+    if (state.activeCall.scope === 'voice' && state.voiceCallVideoActive) {
+      send({
+        type: 'call-signal',
+        roomKey: state.activeRoom,
+        channelId: state.activeCall.channelId,
+        callId: state.activeCall.id,
+        target: remotePeerId,
+        signal: {
+          kind: 'camera-toggle',
+          peerId: getLocalPeerId(),
+          cameraActive: true
+        }
+      })
+    }
   }
 }
 
-async function onIncomingCallSignal (msg: ClientMessage, _roomKey: string) {
+function onIncomingCallSignal (msg: ClientMessage, _roomKey: string) {
   if (!state.activeCall) return
-  const signal = ((msg.data as Record<string, unknown> | undefined)?.signal || msg.signal) as Record<string, unknown> | undefined
+  const signal = ((msg.data as Record<string, unknown> | undefined)?.signal || msg.signal) as { kind?: string } | undefined
   if (!signal) return
 
-  const from = String(signal.from || '')
-  const to = signal.to ? String(signal.to) : ''
-  const localId = getLocalPeerId()
-
-  // Only process signals addressed to us
-  if (to && to !== localId) return
-  // Ignore our own signals
-  if (from === localId) return
-
-  try {
-    switch (String(signal.type || '')) {
-      case 'offer':
-        await handleOffer(from, String(signal.sdp || ''))
-        break
-      case 'answer':
-        await handleAnswer(from, String(signal.sdp || ''))
-        break
-      case 'ice-candidate':
-        await handleIceCandidate(from, (signal.candidate || {}) as RTCIceCandidateInit)
-        break
-      default:
-        console.warn('[WebRTC] Unknown signal type:', signal.type)
+  if (signal.kind === 'camera-toggle') {
+    const peerId = String((signal as any).peerId || '')
+    const cameraActive = Boolean((signal as any).cameraActive)
+    if (peerId) {
+      state.remoteCameraStates = state.remoteCameraStates || new Map()
+      state.remoteCameraStates.set(peerId, cameraActive)
+      if (typeof renderRemoteVideos === 'function') {
+        renderRemoteVideos()
+      } else if (typeof updateVoiceChannelStageVisibility === 'function') {
+        updateVoiceChannelStageVisibility()
+      }
     }
-  } catch (err) {
-    console.error('[WebRTC] Signal handling error:', err)
+    return
   }
+
+  if (signal.kind !== 'peerjs') return
+  routeInboundPeerjsSignal(signal as unknown as Parameters<typeof routeInboundPeerjsSignal>[0])
 }
 
 function onIncomingCallEnd (msg: ClientMessage, roomKey: string) {
@@ -576,21 +520,27 @@ async function endCall (notifyRemote: boolean) {
   }
 
   if (notifyRemote) {
+    const isVoiceChannel = state.activeCall.scope === 'voice'
     send({
-      type: 'end-call',
+      type: isVoiceChannel ? 'leave-call' : 'end-call',
       roomKey: state.activeCall.roomKey,
       channelId: state.activeCall.channelId,
       callId: state.activeCall.id
     })
   }
 
-  // Close all RTCPeerConnections
-  for (const pc of state.peerConnections.values()) {
-    try { pc.close() } catch {}
+  // Close all PeerJS media connections and the peer itself
+  for (const mc of state.mediaConnections.values()) {
+    try { mc.close() } catch {}
   }
+  state.mediaConnections.clear()
   state.peerConnections.clear()
   state.remoteStreams.clear()
-  pendingIceCandidates.clear()
+  if (state.dhtPeer) {
+    try { state.dhtPeer.destroy() } catch {}
+    state.dhtPeer = null
+  }
+  clearActiveDhtSocket()
 
   // Stop local media tracks
   if (state.localCallStream) {
@@ -601,7 +551,9 @@ async function endCall (notifyRemote: boolean) {
   }
 
   state.localCallStream = null
-  state.activeCall = null;
+  state.activeCall = null
+  state.voiceCallVideoActive = false
+  state.remoteCameraStates = new Map();
   (window as any).localStream = null;
   (window as any).peer_stream = null
   ensureAutoCallBitrateLoop?.()
@@ -620,6 +572,64 @@ function showInlineVoiceCallControls () {
   dom.btnVideoCall.classList.remove('text-quibble-green')
   refreshCallControlsMenu()
   updateHeaderActionVisibility?.()
+}
+
+function updateVoiceChannelStageVisibility () {
+  if (!state.activeCall) return
+
+  // For non-voice channel calls (e.g. DM video calls), the stage is always shown.
+  if (state.activeCall.scope !== 'voice') {
+    return
+  }
+
+  // Check if local camera is active
+  const localVideoActive = Boolean(
+    state.localCallStream &&
+    state.localCallStream.getVideoTracks().some(t => !(t as any).isDummy && t.enabled && t.readyState === 'live')
+  )
+
+  // Check if any remote video is active based on camera signal state
+  let remoteVideoActive = false
+  if (state.remoteCameraStates) {
+    for (const cameraActive of state.remoteCameraStates.values()) {
+      if (cameraActive) {
+        remoteVideoActive = true
+        break
+      }
+    }
+  }
+
+  const shouldShowStage = localVideoActive || remoteVideoActive
+  if (shouldShowStage) {
+    // Show the call stage
+    dom.callStage?.classList.remove('hidden')
+    if (dom.callStatus) {
+      dom.callStatus.textContent = 'Video call active'
+    }
+    dom.btnVideoCall?.classList.add('text-quibble-green')
+
+    // Update local video element visibility
+    if (dom.localVideo) {
+      if (localVideoActive) {
+        if (dom.localVideo.srcObject !== state.localCallStream) {
+          dom.localVideo.srcObject = state.localCallStream
+        }
+        dom.localVideo.classList.remove('hidden')
+        if (typeof bindCallVideoFullscreen === 'function') {
+          bindCallVideoFullscreen(dom.localVideo, 'you')
+        }
+      } else {
+        dom.localVideo.classList.add('hidden')
+      }
+    }
+  } else {
+    // Hide the call stage, keeping voice channel active
+    dom.callStage?.classList.add('hidden')
+    dom.btnVideoCall?.classList.remove('text-quibble-green')
+    if (dom.localVideo) {
+      dom.localVideo.classList.add('hidden')
+    }
+  }
 }
 
 function showCallStage (mode: string) {
@@ -666,4 +676,11 @@ function attachLocalStream (stream: MediaStream) {
 
 function getRtcIceServers () {
   return getRtcConfig().iceServers
+}
+
+function onIncomingCallLeave (msg: ClientMessage, roomKey: string) {
+  if (!state.activeRoom || state.activeRoom !== roomKey) return
+  if (!msg.sender) return
+
+  cleanupPeer(msg.sender)
 }

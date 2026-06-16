@@ -1,5 +1,3 @@
-declare function joinCall (callId: string, mode: string, channelId: string, options?: any): Promise<any>;
-declare function send (msg: any): void;
 
 
 function findActiveCallInChannel (channelId: string): { callId: string; mode: string } | null {
@@ -229,6 +227,10 @@ function messageBelongsToTextChannel (msg: ClientMessage, channelId: string) {
 dom.btnVoice?.addEventListener('click', async () => { await startCall('voice') })
 dom.btnVideoCall?.addEventListener('click', async () => { await startCall('video') })
 dom.btnEndCall?.addEventListener('click', async () => { await endCall(true) })
+dom.btnCallStageMic?.addEventListener('click', () => { toggleGlobalMicrophone() })
+dom.btnCallStageCamera?.addEventListener('click', async () => { await toggleGlobalCamera(); updateDmCallStageLayout() })
+dom.btnCallStageScreen?.addEventListener('click', async () => { await toggleCallScreenShare() })
+dom.btnCallStageEnd?.addEventListener('click', async () => { await endCall(true) })
 dom.btnCallControls?.addEventListener('click', (e) => {
   e.stopPropagation()
   dom.callControlsMenu?.classList.toggle('hidden')

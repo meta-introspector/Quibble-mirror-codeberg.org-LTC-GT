@@ -196,6 +196,16 @@ async function run() {
   // ── Step 6: Onboarding ───────────────────────────────────────────────────
   log('Step 6: Onboarding Alice and Bob...');
 
+  // Wait for the setup modal to appear — confirms we're connected to a fresh Chrome instance.
+  try {
+    await pollUntil(async () => await evaluate(cdpA, `Boolean(document.querySelector('#setupFullName'))`), { timeoutMs: 12000, label: 'Alice setup modal' });
+    await pollUntil(async () => await evaluate(cdpB, `Boolean(document.querySelector('#setupFullName'))`), { timeoutMs: 12000, label: 'Bob setup modal' });
+  } catch {
+    log('FAIL: Setup modal did not appear — stale Chrome instance may be in use. Kill all Chrome processes and retry.');
+    await cleanup(devServer);
+    process.exit(1);
+  }
+
   const onboardExpression = (name, username) => `
     (() => {
       const n = document.querySelector('#setupFullName');

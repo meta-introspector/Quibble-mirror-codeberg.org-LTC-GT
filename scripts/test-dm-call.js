@@ -196,6 +196,16 @@ async function run() {
   // ── Step 6: Onboarding ───────────────────────────────────────────────────
   log('Step 6: Onboarding Alice and Bob...');
 
+  // Wait for the setup modal to appear — confirms we're connected to a fresh Chrome instance.
+  try {
+    await pollUntil(async () => await evaluate(cdpA, `Boolean(document.querySelector('#setupFullName'))`), { timeoutMs: 12000, label: 'Alice setup modal' });
+    await pollUntil(async () => await evaluate(cdpB, `Boolean(document.querySelector('#setupFullName'))`), { timeoutMs: 12000, label: 'Bob setup modal' });
+  } catch {
+    log('FAIL: Setup modal did not appear — stale Chrome instance may be in use. Kill all Chrome processes and retry.');
+    await cleanup(devServer);
+    process.exit(1);
+  }
+
   const onboardExpression = (name, username) => `
     (() => {
       const n = document.querySelector('#setupFullName');
@@ -284,6 +294,19 @@ async function run() {
   );
   log('  Bob accepts the call by clicking "Join"...');
   await evaluate(cdpB, `document.querySelector('#appDialogConfirm')?.click()`);
+
+  // Verify the popup was dismissed after Bob clicked "Join"
+  let bobAcceptedCallPopup = false;
+  try {
+    await pollUntil(
+      async () => await evaluate(cdpB, `document.querySelector('#appDialogModal')?.classList.contains('hidden')`),
+      { timeoutMs: 5000, label: 'Bob call popup dismissed after accept' }
+    );
+    bobAcceptedCallPopup = true;
+    log('  Bob invite popup dismissed — accept confirmed.');
+  } catch {
+    log('  WARNING: Bob invite popup did not dismiss after clicking "Join".');
+  }
 
   // ── Step 11: Wait for WebRTC PeerConnection to connect ──────────────────
   log('Step 11: Waiting for WebRTC PeerConnection to reach "connected"...');
@@ -405,6 +428,7 @@ async function run() {
   const checks = [
     { name: 'Alice PeerConnection connected',           pass: aliceConnected },
     { name: 'Bob PeerConnection connected',             pass: bobConnected },
+    { name: 'Bob accepted incoming call invite popup',  pass: bobAcceptedCallPopup },
     { name: 'Alice in call',                            pass: aliceInCall },
     { name: 'Bob in call',                              pass: bobInCall },
     { name: 'Alice call stage visible',                 pass: aliceStageVisible },

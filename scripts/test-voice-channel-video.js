@@ -197,6 +197,17 @@ async function run() {
   // ── Step 6: Onboarding ───────────────────────────────────────────────────
   log('Step 6: Onboarding Alice and Bob...');
 
+  // Wait for the setup modal to appear — confirms we're connected to a fresh Chrome instance.
+  // If this times out it means an old Chrome (already onboarded) is on the debug port.
+  try {
+    await pollUntil(async () => await evaluate(cdpA, `Boolean(document.querySelector('#setupFullName'))`), { timeoutMs: 12000, label: 'Alice setup modal' });
+    await pollUntil(async () => await evaluate(cdpB, `Boolean(document.querySelector('#setupFullName'))`), { timeoutMs: 12000, label: 'Bob setup modal' });
+  } catch {
+    log('FAIL: Setup modal did not appear — stale Chrome instance may be in use. Kill all Chrome processes and retry.');
+    await cleanup(devServer);
+    process.exit(1);
+  }
+
   const onboardExpression = (name, username) => `
     (() => {
       const n = document.querySelector('#setupFullName');
@@ -319,10 +330,10 @@ async function run() {
   log(`  Alice voice channel list HTML: \n${aliceHtml}`);
   log(`  Bob voice channel list HTML:   \n${bobHtml}`);
 
-  const aliceSeeSelfPre = await evaluate(cdpA, `Boolean(document.querySelector('#voice-participant-alice'))`);
-  const aliceSeeBobPre  = await evaluate(cdpA, `Boolean(document.querySelector('#voice-participant-bob'))`);
-  const bobSeeAlicePre  = await evaluate(cdpB, `Boolean(document.querySelector('#voice-participant-alice'))`);
-  const bobSeeSelfPre   = await evaluate(cdpB, `Boolean(document.querySelector('#voice-participant-bob'))`);
+  const aliceSeeSelfPre = await evaluate(cdpA, `Boolean(document.querySelector('[data-peer="${aliceKey}"]'))`);
+  const aliceSeeBobPre  = await evaluate(cdpA, `Boolean(document.querySelector('[data-peer="${bobKey}"]'))`);
+  const bobSeeAlicePre  = await evaluate(cdpB, `Boolean(document.querySelector('[data-peer="${aliceKey}"]'))`);
+  const bobSeeSelfPre   = await evaluate(cdpB, `Boolean(document.querySelector('[data-peer="${bobKey}"]'))`);
 
   log(`  Pre-join UI check:`);
   log(`    Alice sees self: ${aliceSeeSelfPre} (expected: true)`);
@@ -338,10 +349,10 @@ async function run() {
 
   // Verify voice channel participant list after Bob joins
   await wait(1000);
-  const aliceSeeSelfPost = await evaluate(cdpA, `Boolean(document.querySelector('#voice-participant-alice'))`);
-  const aliceSeeBobPost  = await evaluate(cdpA, `Boolean(document.querySelector('#voice-participant-bob'))`);
-  const bobSeeAlicePost  = await evaluate(cdpB, `Boolean(document.querySelector('#voice-participant-alice'))`);
-  const bobSeeSelfPost   = await evaluate(cdpB, `Boolean(document.querySelector('#voice-participant-bob'))`);
+  const aliceSeeSelfPost = await evaluate(cdpA, `Boolean(document.querySelector('[data-peer="${aliceKey}"]'))`);
+  const aliceSeeBobPost  = await evaluate(cdpA, `Boolean(document.querySelector('[data-peer="${bobKey}"]'))`);
+  const bobSeeAlicePost  = await evaluate(cdpB, `Boolean(document.querySelector('[data-peer="${aliceKey}"]'))`);
+  const bobSeeSelfPost   = await evaluate(cdpB, `Boolean(document.querySelector('[data-peer="${bobKey}"]'))`);
 
   log(`  Post-join UI check:`);
   log(`    Alice sees self: ${aliceSeeSelfPost} (expected: true)`);
@@ -458,7 +469,7 @@ async function run() {
   const aliceHtmlAfterRefresh = await evaluate(cdpA, `document.querySelector('#voiceChannelList').innerHTML`);
   log(`  Alice voice channel list HTML after refresh: \n${aliceHtmlAfterRefresh}`);
 
-  const aliceSeesBobAfterRefresh = await evaluate(cdpA, `Boolean(document.querySelector('#voice-participant-bob'))`);
+  const aliceSeesBobAfterRefresh = await evaluate(cdpA, `Boolean(document.querySelector('[data-peer="${bobKey}"]'))`);
   log(`  Alice sees Bob after refresh: ${aliceSeesBobAfterRefresh} (expected: false)`);
 
   // Verify Bob can rejoin the call
@@ -469,8 +480,8 @@ async function run() {
   await wait(2000);
 
   // Verify they are back in the call
-  const aliceSeesBobPostRejoin = await evaluate(cdpA, `Boolean(document.querySelector('#voice-participant-bob'))`);
-  const bobSeesAlicePostRejoin = await evaluate(cdpB, `Boolean(document.querySelector('#voice-participant-alice'))`);
+  const aliceSeesBobPostRejoin = await evaluate(cdpA, `Boolean(document.querySelector('[data-peer="${bobKey}"]'))`);
+  const bobSeesAlicePostRejoin = await evaluate(cdpB, `Boolean(document.querySelector('[data-peer="${aliceKey}"]'))`);
   log(`  Post-rejoin check: Alice sees Bob=${aliceSeesBobPostRejoin}, Bob sees Alice=${bobSeesAlicePostRejoin}`);
 
 

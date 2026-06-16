@@ -75,3 +75,17 @@
   max-height: none;
   min-height: 0;
 }
+
+
+#dmCallSelfAvatarContainer.speaking {
+  outline: 4px solid #23a559 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 16px rgba(35, 165, 89, 0.6) !important;
+}
+
+#dmCallRemoteAvatarContainer.speaking {
+  outline: 4px solid #23a559 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 16px rgba(35, 165, 89, 0.6) !important;
+}
+

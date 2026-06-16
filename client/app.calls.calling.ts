@@ -242,7 +242,7 @@ async function requestCallMedia (mode: string) {
     if (state.settings.cameraId) video.deviceId = { exact: state.settings.cameraId }
 
     let constraints = null
-    if (mode === 'video' || mode === 'voice') {
+    if (mode === 'video') {
       constraints = { audio: micEnabled ? audio : false, video: camEnabled ? video : false }
     } else {
       constraints = { audio: micEnabled ? audio : false, video: false }
@@ -633,6 +633,21 @@ function updateVoiceChannelStageVisibility () {
 }
 
 function showCallStage (mode: string) {
+  const isDm = isActiveDmRoom()
+
+  if (isDm) {
+    showDmCallStage()
+  } else {
+    dom.callStage?.classList.add('flex-shrink-0', 'border-b', 'border-quibble-divider')
+    dom.callStage?.classList.remove('flex-1', 'min-h-0')
+
+    dom.dmCallHeader?.classList.add('hidden')
+    dom.dmCallControls?.classList.add('hidden')
+    dom.dmAvatarArea?.classList.add('hidden')
+    dom.channelVideoBar?.classList.remove('hidden')
+    dom.videoGrid?.classList.remove('hidden')
+  }
+
   dom.callStage?.classList.remove('hidden')
   dom.btnEndCall?.classList.remove('hidden')
   dom.callStatus.textContent = mode[0].toUpperCase() + mode.slice(1) + ' call active'
@@ -645,6 +660,15 @@ function showCallStage (mode: string) {
 }
 
 function hideCallStage () {
+  dom.callStage?.classList.add('flex-shrink-0', 'border-b', 'border-quibble-divider')
+  dom.callStage?.classList.remove('flex-1', 'min-h-0')
+  dom.chatHeader?.classList.remove('hidden')
+  if (isActiveDmRoom()) {
+    dom.dmArea?.classList.remove('hidden')
+    dom.messageComposer?.classList.remove('hidden')
+  }
+  stopSpeakingMonitoring()
+
   dom.callStage?.classList.add('hidden')
   dom.btnEndCall?.classList.add('hidden')
 
@@ -668,8 +692,11 @@ function hideCallStage () {
 function attachLocalStream (stream: MediaStream) {
   if (!dom.localVideo) return
   dom.localVideo.srcObject = stream
-  dom.localVideo.classList.remove('hidden')
-  if (typeof bindCallVideoFullscreen === 'function') bindCallVideoFullscreen(dom.localVideo, 'you')
+  const hasRealVideo = stream.getVideoTracks().some(t => !(t as any).isDummy && t.readyState === 'live')
+  if (hasRealVideo) {
+    dom.localVideo.classList.remove('hidden')
+    if (typeof bindCallVideoFullscreen === 'function') bindCallVideoFullscreen(dom.localVideo, 'you')
+  }
 }
 
 /* ─── Compat stubs (referenced by other scripts) ───────────────────── */

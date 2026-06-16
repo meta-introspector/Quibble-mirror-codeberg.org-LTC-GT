@@ -143,14 +143,32 @@ function updateGlobalMediaButtons () {
     dom.btnToggleMicGlobal.setAttribute('aria-pressed', String(!micEnabled))
   }
   if (dom.btnToggleCameraGlobal) {
-    dom.btnToggleCameraGlobal.classList.toggle('text-quibble-red', !camEnabled)
-    dom.btnToggleCameraGlobal.classList.toggle('bg-quibble-active', !camEnabled)
+    const inCall = Boolean(state.activeCall)
+    // Hide camera button when not in a call (matches Discord — camera is call-specific)
+    dom.btnToggleCameraGlobal.classList.toggle('hidden', !inCall)
+    if (inCall) {
+      // Green when camera is on, red when disabled (like Discord's active/muted states)
+      dom.btnToggleCameraGlobal.classList.toggle('text-quibble-green', camEnabled)
+      dom.btnToggleCameraGlobal.classList.toggle('text-quibble-red', !camEnabled)
+      dom.btnToggleCameraGlobal.classList.toggle('bg-quibble-active', !camEnabled)
+    } else {
+      dom.btnToggleCameraGlobal.classList.remove('text-quibble-green', 'text-quibble-red', 'bg-quibble-active')
+    }
     dom.btnToggleCameraGlobal.title = camEnabled ? 'Disable Camera' : 'Enable Camera'
-    dom.btnToggleCameraGlobal.setAttribute('aria-pressed', String(!camEnabled))
+    dom.btnToggleCameraGlobal.setAttribute('aria-pressed', String(camEnabled))
   }
 
   dom.micDisabledSlash?.classList.toggle('hidden', micEnabled)
-  dom.cameraDisabledSlash?.classList.toggle('hidden', camEnabled)
+  // Only show camera slash when in a call and camera is off (not when not in a call)
+  dom.cameraDisabledSlash?.classList.toggle('hidden', !state.activeCall || camEnabled)
+
+  // Sync DM call stage controls
+  dom.callStageMicSlash?.classList.toggle('hidden', micEnabled)
+  dom.callStageCameraSlash?.classList.toggle('hidden', camEnabled)
+  dom.btnCallStageMic?.classList.toggle('text-[#da373c]', !micEnabled)
+  dom.btnCallStageCamera?.classList.toggle('text-[#da373c]', !camEnabled)
+  dom.btnCallStageCamera?.classList.toggle('text-quibble-green', camEnabled)
+
   refreshCallControlsMenu()
 }
 
@@ -192,7 +210,11 @@ async function toggleGlobalCamera () {
         const camTrack = await ensureLocalCameraTrack()
         if (camTrack) {
           await replaceVideoTrack(camTrack)
+          if (state.localCallStream) attachLocalStream(state.localCallStream)
         }
+      } else if (dom.localVideo) {
+        dom.localVideo.srcObject = null
+        dom.localVideo.classList.add('hidden')
       }
     } catch (err) {
       console.warn('Failed to update global camera track:', err)

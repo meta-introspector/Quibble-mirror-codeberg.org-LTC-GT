@@ -1,63 +1,23 @@
-function fitUserSettingsModal () {
-  const modal = dom.userSettingsModal
-  const scaleWrap = dom.userSettingsScaleWrap
-  const panel = dom.userSettingsPanel
-  if (!modal || !scaleWrap || !panel || modal.classList.contains('hidden')) return
-
-  scaleWrap.style.transform = 'none'
-  scaleWrap.style.height = 'auto'
-  panel.style.zoom = '1'
-
-  const modalStyles = window.getComputedStyle(modal)
-  const padLeft = parseFloat(modalStyles.paddingLeft || '0')
-  const padRight = parseFloat(modalStyles.paddingRight || '0')
-  const padTop = parseFloat(modalStyles.paddingTop || '0')
-  const padBottom = parseFloat(modalStyles.paddingBottom || '0')
-
-  const availableWidth = Math.max(1, modal.clientWidth - padLeft - padRight)
-  const availableHeight = Math.max(1, modal.clientHeight - padTop - padBottom)
-  const naturalWidth = Math.max(1, panel.offsetWidth)
-  const naturalHeight = Math.max(1, panel.scrollHeight)
-
-  const widthScale = availableWidth / naturalWidth
-  const heightScale = availableHeight / naturalHeight
-  const scale = Math.min(1, widthScale, heightScale)
-
-  if (typeof panel.style.zoom !== 'undefined') {
-    panel.style.zoom = String(scale)
-    return
-  }
-
-  scaleWrap.style.transform = `scale(${scale})`
-  scaleWrap.style.height = `${naturalHeight * scale}px`
-}
-
-function scheduleFitUserSettingsModal () {
-  window.requestAnimationFrame(() => {
-    window.requestAnimationFrame(() => {
-      fitUserSettingsModal()
-    })
-  })
-}
-
 function openUserSettings () {
   dom.userStatusMenu?.classList.add('hidden')
   hydrateSettingsModal()
   dom.userSettingsModal?.classList.remove('hidden')
-  scheduleFitUserSettingsModal()
   runP2PNetworkTest()
-  refreshMediaDevices().catch(() => {}).finally(() => {
-    scheduleFitUserSettingsModal()
-  })
+  refreshMediaDevices().catch(() => {})
 }
 
 function closeUserSettings () {
-  if (dom.userSettingsScaleWrap) {
-    dom.userSettingsScaleWrap.style.transform = 'none'
-    dom.userSettingsScaleWrap.style.height = 'auto'
-  }
-  if (dom.userSettingsPanel) dom.userSettingsPanel.style.zoom = '1'
   dom.userSettingsModal?.classList.add('hidden')
+}
+
+function openAboutFromSettings () {
+  dom.userSettingsModal?.classList.add('hidden')
+  dom.aboutModal?.classList.remove('hidden')
+}
+
+function closeAboutToSettings () {
+  dom.aboutModal?.classList.add('hidden')
+  dom.userSettingsModal?.classList.remove('hidden')
 }
 
 function renderStatusMenuSelection () {
@@ -167,7 +127,6 @@ function renderP2PNetworkStatus () {
     dom.btnRetestP2P.classList.toggle('cursor-not-allowed', testing)
     dom.btnRetestP2P.textContent = testing ? 'Testing…' : 'Refresh / Retest'
   }
-  scheduleFitUserSettingsModal()
 }
 
 function extractIceCandidateType (candidateLine: string | null | undefined): string {
@@ -356,10 +315,6 @@ window.addEventListener('resize', () => {
   positionStatusMenu()
 })
 
-window.addEventListener('resize', () => {
-  scheduleFitUserSettingsModal()
-})
-
 dom.btnToggleMicGlobal?.addEventListener('click', (event) => {
   event.stopPropagation()
   if (typeof toggleGlobalMicrophone === 'function') toggleGlobalMicrophone()
@@ -372,6 +327,8 @@ dom.btnToggleCameraGlobal?.addEventListener('click', (event) => {
 
 dom.btnCloseUserSettings?.addEventListener('click', closeUserSettings)
 dom.btnCancelUserSettings?.addEventListener('click', closeUserSettings)
+dom.btnOpenAbout?.addEventListener('click', openAboutFromSettings)
+dom.btnCloseAbout?.addEventListener('click', closeAboutToSettings)
 
 dom.btnSaveUserSettings?.addEventListener('click', async () => {
   const fullName = (dom.settingsFullName?.value || '').trim()

@@ -510,10 +510,19 @@ document.addEventListener('click', (e: MouseEvent) => {
   if (dom.userSettingsModal && e.target === dom.userSettingsModal) {
     dom.userSettingsModal.classList.add('hidden')
   }
+  if (dom.aboutModal && e.target === dom.aboutModal) {
+    dom.aboutModal.classList.add('hidden')
+    dom.userSettingsModal?.classList.remove('hidden')
+  }
 })
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (dom.aboutModal && !dom.aboutModal.classList.contains('hidden')) {
+      dom.aboutModal.classList.add('hidden')
+      dom.userSettingsModal?.classList.remove('hidden')
+      return
+    }
     dom.roomModal.classList.add('hidden')
     if (typeof closeInvitePanel === 'function') closeInvitePanel()
     dom.emojiPicker.classList.add('hidden')

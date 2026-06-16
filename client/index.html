@@ -1679,36 +1679,39 @@
 
     <div
       id="userSettingsModal"
-      class="fixed inset-0 z-50 flex items-start justify-center bg-quibble-overlay hidden overflow-hidden"
-      style="padding: 12vh 14vw 4vh"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-quibble-overlay p-4 sm:p-6 hidden"
     >
       <div
-        id="userSettingsScaleWrap"
-        class="w-full flex justify-center"
-        style="transform-origin: top center"
+        id="userSettingsPanel"
+        class="bg-quibble-modal rounded-lg shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden fade-in"
       >
         <div
-          id="userSettingsPanel"
-          class="bg-quibble-modal rounded-lg shadow-2xl w-full max-w-2xl overflow-hidden fade-in"
+          class="px-5 sm:px-6 py-4 border-b border-quibble-divider flex items-center justify-between shrink-0"
         >
-          <div
-            class="px-6 py-4 border-b border-quibble-divider flex items-center justify-between"
-          >
-            <h2 class="text-lg font-semibold">User Settings</h2>
+          <h2 class="text-lg font-semibold">User Settings</h2>
+          <div class="flex items-center gap-3">
+            <button
+              id="btnOpenAbout"
+              class="bg-quibble-blurple hover:bg-quibble-blurple-h text-white text-xs font-medium px-3 py-1.5 rounded transition-colors"
+            >
+              Authors
+            </button>
             <button
               id="btnCloseUserSettings"
-              class="text-quibble-text-s hover:text-white"
+              class="text-quibble-text-s hover:text-white text-lg leading-none"
             >
               ✕
             </button>
           </div>
+        </div>
 
-          <div class="p-6 space-y-4">
-            <p class="text-xs uppercase tracking-wide text-quibble-text-m">
+        <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
+          <div>
+            <p class="text-xs uppercase tracking-wide text-quibble-text-m mb-2">
               Network Test
             </p>
             <div
-              class="bg-quibble-serverbar rounded-md px-3 py-3.5 flex items-center justify-between gap-3"
+              class="bg-quibble-serverbar rounded-md px-3 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div class="min-w-0 flex-1">
                 <p
@@ -1720,14 +1723,6 @@
                 <p
                   id="settingsP2PExplain"
                   class="text-xs text-quibble-text-m mt-1 leading-snug"
-                  style="
-                    min-height: 2rem;
-                    display: -webkit-box;
-                    line-clamp: 2;
-                    -webkit-line-clamp: 2;
-                    -webkit-box-orient: vertical;
-                    overflow: hidden;
-                  "
                 >
                   We check whether your device can make direct peer-to-peer
                   links.
@@ -1735,42 +1730,48 @@
               </div>
               <button
                 id="btnRetestP2P"
-                class="bg-quibble-active hover:opacity-90 text-white text-xs px-3 py-2 rounded whitespace-nowrap min-w-[112px] text-center"
+                class="bg-quibble-active hover:opacity-90 text-white text-xs px-3 py-2 rounded whitespace-nowrap shrink-0 self-start sm:self-auto"
               >
                 Refresh / Retest
               </button>
             </div>
+          </div>
 
-            <div class="grid grid-cols-2 gap-6">
-              <div>
-                <h3 class="text-sm font-semibold mb-3">Profile</h3>
-                <div class="space-y-3">
+          <div class="columns-1 md:columns-2 gap-5">
+            <section class="break-inside-avoid mb-5">
+              <h3 class="text-sm font-semibold mb-3">Profile</h3>
+              <div class="space-y-3">
+                <div>
                   <label
-                    class="text-xs uppercase tracking-wide text-quibble-text-m"
+                    class="text-xs uppercase tracking-wide text-quibble-text-m block mb-1"
                     >Full Name</label
                   >
                   <input
                     id="settingsFullName"
-                    class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none"
+                    class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-quibble-blurple"
                   />
+                </div>
 
+                <div>
                   <label
-                    class="text-xs uppercase tracking-wide text-quibble-text-m"
+                    class="text-xs uppercase tracking-wide text-quibble-text-m block mb-1"
                     >Username (@)</label
                   >
                   <input
                     id="settingsUsername"
-                    class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none"
+                    class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-quibble-blurple"
                   />
+                </div>
 
+                <div>
                   <label
-                    class="text-xs uppercase tracking-wide text-quibble-text-m"
+                    class="text-xs uppercase tracking-wide text-quibble-text-m block mb-1"
                     >Profile Picture</label
                   >
                   <div class="flex items-center gap-3">
                     <div
                       id="settingsAvatarPreview"
-                      class="w-10 h-10 rounded-full bg-quibble-blurple flex items-center justify-center text-sm font-bold overflow-hidden"
+                      class="w-10 h-10 rounded-full bg-quibble-blurple flex items-center justify-center text-sm font-bold overflow-hidden shrink-0"
                     >
                       ?
                     </div>
@@ -1783,65 +1784,117 @@
                   </div>
                 </div>
               </div>
+            </section>
 
-              <div>
-                <h3 class="text-sm font-semibold mb-3">Audio / Video</h3>
-                <div class="space-y-3">
+            <section class="break-inside-avoid mb-5">
+              <h3 class="text-sm font-semibold mb-3">Sounds</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
                   <label
-                    class="text-xs uppercase tracking-wide text-quibble-text-m"
+                    class="text-xs uppercase tracking-wide text-quibble-text-m block mb-1"
+                    >Notification Tone</label
+                  >
+                  <select
+                    id="settingsNotificationTone"
+                    class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none"
+                  >
+                    <option value="ping">Ping</option>
+                    <option value="chime">Chime</option>
+                    <option value="knock">Knock</option>
+                  </select>
+                  <button
+                    id="btnPreviewNotificationTone"
+                    class="mt-2 bg-quibble-active hover:opacity-90 text-white text-xs px-3 py-2 rounded w-full"
+                  >
+                    Preview
+                  </button>
+                </div>
+                <div>
+                  <label
+                    class="text-xs uppercase tracking-wide text-quibble-text-m block mb-1"
+                    >Call Ringtone</label
+                  >
+                  <select
+                    id="settingsRingtone"
+                    class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none"
+                  >
+                    <option value="ring-classic">Classic</option>
+                    <option value="ring-soft">Soft</option>
+                    <option value="ring-bell">Bell</option>
+                  </select>
+                  <button
+                    id="btnPreviewRingtone"
+                    class="mt-2 bg-quibble-active hover:opacity-90 text-white text-xs px-3 py-2 rounded w-full"
+                  >
+                    Preview
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section class="break-inside-avoid mb-5">
+              <h3 class="text-sm font-semibold mb-3">Audio / Video</h3>
+              <div class="space-y-3">
+                <div>
+                  <label
+                    class="text-xs uppercase tracking-wide text-quibble-text-m block mb-1"
                     >Camera</label
                   >
                   <select
                     id="settingsCamera"
                     class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none"
                   ></select>
+                </div>
 
+                <div>
                   <label
-                    class="text-xs uppercase tracking-wide text-quibble-text-m"
+                    class="text-xs uppercase tracking-wide text-quibble-text-m block mb-1"
                     >Microphone</label
                   >
                   <select
                     id="settingsMic"
                     class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none"
                   ></select>
+                </div>
 
-                  <label
-                    class="flex items-center gap-2 text-sm text-quibble-text-s"
-                  >
-                    <input
-                      id="settingsNoiseCancel"
-                      type="checkbox"
-                      class="accent-quibble-blurple"
-                    />
-                    Noise cancellation
-                  </label>
+                <label
+                  class="flex items-center gap-2 text-sm text-quibble-text-s"
+                >
+                  <input
+                    id="settingsNoiseCancel"
+                    type="checkbox"
+                    class="accent-quibble-blurple"
+                  />
+                  Noise cancellation
+                </label>
 
-                  <label
-                    class="flex items-center gap-2 text-sm text-quibble-text-s"
-                  >
-                    <input
-                      id="settingsEnableHD"
-                      type="checkbox"
-                      class="accent-quibble-blurple"
-                      checked
-                    />
-                    Enable HD video
-                  </label>
+                <label
+                  class="flex items-center gap-2 text-sm text-quibble-text-s"
+                >
+                  <input
+                    id="settingsEnableHD"
+                    type="checkbox"
+                    class="accent-quibble-blurple"
+                    checked
+                  />
+                  Enable HD video
+                </label>
 
-                  <label
-                    class="flex items-center gap-2 text-sm text-quibble-text-s"
-                  >
-                    <input
-                      id="settingsRecordSelf"
-                      type="checkbox"
-                      class="accent-quibble-blurple"
-                      checked
-                    />
-                    Include self in call recordings
-                  </label>
+                <label
+                  class="flex items-center gap-2 text-sm text-quibble-text-s"
+                >
+                  <input
+                    id="settingsRecordSelf"
+                    type="checkbox"
+                    class="accent-quibble-blurple"
+                    checked
+                  />
+                  Include self in call recordings
+                </label>
 
+                <div>
                   <label
-                    class="text-xs uppercase tracking-wide text-quibble-text-m mt-2"
+                    class="text-xs uppercase tracking-wide text-quibble-text-m block mb-1"
                     >STUN Server</label
                   >
                   <select
@@ -1865,15 +1918,17 @@
                       id="settingsCustomStunUrl"
                       type="text"
                       placeholder="stun:your.server.com:3478"
-                      class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none mt-1"
+                      class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none mt-2"
                     />
                     <p class="text-[11px] text-quibble-text-m mt-1">
                       Enter a full STUN URI (e.g. stun:host:port)
                     </p>
                   </div>
+                </div>
 
+                <div>
                   <label
-                    class="text-xs uppercase tracking-wide text-quibble-text-m mt-3"
+                    class="text-xs uppercase tracking-wide text-quibble-text-m block mb-1"
                     >TURN Server (optional)</label
                   >
                   <input
@@ -1882,7 +1937,7 @@
                     placeholder="turn:your.server.com:3478"
                     class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none"
                   />
-                  <div class="grid grid-cols-2 gap-2 mt-1">
+                  <div class="grid grid-cols-2 gap-2 mt-2">
                     <input
                       id="settingsTurnUsername"
                       type="text"
@@ -1902,107 +1957,171 @@
                   </p>
                 </div>
               </div>
+            </section>
 
-              <div>
-                <h3 class="text-sm font-semibold mb-3">Notification Tones</h3>
-                <div class="space-y-3">
-                  <select
-                    id="settingsNotificationTone"
-                    class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none"
-                  >
-                    <option value="ping">Ping</option>
-                    <option value="chime">Chime</option>
-                    <option value="knock">Knock</option>
-                  </select>
+            <section class="break-inside-avoid mb-5">
+              <h3 class="text-sm font-semibold mb-3">Local Data</h3>
+              <div
+                class="rounded-md border border-quibble-divider bg-quibble-serverbar px-4 py-3"
+              >
+                <div class="mb-3">
+                  <p class="text-sm text-quibble-text">Seed phrase management</p>
+                  <p class="mt-1 text-xs text-quibble-text-m">
+                    Download your 24-word seed phrase for backup, upload one to
+                    restore this device identity, or delete local account data on
+                    this device.
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
                   <button
-                    id="btnPreviewNotificationTone"
-                    class="bg-quibble-active hover:opacity-90 text-white text-xs px-3 py-2 rounded"
+                    id="btnDownloadSeedPhrase"
+                    class="bg-quibble-active hover:opacity-90 text-white text-xs px-3 py-2 rounded whitespace-nowrap"
                   >
-                    Preview Notification
+                    Download Seed Phrase
+                  </button>
+                  <button
+                    id="btnUploadSeedPhrase"
+                    class="bg-quibble-blurple hover:bg-quibble-blurple-h text-white text-xs px-3 py-2 rounded whitespace-nowrap"
+                  >
+                    Upload Seed Phrase
+                  </button>
+                  <button
+                    id="btnResetLocalDB"
+                    class="bg-quibble-red hover:opacity-90 text-white text-xs px-3 py-2 rounded whitespace-nowrap"
+                  >
+                    Delete Local DB & Restart
                   </button>
                 </div>
               </div>
+              <input
+                id="seedPhraseUploadInput"
+                type="file"
+                accept=".txt,text/plain"
+                class="hidden"
+              />
+            </section>
+          </div>
+        </div>
 
-              <div>
-                <h3 class="text-sm font-semibold mb-3">Call Ringtones</h3>
-                <div class="space-y-3">
-                  <select
-                    id="settingsRingtone"
-                    class="w-full bg-quibble-serverbar rounded px-3 py-2 text-sm focus:outline-none"
-                  >
-                    <option value="ring-classic">Classic</option>
-                    <option value="ring-soft">Soft</option>
-                    <option value="ring-bell">Bell</option>
-                  </select>
-                  <button
-                    id="btnPreviewRingtone"
-                    class="bg-quibble-active hover:opacity-90 text-white text-xs px-3 py-2 rounded"
-                  >
-                    Preview Ringtone
-                  </button>
-                </div>
-              </div>
+        <div
+          class="px-5 sm:px-6 py-3 sm:py-4 bg-quibble-serverbar flex justify-end gap-2 shrink-0"
+        >
+          <button
+            id="btnCancelUserSettings"
+            class="text-sm text-quibble-text-s hover:text-white transition-colors px-3 py-2"
+          >
+            Cancel
+          </button>
+          <button
+            id="btnSaveUserSettings"
+            class="bg-quibble-blurple hover:bg-quibble-blurple-h text-white text-sm px-4 py-2 rounded"
+          >
+            Save Settings
+          </button>
+        </div>
+      </div>
+    </div>
 
-              <div class="col-span-2" style="grid-column: 1 / -1">
-                <h3 class="text-sm font-semibold mb-3">Local Data</h3>
-                <div
-                  class="rounded-md border border-quibble-divider bg-quibble-serverbar px-4 py-3"
-                >
-                  <div class="mb-3">
-                    <p class="text-sm text-quibble-text">
-                      Seed phrase management
-                    </p>
-                    <p class="mt-1 text-xs text-quibble-text-m">
-                      Download your 24-word seed phrase for backup, upload one
-                      to restore this device identity, or delete local account
-                      data on this device.
-                    </p>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <button
-                      id="btnDownloadSeedPhrase"
-                      class="bg-quibble-active hover:opacity-90 text-white text-xs px-3 py-2 rounded whitespace-nowrap"
-                    >
-                      Download Seed Phrase
-                    </button>
-                    <button
-                      id="btnUploadSeedPhrase"
-                      class="bg-quibble-blurple hover:bg-quibble-blurple-h text-white text-xs px-3 py-2 rounded whitespace-nowrap"
-                    >
-                      Upload Seed Phrase
-                    </button>
-                    <button
-                      id="btnResetLocalDB"
-                      class="bg-quibble-red hover:opacity-90 text-white text-xs px-3 py-2 rounded whitespace-nowrap"
-                    >
-                      Delete Local DB & Restart
-                    </button>
-                  </div>
-                </div>
-                <input
-                  id="seedPhraseUploadInput"
-                  type="file"
-                  accept=".txt,text/plain"
-                  class="hidden"
-                />
-              </div>
+    <div
+      id="aboutModal"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-quibble-overlay p-4 hidden"
+    >
+      <div
+        class="bg-quibble-modal rounded-lg shadow-2xl w-full max-w-sm max-h-[85vh] flex flex-col overflow-hidden fade-in"
+      >
+        <div
+          class="flex flex-col items-center text-center px-8 pt-8 pb-4 shrink-0"
+        >
+          <img
+            src="mascot_icon.webp"
+            alt="Quibble logo"
+            class="w-20 h-20 object-contain mb-4"
+          />
+          <h2 class="text-2xl font-bold">Quibble</h2>
+          <p class="text-sm text-quibble-text-s mt-1">
+            created by
+            <a
+              href="https://ltc.cc.gatech.edu"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-quibble-blurple hover:underline"
+              >Georgia Tech LibreTech Collective</a
+            >
+          </p>
+        </div>
+
+        <div
+          class="flex-1 overflow-y-auto px-8 pb-6 text-center space-y-5 border-t border-quibble-divider pt-5"
+        >
+          <div class="space-y-4">
+            <p class="text-[11px] uppercase tracking-wide text-quibble-text-m">
+              Authors
+            </p>
+            <div>
+              <p class="text-sm font-semibold text-quibble-text">
+                Kenneth (Alex) Jenkins
+              </p>
+              <p class="text-xs text-quibble-text-m">kjenkins60@gatech.edu</p>
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-quibble-text">
+                Isabel Aranguren
+              </p>
+              <p class="text-xs text-quibble-text-m">ilares6@gatech.edu</p>
             </div>
           </div>
 
-          <div class="px-6 py-4 bg-quibble-serverbar flex justify-end gap-2">
-            <button
-              id="btnCancelUserSettings"
-              class="text-sm text-quibble-text-s hover:text-white transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              id="btnSaveUserSettings"
-              class="bg-quibble-blurple hover:bg-quibble-blurple-h text-white text-sm px-3 py-2 rounded"
-            >
-              Save Settings
-            </button>
+          <div class="space-y-4 border-t border-quibble-divider pt-5">
+            <p class="text-[11px] uppercase tracking-wide text-quibble-text-m">
+              Special Thanks
+            </p>
+            <div>
+              <p class="text-sm font-semibold text-quibble-text">
+                Dr. Jeffrey Young &amp; Georgia Tech Open-Source Program Office
+              </p>
+              <a
+                href="https://ospo.cc.gatech.edu"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-xs text-quibble-blurple hover:underline"
+                >ospo.cc.gatech.edu</a
+              >
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-quibble-text">
+                Alex Praetorius &amp; Nina Breznik of the DAT Project
+              </p>
+              <a
+                href="https://dat-ecosystem.org/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-xs text-quibble-blurple hover:underline"
+                >dat-ecosystem.org</a
+              >
+            </div>
+            <div>
+              <p class="text-sm font-semibold text-quibble-text">
+                Apereo Foundation
+              </p>
+              <a
+                href="https://www.apereo.org/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-xs text-quibble-blurple hover:underline"
+                >apereo.org</a
+              >
+            </div>
           </div>
+        </div>
+        <div
+          class="px-6 py-4 bg-quibble-serverbar flex justify-center shrink-0"
+        >
+          <button
+            id="btnCloseAbout"
+            class="bg-quibble-blurple hover:bg-quibble-blurple-h text-white text-sm px-5 py-2 rounded transition-colors"
+          >
+            Close
+          </button>
         </div>
       </div>
     </div>

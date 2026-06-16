@@ -216,8 +216,10 @@ const dom = {
   btnCopyInvitePanel: $('#btnCopyInvitePanel'),
 
   userSettingsModal: $('#userSettingsModal'),
-  userSettingsScaleWrap: $('#userSettingsScaleWrap'),
   userSettingsPanel: $('#userSettingsPanel'),
+  btnOpenAbout: $('#btnOpenAbout'),
+  aboutModal: $('#aboutModal'),
+  btnCloseAbout: $('#btnCloseAbout'),
   btnCloseUserSettings: $('#btnCloseUserSettings'),
   btnCancelUserSettings: $('#btnCancelUserSettings'),
   btnSaveUserSettings: $('#btnSaveUserSettings'),

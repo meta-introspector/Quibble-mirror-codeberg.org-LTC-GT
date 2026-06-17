@@ -272,18 +272,37 @@ async function toggleCallRecording () {
 async function toggleCallScreenShare () {
   if (!state.activeCall || !state.localCallStream) return
 
+  const isVoice = state.activeCall.scope === 'voice'
+
   if (state.callScreenStream) {
     for (const track of state.callScreenStream.getTracks()) track.stop()
     state.callScreenStream = null
     const cameraEnabled = state.settings.cameraEnabled !== false
     const camTrack = cameraEnabled ? (await ensureLocalCameraTrack()) : null
     await replaceVideoTrack(camTrack)
-    if (camTrack) {
-      attachLocalStream(state.localCallStream)
-    } else if (dom.localVideo) {
-      dom.localVideo.srcObject = null
-      dom.localVideo.classList.add('hidden')
+
+    if (isVoice) {
+      if (typeof updateVoiceChannelStageVisibility === 'function') updateVoiceChannelStageVisibility()
+      send({
+        type: 'call-signal',
+        roomKey: state.activeRoom,
+        channelId: state.activeCall.channelId,
+        callId: state.activeCall.id,
+        signal: {
+          kind: 'camera-toggle',
+          peerId: getLocalPeerId(),
+          cameraActive: cameraEnabled && Boolean(state.voiceCallVideoActive)
+        }
+      })
+    } else {
+      if (camTrack) {
+        attachLocalStream(state.localCallStream)
+      } else if (dom.localVideo) {
+        dom.localVideo.srcObject = null
+        dom.localVideo.classList.add('hidden')
+      }
     }
+
     dom.btnCallScreenShare?.classList.remove('bg-quibble-blurple')
     refreshCallControlsMenu()
     return
@@ -296,9 +315,26 @@ async function toggleCallScreenShare () {
 
     state.callScreenStream = display
     await replaceVideoTrack(screenTrack)
-    dom.localVideo.srcObject = display
-    dom.localVideo.classList.remove('hidden')
-    bindCallVideoFullscreen(dom.localVideo, 'you')
+
+    if (isVoice) {
+      if (typeof updateVoiceChannelStageVisibility === 'function') updateVoiceChannelStageVisibility()
+      send({
+        type: 'call-signal',
+        roomKey: state.activeRoom,
+        channelId: state.activeCall.channelId,
+        callId: state.activeCall.id,
+        signal: {
+          kind: 'camera-toggle',
+          peerId: getLocalPeerId(),
+          cameraActive: true
+        }
+      })
+    } else {
+      dom.localVideo.srcObject = display
+      dom.localVideo.classList.remove('hidden')
+      bindCallVideoFullscreen(dom.localVideo, 'you')
+    }
+
     screenTrack.onended = () => {
       if (state.callScreenStream) toggleCallScreenShare().catch(() => {})
     }

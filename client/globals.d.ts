@@ -10,6 +10,7 @@ declare function getDefaultAvatar (name: string): string
 
 // Call management
 declare function joinCall (callId: string, mode: string, channelId: string, options?: any): Promise<any>
+declare function getLocalPeerId (): string | null
 
 // Media controls
 declare function toggleGlobalMicrophone (): void

@@ -13,13 +13,16 @@ function updateVoiceChannelStageVisibility () {
   if (!state.activeCall) return
   if (state.activeCall.scope !== 'voice') return
 
-  const localVideoActive = Boolean(
+  const screenActive = Boolean(state.callScreenStream)
+  const cameraVideoActive = Boolean(
     state.localCallStream &&
     state.localCallStream.getVideoTracks().some(t => !(t as any).isDummy && t.enabled && t.readyState === 'live')
   )
+  const localVideoActive = screenActive || cameraVideoActive
 
   if (typeof setVoiceTileVideo === 'function') {
-    setVoiceTileVideo('local', localVideoActive ? state.localCallStream : null)
+    const localStream = screenActive ? state.callScreenStream : (cameraVideoActive ? state.localCallStream : null)
+    setVoiceTileVideo('local', localStream)
 
     for (const peerId of state.peerConnections.keys()) {
       const cameraActive = state.remoteCameraStates?.get(peerId) || false

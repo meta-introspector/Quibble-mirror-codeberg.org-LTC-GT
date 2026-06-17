@@ -19,3 +19,28 @@ declare function updateGlobalMediaButtons (): void
 // DM call stage
 declare function showDmCallStage (): void
 declare function updateDmCallStageLayout (): void
+declare function monitorStreamVolume (stream: MediaStream, onVolume: (speaking: boolean) => void): { stop: () => void } | null
+
+// Voice channel stage
+declare function showVoiceChannelStage (): void
+declare function hideVoiceChannelStage (): void
+declare function showVoiceChannelPreview (channelId: string, participants: Array<{ key: string; name: string; avatar: string | null; isSelf: boolean }>): void
+declare function renderVoiceStageParticipants (): void
+declare function syncVoiceStageVisibility (): void
+declare function setVoiceTileVideo (peerId: string, stream: MediaStream | null): void
+
+// Call stage UI (app.calls.calling.ui.ts)
+declare function showCallStage (mode: string): void
+declare function hideCallStage (): void
+declare function showInlineVoiceCallControls (): void
+declare function updateVoiceChannelStageVisibility (): void
+declare function attachLocalStream (stream: MediaStream): void
+
+// Connection UI (app.bootstrap.connection.ui.ts)
+declare function showApp (): void
+declare function updateConnectionGate (): void
+declare function hydrateSetupModal (): void
+declare function showSetupModal (): void
+declare function closeUsernameConflictModal (): void
+declare function openUsernameConflictModal (roomKey: string, baseUsername: string, suggestions: string[]): void
+declare function applyUsernameConflictChoice (roomKey: string, candidate: string): void

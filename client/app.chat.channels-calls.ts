@@ -1,5 +1,3 @@
-
-
 function findActiveCallInChannel (channelId: string): { callId: string; mode: string } | null {
   if (!state.activeRoom || !channelId) return null
   const roomMsgs = state.messagesByRoom.get(state.activeRoom) || []
@@ -100,6 +98,11 @@ function renderChannelLists () {
       const prevChannel = state.activeTextChannelByRoom.get(currentRoom)
       if (prevChannel === channel.id) return
 
+      hideVoiceChannelStage()
+      dom.callStage?.classList.add('hidden')
+      dom.chatArea?.classList.remove('hidden')
+      dom.messageComposer?.classList.remove('hidden')
+
       state.activeTextChannelByRoom.set(currentRoom, channel.id)
       state.activeThreadRootId = null
       clearSearchResultsView()
@@ -164,13 +167,18 @@ function renderChannelLists () {
       if (!state.activeRoom) return
       state.activeVoiceChannelByRoom.set(state.activeRoom, channel.id)
       renderChannelLists()
+      dom.callStage?.classList.remove('hidden')
+      if (state.activeCall?.scope === 'voice' && state.activeCall.channelId === channel.id) {
+        showVoiceChannelStage()
+      } else {
+        showVoiceChannelPreview(channel.id, getVoiceChannelParticipants(channel.id))
+      }
     })
 
-    joinBtn?.addEventListener('click', async () => {
-      if (isConnectedHere) return
+    // Inline join (sidebar button) — stay in chat, show voice controls at bottom
+    const doJoinInline = async () => {
       if (!state.activeRoom) return
       state.activeVoiceChannelByRoom.set(state.activeRoom, channel.id)
-
       const active = findActiveCallInChannel(channel.id)
       if (active && typeof joinCall === 'function') {
         await joinCall(active.callId, active.mode, channel.id, { scope: 'voice', inlineChannelUi: true })
@@ -178,7 +186,27 @@ function renderChannelLists () {
         await startCall('voice', { inlineChannelUi: true })
       }
       renderChannelLists()
-    })
+    }
+
+    // Stage join (preview buttons) — show the connected voice stage after joining
+    const doJoinFromStage = async () => {
+      if (!state.activeRoom) return
+      state.activeVoiceChannelByRoom.set(state.activeRoom, channel.id)
+      const active = findActiveCallInChannel(channel.id)
+      if (active && typeof joinCall === 'function') {
+        await joinCall(active.callId, active.mode, channel.id, { scope: 'voice' })
+      } else {
+        await startCall('voice')
+      }
+      renderChannelLists()
+      showVoiceChannelStage()
+    }
+
+    joinBtn?.addEventListener('click', async () => { if (!isConnectedHere) await doJoinInline() })
+
+    // Use onclick (not addEventListener) to avoid listener pile-up on re-renders
+    if (dom.btnJoinVoiceEmpty) dom.btnJoinVoiceEmpty.onclick = doJoinFromStage
+    if (dom.btnJoinVoiceBar)   dom.btnJoinVoiceBar.onclick   = doJoinFromStage
 
     dom.voiceChannelList.appendChild(row)
   }

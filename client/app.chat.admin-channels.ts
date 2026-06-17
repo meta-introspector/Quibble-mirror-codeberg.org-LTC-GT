@@ -173,6 +173,7 @@ function updateHeaderActionVisibility () {
   }
 
   if (typeof refreshCallControlsMenu === 'function') refreshCallControlsMenu()
+  if (typeof syncVoiceStageVisibility === 'function') syncVoiceStageVisibility()
 }
 
 function hideSearchDropdown () {

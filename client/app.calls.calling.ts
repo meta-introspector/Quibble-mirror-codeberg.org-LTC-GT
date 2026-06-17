@@ -490,7 +490,8 @@ function onIncomingCallSignal (msg: ClientMessage, _roomKey: string) {
       state.remoteCameraStates.set(peerId, cameraActive)
       if (typeof renderRemoteVideos === 'function') {
         renderRemoteVideos()
-      } else if (typeof updateVoiceChannelStageVisibility === 'function') {
+      }
+      if (typeof updateVoiceChannelStageVisibility === 'function') {
         updateVoiceChannelStageVisibility()
       }
     }
@@ -559,144 +560,6 @@ async function endCall (notifyRemote: boolean) {
   ensureAutoCallBitrateLoop?.()
   hideCallStage()
   if (typeof renderChannelLists === 'function') renderChannelLists()
-}
-
-/* ─── UI helpers ───────────────────────────────────────────────────── */
-
-function showInlineVoiceCallControls () {
-  dom.callStage?.classList.add('hidden')
-  dom.btnEndCall?.classList.remove('hidden')
-  if (dom.callStatus) dom.callStatus.textContent = 'Voice call active'
-
-  dom.btnVoice.classList.add('text-quibble-green')
-  dom.btnVideoCall.classList.remove('text-quibble-green')
-  refreshCallControlsMenu()
-  updateHeaderActionVisibility?.()
-}
-
-function updateVoiceChannelStageVisibility () {
-  if (!state.activeCall) return
-
-  // For non-voice channel calls (e.g. DM video calls), the stage is always shown.
-  if (state.activeCall.scope !== 'voice') {
-    return
-  }
-
-  // Check if local camera is active
-  const localVideoActive = Boolean(
-    state.localCallStream &&
-    state.localCallStream.getVideoTracks().some(t => !(t as any).isDummy && t.enabled && t.readyState === 'live')
-  )
-
-  // Check if any remote video is active based on camera signal state
-  let remoteVideoActive = false
-  if (state.remoteCameraStates) {
-    for (const cameraActive of state.remoteCameraStates.values()) {
-      if (cameraActive) {
-        remoteVideoActive = true
-        break
-      }
-    }
-  }
-
-  const shouldShowStage = localVideoActive || remoteVideoActive
-  if (shouldShowStage) {
-    // Show the call stage
-    dom.callStage?.classList.remove('hidden')
-    if (dom.callStatus) {
-      dom.callStatus.textContent = 'Video call active'
-    }
-    dom.btnVideoCall?.classList.add('text-quibble-green')
-
-    // Update local video element visibility
-    if (dom.localVideo) {
-      if (localVideoActive) {
-        if (dom.localVideo.srcObject !== state.localCallStream) {
-          dom.localVideo.srcObject = state.localCallStream
-        }
-        dom.localVideo.classList.remove('hidden')
-        if (typeof bindCallVideoFullscreen === 'function') {
-          bindCallVideoFullscreen(dom.localVideo, 'you')
-        }
-      } else {
-        dom.localVideo.classList.add('hidden')
-      }
-    }
-  } else {
-    // Hide the call stage, keeping voice channel active
-    dom.callStage?.classList.add('hidden')
-    dom.btnVideoCall?.classList.remove('text-quibble-green')
-    if (dom.localVideo) {
-      dom.localVideo.classList.add('hidden')
-    }
-  }
-}
-
-function showCallStage (mode: string) {
-  const isDm = isActiveDmRoom()
-
-  if (isDm) {
-    showDmCallStage()
-  } else {
-    dom.callStage?.classList.add('flex-shrink-0', 'border-b', 'border-quibble-divider')
-    dom.callStage?.classList.remove('flex-1', 'min-h-0')
-
-    dom.dmCallHeader?.classList.add('hidden')
-    dom.dmCallControls?.classList.add('hidden')
-    dom.dmAvatarArea?.classList.add('hidden')
-    dom.channelVideoBar?.classList.remove('hidden')
-    dom.videoGrid?.classList.remove('hidden')
-  }
-
-  dom.callStage?.classList.remove('hidden')
-  dom.btnEndCall?.classList.remove('hidden')
-  dom.callStatus.textContent = mode[0].toUpperCase() + mode.slice(1) + ' call active'
-
-  dom.btnVoice.classList.add('text-quibble-green')
-  dom.btnVideoCall.classList.toggle('text-quibble-green', mode === 'video')
-  dom.btnCallScreenShare?.classList.toggle('bg-quibble-blurple', Boolean(state.callScreenStream))
-  refreshCallControlsMenu()
-  updateHeaderActionVisibility?.()
-}
-
-function hideCallStage () {
-  dom.callStage?.classList.add('flex-shrink-0', 'border-b', 'border-quibble-divider')
-  dom.callStage?.classList.remove('flex-1', 'min-h-0')
-  dom.chatHeader?.classList.remove('hidden')
-  if (isActiveDmRoom()) {
-    dom.dmArea?.classList.remove('hidden')
-    dom.messageComposer?.classList.remove('hidden')
-  }
-  stopSpeakingMonitoring()
-
-  dom.callStage?.classList.add('hidden')
-  dom.btnEndCall?.classList.add('hidden')
-
-  dom.btnVoice.classList.remove('text-quibble-green')
-  dom.btnVideoCall.classList.remove('text-quibble-green')
-  dom.callStage?.classList.remove('call-stage-expanded')
-  dom.callStage?.classList.remove('fixed', 'inset-0', 'z-40', 'bg-quibble-bg')
-  state.callTheater = false
-  state.callScreenStream = null
-
-  if (dom.localVideo) {
-    dom.localVideo.srcObject = null
-    dom.localVideo.classList.add('hidden')
-  }
-  if (dom.remoteVideos) dom.remoteVideos.innerHTML = ''
-  updateGlobalMediaButtons()
-  refreshCallControlsMenu()
-  updateHeaderActionVisibility?.()
-}
-
-function attachLocalStream (stream: MediaStream) {
-  if (!dom.localVideo) return
-  dom.localVideo.srcObject = stream
-  const hasRealVideo = stream.getVideoTracks().some(t => !(t as any).isDummy && t.readyState === 'live')
-  if (hasRealVideo) {
-    dom.localVideo.classList.remove('hidden')
-    if (typeof bindCallVideoFullscreen === 'function') bindCallVideoFullscreen(dom.localVideo, 'you')
-  }
 }
 
 /* ─── Compat stubs (referenced by other scripts) ───────────────────── */

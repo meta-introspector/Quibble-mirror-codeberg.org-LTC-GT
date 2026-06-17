@@ -1188,6 +1188,35 @@
           </div>
         </div>
 
+        <!-- Voice channel stage: participant grid -->
+        <div id="voiceChannelStage" class="hidden flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div class="flex items-center gap-2 px-4 py-3 border-b border-white/10 flex-shrink-0">
+            <svg class="w-4 h-4 text-quibble-text-m flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77 0-4.28-2.99-7.86-7-8.77z"/>
+            </svg>
+            <span id="voiceChannelName" class="text-white/90 text-sm font-semibold truncate"></span>
+            <span id="voiceConnectedBadge" class="hidden ml-auto text-quibble-green text-xs font-medium flex-shrink-0">● Connected</span>
+          </div>
+
+          <!-- Participant tile grid (shown when anyone is in the channel) -->
+          <div id="voiceParticipants" class="hidden flex-1 overflow-y-auto flex flex-wrap gap-4 p-6 content-start"></div>
+
+          <!-- Empty state (shown when no one is in the channel) -->
+          <div id="voiceEmptyState" class="hidden flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
+            <svg class="w-16 h-16 text-quibble-text-m opacity-30" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77 0-4.28-2.99-7.86-7-8.77z"/>
+            </svg>
+            <p class="text-quibble-text-m text-sm">No one is in this voice channel yet.<br>Start a call and invite others to join.</p>
+            <button id="btnJoinVoiceEmpty" class="mt-2 px-5 py-2 rounded-lg bg-quibble-green hover:opacity-90 transition-opacity text-white text-sm font-semibold">Join Voice</button>
+          </div>
+
+          <!-- Join bar (shown when others are in the channel but you haven't joined) -->
+          <div id="voiceJoinBar" class="hidden flex items-center justify-between px-4 py-3 border-t border-white/10 flex-shrink-0 bg-quibble-sidebar/60">
+            <span class="text-quibble-text-m text-xs">You are not in this channel</span>
+            <button id="btnJoinVoiceBar" class="px-4 py-1.5 rounded-lg bg-quibble-green hover:opacity-90 transition-opacity text-white text-xs font-semibold">Join Voice</button>
+          </div>
+        </div>
+
         <!-- DM voice: centered participant avatars (shown when no video) -->
         <div id="dmAvatarArea" class="hidden flex flex-1 items-center justify-center gap-5">
           <div id="dmCallSelfAvatarContainer" class="w-36 h-36 rounded-full overflow-hidden bg-quibble-active flex-shrink-0 flex items-center justify-center transition-all duration-300">

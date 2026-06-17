@@ -54,7 +54,14 @@
       }
     },
     "macOS": {
-      "minimumSystemVersion": "10.15"
+      "minimumSystemVersion": "10.15",
+      "entitlements": "./entitlements.plist",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Quibble needs microphone access for voice and video calls.",
+        "NSCameraUsageDescription": "Quibble needs camera access for video calls.",
+        "NSScreenCaptureUsageDescription": "Quibble needs screen recording permission to share your screen during calls.",
+        "NSLocalNetworkUsageDescription": "Quibble uses the local network to discover nearby peers for P2P connections."
+      }
     },
     "windows": {
       "nsis": {

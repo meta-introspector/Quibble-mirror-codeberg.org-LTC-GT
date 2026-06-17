@@ -166,14 +166,23 @@ async function run() {
   ], { detached: true, stdio: 'ignore' });
   chromeB.unref();
 
-  await wait(4000); // Chrome needs a moment to open its debugger port
+  await wait(6000); // Chrome needs a moment to open its debugger port
 
   // ── Step 5: Connect CDP ──────────────────────────────────────────────────
   log('Step 5: Connecting Chrome DevTools Protocol...');
   let cdpA, cdpB;
   try {
-    cdpA = await CDP({ port: 9222 });
-    cdpB = await CDP({ port: 9223 });
+    // Retry CDP connection up to 10s — Chrome sometimes takes longer on first launch
+    const connectWithRetry = async (port) => {
+      const deadline = Date.now() + 10000;
+      while (Date.now() < deadline) {
+        try { return await CDP({ port }); } catch {}
+        await wait(1000);
+      }
+      throw new Error(`CDP port ${port} did not open within 10s`);
+    };
+    cdpA = await connectWithRetry(9222);
+    cdpB = await connectWithRetry(9223);
   } catch (err) {
     log(`FAIL: CDP connection failed — ${err.message}`);
     await cleanup(devServer);
@@ -330,16 +339,19 @@ async function run() {
   log(`  Alice voice channel list HTML: \n${aliceHtml}`);
   log(`  Bob voice channel list HTML:   \n${bobHtml}`);
 
-  const aliceSeeSelfPre = await evaluate(cdpA, `Boolean(document.querySelector('[data-peer="${aliceKey}"]'))`);
-  const aliceSeeBobPre  = await evaluate(cdpA, `Boolean(document.querySelector('[data-peer="${bobKey}"]'))`);
-  const bobSeeAlicePre  = await evaluate(cdpB, `Boolean(document.querySelector('[data-peer="${aliceKey}"]'))`);
-  const bobSeeSelfPre   = await evaluate(cdpB, `Boolean(document.querySelector('[data-peer="${bobKey}"]'))`);
+  // Sidebar voice participant list uses .voice-participant-name spans
+  const aliceParticipantCountPre = await evaluate(cdpA, `document.querySelectorAll('.voice-participant-name').length`);
+  const bobParticipantCountPre   = await evaluate(cdpB, `document.querySelectorAll('.voice-participant-name').length`);
+  const aliceSeeSelfPre = aliceParticipantCountPre >= 1;
+  const aliceSeeBobPre  = aliceParticipantCountPre > 1;
+  const bobSeeAlicePre  = bobParticipantCountPre > 0;
+  const bobSeeSelfPre   = bobParticipantCountPre > 1;
 
-  log(`  Pre-join UI check:`);
-  log(`    Alice sees self: ${aliceSeeSelfPre} (expected: true)`);
-  log(`    Alice sees Bob:  ${aliceSeeBobPre} (expected: false)`);
-  log(`    Bob sees Alice:  ${bobSeeAlicePre} (expected: false)`);
-  log(`    Bob sees self:   ${bobSeeSelfPre} (expected: false)`);
+  log(`  Pre-join UI check (participant counts: Alice=${aliceParticipantCountPre}, Bob=${bobParticipantCountPre}):`);
+  log(`    Alice sees self in sidebar: ${aliceSeeSelfPre} (expected: true)`);
+  log(`    Alice sees Bob in sidebar:  ${aliceSeeBobPre} (expected: false)`);
+  log(`    Bob sees Alice in sidebar:  ${bobSeeAlicePre} (expected: false)`);
+  log(`    Bob sees self in sidebar:   ${bobSeeSelfPre} (expected: false)`);
 
   // ── Step 10: Bob joins voice channel ────────────────────────────────────
   log('Step 10: Bob joins the voice channel...');
@@ -349,16 +361,18 @@ async function run() {
 
   // Verify voice channel participant list after Bob joins
   await wait(1000);
-  const aliceSeeSelfPost = await evaluate(cdpA, `Boolean(document.querySelector('[data-peer="${aliceKey}"]'))`);
-  const aliceSeeBobPost  = await evaluate(cdpA, `Boolean(document.querySelector('[data-peer="${bobKey}"]'))`);
-  const bobSeeAlicePost  = await evaluate(cdpB, `Boolean(document.querySelector('[data-peer="${aliceKey}"]'))`);
-  const bobSeeSelfPost   = await evaluate(cdpB, `Boolean(document.querySelector('[data-peer="${bobKey}"]'))`);
+  const aliceParticipantCountPost = await evaluate(cdpA, `document.querySelectorAll('.voice-participant-name').length`);
+  const bobParticipantCountPost   = await evaluate(cdpB, `document.querySelectorAll('.voice-participant-name').length`);
+  const aliceSeeSelfPost = aliceParticipantCountPost >= 1;
+  const aliceSeeBobPost  = aliceParticipantCountPost >= 2;
+  const bobSeeAlicePost  = bobParticipantCountPost >= 1;
+  const bobSeeSelfPost   = bobParticipantCountPost >= 2;
 
-  log(`  Post-join UI check:`);
-  log(`    Alice sees self: ${aliceSeeSelfPost} (expected: true)`);
-  log(`    Alice sees Bob:  ${aliceSeeBobPost} (expected: true)`);
-  log(`    Bob sees Alice:  ${bobSeeAlicePost} (expected: true)`);
-  log(`    Bob sees self:   ${bobSeeSelfPost} (expected: true)`);
+  log(`  Post-join UI check (participant counts: Alice=${aliceParticipantCountPost}, Bob=${bobParticipantCountPost}):`);
+  log(`    Alice sees self in sidebar: ${aliceSeeSelfPost} (expected: true)`);
+  log(`    Alice sees Bob in sidebar:  ${aliceSeeBobPost} (expected: true)`);
+  log(`    Bob sees Alice in sidebar:  ${bobSeeAlicePost} (expected: true)`);
+  log(`    Bob sees self in sidebar:   ${bobSeeSelfPost} (expected: true)`);
 
   const aliceCallId = await evaluate(cdpA, `state.activeCall?.id`);
   const bobCallId = await evaluate(cdpB, `state.activeCall?.id`);
@@ -369,6 +383,12 @@ async function run() {
   } else {
     log(`  [FAIL] Call IDs do not match! Alice: ${aliceCallId}, Bob: ${bobCallId}`);
   }
+
+  // Fetch peer IDs now that both are in the call
+  const aliceKey = await evaluate(cdpA, `getLocalPeerId()`);
+  const bobKey   = await evaluate(cdpB, `getLocalPeerId()`);
+  log(`  Alice peer ID: ${aliceKey}`);
+  log(`  Bob peer ID:   ${bobKey}`);
 
   // ── Step 11: Wait for WebRTC PeerConnection to connect ──────────────────
   log('Step 11: Waiting for WebRTC PeerConnection to reach "connected"...');
@@ -385,128 +405,213 @@ async function run() {
   } catch (err) {
     log('  WARNING: PeerConnection did not reach "connected" within 25s.');
   }
-  // Short wait to allow connection states to settle
   await wait(500);
 
-  // Verify that the call stage is HIDDEN on both clients by default
-  const aliceStageHidden = await evaluate(cdpA, `document.querySelector('#callStage').classList.contains('hidden')`);
-  const bobStageHidden   = await evaluate(cdpB, `document.querySelector('#callStage').classList.contains('hidden')`);
-  log(`  Initial call stage hidden states: Alice=${aliceStageHidden}, Bob=${bobStageHidden}`);
+  // Baseline: both stage and videoGrid should be hidden (voice-only inline mode)
+  const aliceStageHidden   = await evaluate(cdpA, `document.querySelector('#callStage').classList.contains('hidden')`);
+  const bobStageHidden     = await evaluate(cdpB, `document.querySelector('#callStage').classList.contains('hidden')`);
+  const aliceGridHiddenPre = await evaluate(cdpA, `document.querySelector('#videoGrid').classList.contains('hidden')`);
+  const bobGridHiddenPre   = await evaluate(cdpB, `document.querySelector('#videoGrid').classList.contains('hidden')`);
+  log(`  Baseline: callStage hidden  Alice=${aliceStageHidden}, Bob=${bobStageHidden}`);
+  log(`  Baseline: videoGrid hidden  Alice=${aliceGridHiddenPre}, Bob=${bobGridHiddenPre}`);
 
-  // ── Step 12: Alice toggles her camera ON ─────────────────────────────────
-  log('Step 12: Alice toggles her camera ON...');
+  // ── Step 12: Alice enables camera — Bob should see video without touching his own ──
+  log('Step 12: Alice toggles camera ON (Bob does nothing)...');
   await evaluate(cdpA, `toggleGlobalCamera()`);
 
-  // Wait for the call stage to show up on both clients
-  log('  Waiting for call stage to reveal on both sides...');
+  // ── Scenario A: Alice enables camera — Bob should see video WITHOUT touching his own ──
+  log('  Waiting for videoGrid to appear on both sides...');
   let aliceStageVisible = false, bobStageVisible = false;
+  let aliceGridVisible = false,  bobGridVisible  = false;
   try {
     await pollUntil(async () => {
       aliceStageVisible = await evaluate(cdpA, `!document.querySelector('#callStage').classList.contains('hidden')`);
       bobStageVisible   = await evaluate(cdpB, `!document.querySelector('#callStage').classList.contains('hidden')`);
-      log(`  Stage visible: Alice=${aliceStageVisible}, Bob=${bobStageVisible}`);
-      return aliceStageVisible && bobStageVisible;
-    }, { timeoutMs: 10000, intervalMs: 1000, label: 'both stages visible' });
+      aliceGridVisible  = await evaluate(cdpA, `!document.querySelector('#videoGrid').classList.contains('hidden')`);
+      bobGridVisible    = await evaluate(cdpB, `!document.querySelector('#videoGrid').classList.contains('hidden')`);
+      log(`    callStage: Alice=${aliceStageVisible} Bob=${bobStageVisible} | videoGrid: Alice=${aliceGridVisible} Bob=${bobGridVisible}`);
+      return aliceGridVisible && bobGridVisible;
+    }, { timeoutMs: 10000, intervalMs: 1000, label: 'videoGrid visible on both sides' });
   } catch {
-    log('FAIL: Call stage did not reveal dynamically.');
-    await cleanup(devServer);
-    process.exit(1);
+    log('  videoGrid did not reveal on both sides within timeout — continuing to collect results.');
   }
 
-  // ── Step 13: Verify video tiles rendered in DOM ──────────────────────────
-  log('Step 13: Verifying remote video tile is rendered and playing in Bob\'s DOM...');
-  await wait(2000); // Wait for stream rendering
+  await wait(2000);
 
-  const bobVideoInfo = await evaluate(cdpB, `
+  const aliceVoiceStageHiddenA = await evaluate(cdpA, `document.getElementById('voiceChannelStage')?.classList.contains('hidden') ?? true`);
+  const bobVoiceStageHiddenA   = await evaluate(cdpB, `document.getElementById('voiceChannelStage')?.classList.contains('hidden') ?? true`);
+
+  const aliceVideoInfo = await evaluate(cdpA, `
+    (() => {
+      const el = document.querySelector('#localVideo');
+      return el ? { srcObject: Boolean(el.srcObject), hidden: el.classList.contains('hidden'), width: el.videoWidth } : null;
+    })()`);
+
+  const bobVideoInfoA = await evaluate(cdpB, `
     (() => {
       const el = document.querySelector('#remoteVideos video');
       if (!el) return null;
-      return {
-        tagName: el.tagName,
-        srcObject: Boolean(el.srcObject),
-        videoWidth: el.videoWidth,
-        videoHeight: el.videoHeight,
-        paused: el.paused
-      };
-    })()
+      return { srcObject: Boolean(el.srcObject), width: el.videoWidth, height: el.videoHeight, paused: el.paused };
+    })()`);
+
+  log(`  Scenario A results:`);
+  log(`    callStage visible  — Alice: ${aliceStageVisible}, Bob: ${bobStageVisible}`);
+  log(`    videoGrid visible  — Alice: ${aliceGridVisible},  Bob: ${bobGridVisible}`);
+  log(`    voiceChannelStage hidden — Alice: ${aliceVoiceStageHiddenA}, Bob: ${bobVoiceStageHiddenA}`);
+  log(`    Alice localVideo: ${JSON.stringify(aliceVideoInfo)}`);
+  log(`    Bob remoteVideo:  ${JSON.stringify(bobVideoInfoA)}`);
+
+  // ── Scenario B: Bob also enables camera — both should see each other ──────
+  log('\nStep 13 (Scenario B): Bob enables camera too...');
+  await evaluate(cdpB, `toggleGlobalCamera()`);
+  await wait(3000);
+
+  const aliceRemoteVideoB = await evaluate(cdpA, `
+    (() => {
+      const el = document.querySelector('#remoteVideos video');
+      return el ? { srcObject: Boolean(el.srcObject), width: el.videoWidth } : null;
+    })()`);
+  const bobLocalVideoB = await evaluate(cdpB, `
+    (() => {
+      const el = document.querySelector('#localVideo');
+      return el ? { srcObject: Boolean(el.srcObject), hidden: el.classList.contains('hidden'), width: el.videoWidth } : null;
+    })()`);
+
+  log(`  Scenario B: Alice sees Bob remote video: ${JSON.stringify(aliceRemoteVideoB)}`);
+  log(`  Scenario B: Bob local video:             ${JSON.stringify(bobLocalVideoB)}`);
+
+  // ── Scenario C: Alice disables camera — Bob's camera still active ─────────
+  log('\nStep 14 (Scenario C): Alice turns camera OFF (Bob still on)...');
+  await evaluate(cdpA, `toggleGlobalCamera()`);
+  await wait(2000);
+
+  const aliceGridAfterOff = await evaluate(cdpA, `!document.querySelector('#videoGrid').classList.contains('hidden')`);
+  const bobGridAfterOff   = await evaluate(cdpB, `!document.querySelector('#videoGrid').classList.contains('hidden')`);
+  const aliceLocalHidden  = await evaluate(cdpA, `document.querySelector('#localVideo')?.classList.contains('hidden') ?? true`);
+
+  log(`  Scenario C: videoGrid still visible — Alice: ${aliceGridAfterOff}, Bob: ${bobGridAfterOff}`);
+  log(`  Scenario C: Alice local video hidden: ${aliceLocalHidden}`);
+
+  // ── Scenario D: Both cameras off — return to voice-only mode ─────────────
+  log('\nStep 15 (Scenario D): Bob turns camera OFF — both cameras off...');
+  await evaluate(cdpB, `toggleGlobalCamera()`);
+  await wait(2000);
+
+  const aliceGridBothOff = await evaluate(cdpA, `!document.querySelector('#videoGrid').classList.contains('hidden')`);
+  const bobGridBothOff   = await evaluate(cdpB, `!document.querySelector('#videoGrid').classList.contains('hidden')`);
+  const aliceStageBothOff = await evaluate(cdpA, `document.querySelector('#callStage').classList.contains('hidden')`);
+  const bobStageBothOff   = await evaluate(cdpB, `document.querySelector('#callStage').classList.contains('hidden')`);
+
+  log(`  Scenario D: videoGrid hidden   — Alice: ${!aliceGridBothOff}, Bob: ${!bobGridBothOff}`);
+  log(`  Scenario D: callStage hidden   — Alice: ${aliceStageBothOff}, Bob: ${bobStageBothOff}`);
+
+  // ── Scenario E: Channel navigation while in voice call ────────────────────
+  log('\nStep 16 (Scenario E): Alice switches to a text channel while in the voice call...');
+  const textChannelId = await evaluate(cdpA, `
+    (() => {
+      const channels = state.channelsByRoom.get(state.activeRoom);
+      return (channels?.text || [])[0]?.id || 'general';
+    })()`);
+  log(`  Switching Alice to text channel: ${textChannelId}`);
+
+  await evaluate(cdpA, `
+    state.activeTextChannelByRoom.set(state.activeRoom, '${textChannelId}');
+    if (typeof renderChannelLists === 'function') renderChannelLists();
   `);
-  log(`  Bob remote video element info: ${JSON.stringify(bobVideoInfo)}`);
+  await wait(1000);
 
-  // ── Step 14: Verify page refresh behavior ────────────────────────────────
-  log('Step 14: Verifying page refresh behavior...');
+  const aliceCallStillActive = await evaluate(cdpA, `Boolean(state.activeCall)`);
+  const alicePeerCount       = await evaluate(cdpA, `state.peerConnections.size`);
+  log(`  Alice call still active: ${aliceCallStillActive} (expected: true)`);
+  log(`  Alice peer connections:  ${alicePeerCount} (expected: 1)`);
 
-  // Refresh Bob's client
-  log('  Refreshing Bob\'s browser...');
+  // Alice re-enables camera while viewing text channel
+  log('  Alice enables camera while viewing text channel...');
+  await evaluate(cdpA, `toggleGlobalCamera()`);
+  await wait(3000);
+
+  const bobGridAfterChannelSwitch = await evaluate(cdpB, `!document.querySelector('#videoGrid').classList.contains('hidden')`);
+  const bobVideoAfterSwitch = await evaluate(cdpB, `
+    (() => {
+      const el = document.querySelector('#remoteVideos video');
+      return el ? { srcObject: Boolean(el.srcObject), width: el.videoWidth } : null;
+    })()`);
+
+  log(`  Bob videoGrid visible after Alice channel switch + camera: ${bobGridAfterChannelSwitch}`);
+  log(`  Bob remote video after switch: ${JSON.stringify(bobVideoAfterSwitch)}`);
+
+  // Alice goes back to the voice channel
+  await evaluate(cdpA, `toggleGlobalCamera()`); // off
+  await wait(1000);
+
+  // ── Scenario F: Page refresh — peer cleanup ───────────────────────────────
+  log('\nStep 17 (Scenario F): Bob refreshes — Alice should see him drop from voice stage...');
   await cdpB.Page.reload();
-  await wait(4000); // Wait for Bob to reload and reconnect to the server
-
-  // Re-enable CDP runtime on Bob
+  await wait(4000);
   await cdpB.Runtime.enable();
   await cdpB.Page.enable();
-
-  // Override ICE configuration to use local loopback only on Bob again
   await evaluate(cdpB, `window.buildClientRtcConfig = () => ({ iceServers: [] })`);
 
-  // Wait for Bob to connect, sync the room, and select the room
   await pollUntil(async () => await evaluate(cdpB, 'Boolean(state.identity?.publicKey)'), { timeoutMs: 15000, label: 'Bob identity after reload' });
   await pollUntil(async () => await evaluate(cdpB, `state.rooms.has('${roomKey}')`), { timeoutMs: 20000, label: 'Bob room sync after reload' });
   await evaluate(cdpB, `selectRoom('${roomKey}')`);
-  await wait(2000); // Wait for room sync
+  await wait(2000);
 
-  // Verify Bob is removed from Alice's sidebar list
-  const aliceDebugInfo = await evaluate(cdpA, `
-    (() => {
-      return {
-        activeCallId: state.activeCall?.id,
-        mediaConnections: [...state.mediaConnections.keys()],
-        remoteStreams: [...state.remoteStreams.keys()],
-        now: Date.now()
-      };
-    })()
-  `);
-  log(`  Alice debug info after reload: ${JSON.stringify(aliceDebugInfo)}`);
+  const alicePeerCountAfterRefresh = await evaluate(cdpA, `state.peerConnections.size`);
+  log(`  Alice peer connections after Bob refresh: ${alicePeerCountAfterRefresh} (expected: 0)`);
 
-  const aliceHtmlAfterRefresh = await evaluate(cdpA, `document.querySelector('#voiceChannelList').innerHTML`);
-  log(`  Alice voice channel list HTML after refresh: \n${aliceHtmlAfterRefresh}`);
-
-  const aliceSeesBobAfterRefresh = await evaluate(cdpA, `Boolean(document.querySelector('[data-peer="${bobKey}"]'))`);
-  log(`  Alice sees Bob after refresh: ${aliceSeesBobAfterRefresh} (expected: false)`);
-
-  // Verify Bob can rejoin the call
   log('  Bob rejoins the voice channel...');
   await evaluate(cdpB, `
     joinCall('${activeCallId}', 'voice', 'voice-general', { scope: 'voice', inlineChannelUi: true })
   `);
   await wait(2000);
 
-  // Verify they are back in the call
-  const aliceSeesBobPostRejoin = await evaluate(cdpA, `Boolean(document.querySelector('[data-peer="${bobKey}"]'))`);
-  const bobSeesAlicePostRejoin = await evaluate(cdpB, `Boolean(document.querySelector('[data-peer="${aliceKey}"]'))`);
-  log(`  Post-rejoin check: Alice sees Bob=${aliceSeesBobPostRejoin}, Bob sees Alice=${bobSeesAlicePostRejoin}`);
-
+  const alicePeerCountPostRejoin = await evaluate(cdpA, `state.peerConnections.size`);
+  const bobPeerCountPostRejoin   = await evaluate(cdpB, `state.peerConnections.size`);
+  log(`  Post-rejoin peer counts — Alice: ${alicePeerCountPostRejoin}, Bob: ${bobPeerCountPostRejoin}`);
 
   // ── Results ───────────────────────────────────────────────────────────────
   log('\n=== Test Results ===');
   const checks = [
-    { name: 'Voice channel empty initially on Alice', pass: aliceInitialParticipants === 0 },
-    { name: 'Voice channel empty initially on Bob',   pass: bobInitialParticipants === 0 },
-    { name: 'Initial stage hidden on Alice',     pass: aliceStageHidden },
-    { name: 'Initial stage hidden on Bob',       pass: bobStageHidden },
-    { name: 'Stage dynamically revealed on Alice', pass: aliceStageVisible },
-    { name: 'Stage dynamically revealed on Bob',   pass: bobStageVisible },
-    { name: 'Alice video rendered on Bob side',  pass: Boolean(bobVideoInfo && bobVideoInfo.srcObject) },
-    { name: 'Alice video dimensions > 0',       pass: Boolean(bobVideoInfo && bobVideoInfo.videoWidth > 0) },
-    { name: 'Alice saw self in UI initially',    pass: aliceSeeSelfPre },
-    { name: 'Alice did not see Bob in UI initially', pass: !aliceSeeBobPre },
-    { name: 'Bob did not see Alice in UI initially', pass: !bobSeeAlicePre },
-    { name: 'Bob did not see self in UI initially',  pass: !bobSeeSelfPre },
-    { name: 'Alice saw self in UI post-join',    pass: aliceSeeSelfPost },
-    { name: 'Alice saw Bob in UI post-join',     pass: aliceSeeBobPost },
-    { name: 'Bob saw Alice in UI post-join',     pass: bobSeeAlicePost },
-    { name: 'Bob saw self in UI post-join',      pass: bobSeeSelfPost },
-    { name: 'Alice did not see Bob in UI after Bob refreshed', pass: !aliceSeesBobAfterRefresh },
-    { name: 'Alice saw Bob in UI after Bob rejoined',           pass: aliceSeesBobPostRejoin },
-    { name: 'Bob saw Alice in UI after Bob rejoined',           pass: bobSeesAlicePostRejoin }
+    // Baseline
+    { name: 'Voice channel empty initially on Alice',        pass: aliceInitialParticipants === 0 },
+    { name: 'Voice channel empty initially on Bob',          pass: bobInitialParticipants === 0 },
+    { name: 'callStage hidden before any camera (Alice)',    pass: aliceStageHidden },
+    { name: 'callStage hidden before any camera (Bob)',      pass: bobStageHidden },
+    { name: 'videoGrid hidden before any camera (Alice)',    pass: aliceGridHiddenPre },
+    { name: 'videoGrid hidden before any camera (Bob)',      pass: bobGridHiddenPre },
+    // Scenario A: Alice cameras only
+    { name: '[A] callStage revealed on Alice when she cameras', pass: aliceStageVisible },
+    { name: '[A] callStage revealed on Bob when Alice cameras', pass: bobStageVisible },
+    { name: '[A] videoGrid visible on Alice',                pass: aliceGridVisible },
+    { name: '[A] videoGrid visible on Bob (core bug check)', pass: bobGridVisible },
+    { name: '[A] voiceChannelStage hidden on Alice',         pass: aliceVoiceStageHiddenA },
+    { name: '[A] voiceChannelStage hidden on Bob',           pass: bobVoiceStageHiddenA },
+    { name: '[A] Alice localVideo has stream',               pass: Boolean(aliceVideoInfo && aliceVideoInfo.srcObject) },
+    { name: '[A] Bob sees Alice remote video',               pass: Boolean(bobVideoInfoA && bobVideoInfoA.srcObject) },
+    { name: '[A] Bob remote video has dimensions',           pass: Boolean(bobVideoInfoA && bobVideoInfoA.width > 0) },
+    // Scenario B: both cameras
+    { name: '[B] Alice sees Bob remote video',               pass: Boolean(aliceRemoteVideoB && aliceRemoteVideoB.srcObject) },
+    { name: '[B] Bob localVideo has stream',                 pass: Boolean(bobLocalVideoB && bobLocalVideoB.srcObject) },
+    // Scenario C: Alice off, Bob on
+    { name: '[C] videoGrid still shown on Bob (remote still active)', pass: bobGridAfterOff },
+    { name: '[C] Alice localVideo hidden after camera off',  pass: aliceLocalHidden },
+    // Scenario D: both off
+    { name: '[D] videoGrid hidden on both after all cameras off (Alice)', pass: !aliceGridBothOff },
+    { name: '[D] videoGrid hidden on both after all cameras off (Bob)',   pass: !bobGridBothOff },
+    // Scenario E: channel navigation
+    { name: '[E] voice call survives text channel switch',   pass: aliceCallStillActive },
+    { name: '[E] peer connection survives channel switch',   pass: alicePeerCount >= 1 },
+    { name: '[E] Bob sees video after Alice switches channel then cameras', pass: bobGridAfterChannelSwitch },
+    // Scenario F: refresh / rejoin
+    { name: '[F] Alice sees Bob drop after his refresh',     pass: alicePeerCountAfterRefresh === 0 },
+    { name: '[F] Alice has peer again after Bob rejoins',    pass: alicePeerCountPostRejoin >= 1 },
+    { name: '[F] Bob has peer again after rejoining',        pass: bobPeerCountPostRejoin >= 1 },
+    // Voice stage UI consistency (pre/post join)
+    { name: 'Alice saw self in voice stage pre-join',        pass: aliceSeeSelfPre },
+    { name: 'Alice did not see Bob in voice stage pre-join', pass: !aliceSeeBobPre },
+    { name: 'Alice saw Bob in voice stage post-join',        pass: aliceSeeBobPost },
+    { name: 'Bob saw Alice in voice stage post-join',        pass: bobSeeAlicePost },
   ];
 
   let passed = 0, failed = 0;

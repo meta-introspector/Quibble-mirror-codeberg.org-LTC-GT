@@ -1,5 +1,8 @@
 const UNICODE_EMOJIS = ['😀', '😂', '😍', '😎', '🤔', '😭', '🔥', '✅', '🎉', '🚀', '💯', '👀', '❤️', '👍', '👎', '🙏', '✨', '🎧', '🎤', '📎', '📁', '😅', '😴', '🤝']
 
+/**
+ * Single source of truth for all runtime UI and network state.
+ */
 const state: ClientState = {
   ws: null,
   identity: null,
@@ -12,10 +15,15 @@ const state: ClientState = {
   swarmWriters: {},
   membersVisible: true,
   messagesByRoom: new Map(),
+  /** Dedup guard, prevents the same message ID from being rendered twice. */
   seenIds: new Set(),
+  /** Highest sequence number seen per room, used to detect gaps during history load. */
   seenSeqByRoom: new Map(),
+  /** Opaque cursor returned by the server for paginated history fetches. */
   historyCursorByRoom: new Map(),
+  /** Prevents concurrent history requests for the same room. */
   historyLoadingByRoom: new Map(),
+  /** Debounce timers that delay history requests until scroll settles. */
   historyTimeoutByRoom: new Map(),
   roomEmojis: new Map(),
   roomAdmins: new Map(),
@@ -38,17 +46,27 @@ const state: ClientState = {
   activeCall: null, // { id, mode, roomKey, channelId }
   localCallStream: null,
   rtcIceServers: [],
-  peerConnections: new Map(), // peerKey → RTCPeerConnection (from PeerJS MediaConnection)
-  mediaConnections: new Map(), // peerKey → PeerJS MediaConnection
+  /** peerKey → RTCPeerConnection (via PeerJS MediaConnection) */
+  peerConnections: new Map(),
+  /** peerKey → PeerJS MediaConnection */
+  mediaConnections: new Map(),
+  /** The DHT peer instance used for WebRTC signaling over Hyperswarm. */
   dhtPeer: null,
-  remoteStreams: new Map(), // peerKey → MediaStream
+  /** peerKey → MediaStream received from that peer */
+  remoteStreams: new Map(),
   callTheater: false,
+  /** Screen capture stream; kept separate from localCallStream so camera can be restored on stop. */
   callScreenStream: null,
+  /**
+   * Whether the local user has enabled their camera inside a voice channel.
+   */
   voiceCallVideoActive: false,
+  /** peerId → boolean; updated via camera-toggle signals to drive voice tile video display. */
   remoteCameraStates: new Map(),
   callRecording: {
     active: false,
     recorder: null,
+    /** Combined canvas video + mixed audio destination, fed into MediaRecorder. */
     mixedStream: null,
     chunks: [],
     mimeType: '',
@@ -62,7 +80,8 @@ const state: ClientState = {
     includeSelf: true,
     startedAt: 0
   },
-  sessionCallEventsByRoom: new Map(), // roomKey -> [{ id, msg }]
+  /** roomKey -> [{ id, msg }] — call join/leave events shown in the call event feed. */
+  sessionCallEventsByRoom: new Map(),
 
   settings: {
     cameraId: '',
@@ -106,11 +125,22 @@ const state: ClientState = {
     roomDiscoveryReady: false,
     pendingRoomHistory: new Set(),
     loadedRoomHistory: new Set(),
+    /**
+     * Incremented on each WebSocket reconnect. Async operations (history fetches,
+     * timers) capture this value at start and bail out if it has changed by the
+     * time they resolve, preventing stale callbacks from a previous session from
+     * mutating state.
+     */
     sessionToken: 0,
     profilePromptShown: false
   }
 }
 
+/**
+ * Loose supertype that covers every element variant used through `dom`.
+ * HTMLElement alone does not expose value/files/srcObject without narrowing
+ * to a specific element subtype.
+ *  */
 interface DomRef extends HTMLElement {
   value: string
   checked: boolean
@@ -133,9 +163,43 @@ interface DomRef extends HTMLElement {
 }
 type DomRefs = Record<string, DomRef>
 
+/**
+ * Shorthand for `document.querySelector`. Used only at startup to populate `dom`.
+ * @param sel - CSS selector
+ */
 const $ = (sel: string): Element | null => document.querySelector(sel)
 
+/**
+ * Remove the `hidden` class from an element.
+ * @param el - Target element, or null/undefined (no-op).
+ */
+const show = (el: Element | null | undefined) => el?.classList.remove('hidden')
+
+/**
+ * Add the `hidden` class to an element.
+ * @param el - Target element, or null/undefined (no-op).
+ */
+const hide = (el: Element | null | undefined) => el?.classList.add('hidden')
+
+/**
+ * Conditionally show or hide an element based on a boolean.
+ * @param el      - Target element, or null/undefined (no-op).
+ * @param visible - `true` removes `hidden`; `false` adds it.
+ */
+const toggle = (el: Element | null | undefined, visible: boolean) =>
+  el?.classList.toggle('hidden', !visible)
+
+/**
+ * Cached references to every static DOM element in index.html.
+ * Queried once at startup so the rest of the codebase never calls
+ * `getElementById` or `querySelector` for elements with fixed IDs.
+ *
+ * Add new entries here when adding elements to index.html.
+ * Dynamic elements (voice tiles, message rows) are queried inline via
+ * `document.querySelector('[data-*]')` since they are created at runtime.
+ */
 const dom = {
+  // ── Boot / connection gate ───────────────────────────────────────────────
   app: $('#app'),
   connectionGate: $('#connectionGate'),
   connectionGateTitle: $('#connectionGateTitle'),
@@ -154,6 +218,7 @@ const dom = {
   btnSeedBackupCopy: $('#btnSeedBackupCopy'),
   btnSeedBackupContinue: $('#btnSeedBackupContinue'),
 
+  // ── Room modal ───────────────────────────────────────────────────────────
   roomModal: $('#roomModal'),
   roomModalStepPick: $('#roomModalStepPick'),
   roomModalStepCreate: $('#roomModalStepCreate'),
@@ -172,6 +237,7 @@ const dom = {
   createRoomIconInput: $('#createRoomIconInput'),
   btnCloseRoomModal: $('#btnCloseRoomModal'),
 
+  // ── Generic app dialog ───────────────────────────────────────────────────
   appDialogModal: $('#appDialogModal'),
   appDialogTitle: $('#appDialogTitle'),
   appDialogMessage: $('#appDialogMessage'),
@@ -180,6 +246,7 @@ const dom = {
   appDialogCancel: $('#appDialogCancel'),
   appDialogConfirm: $('#appDialogConfirm'),
 
+  // ── Sidebar — server / channel lists ────────────────────────────────────
   serverList: $('#serverList'),
   roomTitle: $('#roomTitle'),
   channelSearch: $('#channelSearch'),
@@ -200,6 +267,7 @@ const dom = {
   btnAddVoiceChannel: $('#btnAddVoiceChannel'),
   noRoomSelected: $('#noRoomSelected'),
 
+  // ── Sidebar — user identity / status ────────────────────────────────────
   userAvatar: $('#userAvatar'),
   userStatusDot: $('#userStatusDot'),
   userStatusMenu: $('#userStatusMenu'),
@@ -223,6 +291,7 @@ const dom = {
   invitePanelLink: $('#invitePanelLink'),
   btnCopyInvitePanel: $('#btnCopyInvitePanel'),
 
+  // ── User settings modal ──────────────────────────────────────────────────
   userSettingsModal: $('#userSettingsModal'),
   userSettingsPanel: $('#userSettingsPanel'),
   btnOpenAbout: $('#btnOpenAbout'),
@@ -252,6 +321,7 @@ const dom = {
   seedPhraseUploadInput: $('#seedPhraseUploadInput'),
   btnResetLocalDB: $('#btnResetLocalDB'),
 
+  // ── Main content area ────────────────────────────────────────────────────
   welcomeState: $('#welcomeState'),
   chatArea: $('#chatArea'),
   dmArea: $('#dmArea'),
@@ -289,14 +359,20 @@ const dom = {
   securityConn: $('#securityConn'),
   securityEncrypt: $('#securityEncrypt'),
 
+  // ── Members sidebar ──────────────────────────────────────────────────────
   membersSidebar: $('#membersSidebar'),
   btnToggleMembers: $('#btnToggleMembers'),
+  iconMembersOn:   $('#iconMembersOn'),
+  iconMembersOff:  $('#iconMembersOff'),
   memberListActive: $('#memberListActive'),
   memberListAway: $('#memberListAway'),
   onlineActiveCount: $('#onlineActiveCount'),
   onlineAwayCount: $('#onlineAwayCount'),
   btnHome: $('#btnHome'),
+  btnMobileChannels:    $('#btnMobileChannels'),
+  mobileDrawerBackdrop: $('#mobileDrawerBackdrop'),
 
+  // ── Message composer ─────────────────────────────────────────────────────
   btnAttachFile: $('#btnAttachFile'),
   fileInput: $('#fileInput'),
   messageComposer: $('#messageComposer'),
@@ -305,6 +381,7 @@ const dom = {
   emojiGrid: $('#emojiGrid'),
   customEmojiGrid: $('#customEmojiGrid'),
 
+  // ── Admin / moderation modal ─────────────────────────────────────────────
   btnAdmin: $('#btnAdmin'),
   adminModal: $('#adminModal'),
   btnCloseAdminModal: $('#btnCloseAdminModal'),
@@ -332,12 +409,14 @@ const dom = {
   btnUnbanUser: $('#btnUnbanUser'),
   adminBanList: $('#adminBanList'),
 
+  // ── Friends panel ────────────────────────────────────────────────────────
   friendRequestCount: $('#friendRequestCount'),
   friendRequestList: $('#friendRequestList'),
   friendList: $('#friendList'),
   btnCopyFriendLink: $('#btnCopyFriendLink'),
   btnPasteFriendLink: $('#btnPasteFriendLink'),
 
+  // ── Username conflict modal ──────────────────────────────────────────────
   usernameConflictModal: $('#usernameConflictModal'),
   usernameConflictText: $('#usernameConflictText'),
   usernameConflictSuggestions: $('#usernameConflictSuggestions'),
@@ -345,6 +424,7 @@ const dom = {
   btnUsernameConflictApply: $('#btnUsernameConflictApply'),
   usernameConflictError: $('#usernameConflictError'),
 
+  // ── Call stage — shared controls ─────────────────────────────────────────
   btnVoice: $('#btnVoice'),
   btnVideoCall: $('#btnVideoCall'),
   btnEndCall: $('#btnEndCall'),
@@ -365,7 +445,18 @@ const dom = {
   btnCallFullscreen: $('#btnCallFullscreen'),
   localVideo: $('#localVideo'),
   remoteVideos: $('#remoteVideos'),
+
+  // ── Call stage — DM call layout ──────────────────────────────────────────
   dmCallHeader: $('#dmCallHeader'),
+  dmCallPeerName:            $('#dmCallPeerName'),
+  dmCallPeerAvatar:          $('#dmCallPeerAvatar'),
+  dmCallPeerInitial:         $('#dmCallPeerInitial'),
+  dmCallPeerAvatarLg:        $('#dmCallPeerAvatarLg'),
+  dmCallPeerInitialLg:       $('#dmCallPeerInitialLg'),
+  dmCallSelfAvatarLg:        $('#dmCallSelfAvatarLg'),
+  dmCallSelfInitialLg:       $('#dmCallSelfInitialLg'),
+  dmCallSelfAvatarContainer: $('#dmCallSelfAvatarContainer'),
+  dmCallRemoteAvatarContainer: $('#dmCallRemoteAvatarContainer'),
   channelVideoBar: $('#channelVideoBar'),
   dmAvatarArea: $('#dmAvatarArea'),
   videoGrid: $('#videoGrid'),
@@ -376,6 +467,8 @@ const dom = {
   btnCallStageCamera: $('#btnCallStageCamera'),
   btnCallStageScreen: $('#btnCallStageScreen'),
   btnCallStageEnd: $('#btnCallStageEnd'),
+
+  // ── Settings — network / STUN / TURN ────────────────────────────────────
   settingsStunPreset: $('#settingsStunPreset'),
   settingsCustomStunUrl: $('#settingsCustomStunUrl'),
   settingsCustomStunWrap: $('#settingsCustomStunWrap'),

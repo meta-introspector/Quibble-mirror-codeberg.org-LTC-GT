@@ -71,8 +71,7 @@ function startSpeakingMonitoring() {
   const localStream = state.localCallStream;
   if (localStream) {
     const monitor = monitorStreamVolume(localStream, (speaking) => {
-      const el = document.getElementById("dmCallSelfAvatarContainer");
-      if (el) el.classList.toggle("speaking", speaking);
+      dom.dmCallSelfAvatarContainer?.classList.toggle('speaking', speaking)
     });
     if (monitor) activeSpeakerIntervals.local = monitor;
   }
@@ -83,8 +82,7 @@ function startSpeakingMonitoring() {
     : null;
   if (remoteStream) {
     const monitor = monitorStreamVolume(remoteStream, (speaking) => {
-      const el = document.getElementById("dmCallRemoteAvatarContainer");
-      if (el) el.classList.toggle("speaking", speaking);
+      dom.dmCallRemoteAvatarContainer?.classList.toggle('speaking', speaking)
     });
     if (monitor) activeSpeakerIntervals.remote = monitor;
   }
@@ -141,26 +139,25 @@ function updateDmCallStageLayout() {
 function showDmCallStage () {
   dom.callStage?.classList.add('flex-1', 'min-h-0')
   dom.callStage?.classList.remove('flex-shrink-0', 'border-b', 'border-quibble-divider')
-  dom.chatHeader?.classList.add('hidden')
-  dom.dmArea?.classList.add('hidden')
-  dom.messageComposer?.classList.add('hidden')
+  hide(dom.chatHeader)
+  hide(dom.dmArea)
+  hide(dom.messageComposer)
 
   const friend = getActiveDmRoomFriend()
   const displayName = friend ? (friend.name || friend.key.slice(0, 8)) : 'Someone'
   const friendAvatar = getRemoteDmAvatar()
 
-  const peerNameEl = document.getElementById('dmCallPeerName')
-  if (peerNameEl) peerNameEl.textContent = displayName
+  if (dom.dmCallPeerName) dom.dmCallPeerName.textContent = displayName
 
-  setAvatarEl(document.getElementById('dmCallPeerAvatar'), document.getElementById('dmCallPeerInitial'), displayName, friendAvatar)
-  setAvatarEl(document.getElementById('dmCallPeerAvatarLg'), document.getElementById('dmCallPeerInitialLg'), displayName, friendAvatar)
+  setAvatarEl(dom.dmCallPeerAvatar, dom.dmCallPeerInitial, displayName, friendAvatar)
+  setAvatarEl(dom.dmCallPeerAvatarLg, dom.dmCallPeerInitialLg, displayName, friendAvatar)
 
   const selfName = state.profile.fullName || state.profile.username || 'You'
-  setAvatarEl(document.getElementById('dmCallSelfAvatarLg'), document.getElementById('dmCallSelfInitialLg'), selfName, state.profile.avatar || null)
+  setAvatarEl(dom.dmCallSelfAvatarLg, dom.dmCallSelfInitialLg, selfName, state.profile.avatar || null)
 
-  dom.dmCallHeader?.classList.remove('hidden')
-  dom.dmCallControls?.classList.remove('hidden')
-  dom.channelVideoBar?.classList.add('hidden')
+  show(dom.dmCallHeader)
+  show(dom.dmCallControls)
+  hide(dom.channelVideoBar)
 
   state.settings.cameraEnabled = Boolean(
     state.localCallStream?.getVideoTracks().some(t => !(t as any).isDummy && t.readyState === 'live')

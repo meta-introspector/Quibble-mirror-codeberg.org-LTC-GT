@@ -55,7 +55,7 @@ function toggleStatusMenu (forceOpen?: boolean) {
   if (!dom.userStatusMenu) return
   const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : dom.userStatusMenu.classList.contains('hidden')
   if (shouldOpen) positionStatusMenu()
-  dom.userStatusMenu.classList.toggle('hidden', !shouldOpen)
+  toggle(dom.userStatusMenu, shouldOpen)
   if (shouldOpen) renderStatusMenuSelection()
 }
 
@@ -271,7 +271,7 @@ async function refreshMediaDevices () {
 
 function toggleCustomStunVisibility (preset: string) {
   if (!dom.settingsCustomStunWrap) return
-  dom.settingsCustomStunWrap.classList.toggle('hidden', preset !== 'custom')
+  toggle(dom.settingsCustomStunWrap, preset === 'custom')
 }
 
 dom.settingsStunPreset?.addEventListener('change', () => {
@@ -508,10 +508,10 @@ function renderCreateRoomDraft () {
 
 function showRoomModalStep (step: 'pick' | 'create') {
   const creating = step === 'create'
-  dom.roomModalStepPick?.classList.toggle('hidden', creating)
-  dom.roomModalFooterPick?.classList.toggle('hidden', creating)
-  dom.roomModalStepCreate?.classList.toggle('hidden', !creating)
-  dom.roomModalFooterCreate?.classList.toggle('hidden', !creating)
+  toggle(dom.roomModalStepPick, !creating)
+  toggle(dom.roomModalFooterPick, !creating)
+  toggle(dom.roomModalStepCreate, creating)
+  toggle(dom.roomModalFooterCreate, creating)
 }
 
 function openRoomModal () {

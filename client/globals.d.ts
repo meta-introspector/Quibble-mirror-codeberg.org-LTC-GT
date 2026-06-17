@@ -7,6 +7,18 @@ declare function send (msg: any): void
 declare function isActiveDmRoom (): boolean
 declare function getActiveDmRoomFriend (): { key: string; name: string } | null
 declare function getDefaultAvatar (name: string): string
+declare function pickDefaultRoomEmoji (seed?: string): string
+declare function addRoom (keyHex: string, link: string, opts?: { writable?: boolean; type?: 'room' | 'dm' }): void
+declare function removeRoomLocal (roomKey: string, opts?: { navigateHome?: boolean }): void
+declare function handleRoomDisband (roomKey: string, msg: ClientMessage): void
+declare function selectRoom (keyHex: string): void
+declare function renderServerList (): void
+declare function markUnread (roomKey: string): void
+
+// Message rendering
+declare function updateMessageEl (msgId: string): void
+declare function renderEmojiPicker (): void
+declare function rebuildRoomEmojiMap (roomKey: string): void
 
 // Call management
 declare function joinCall (callId: string, mode: string, channelId: string, options?: any): Promise<any>

@@ -61,14 +61,14 @@ function pumpAppDialogQueue () {
 
   if (dom.appDialogTitle) dom.appDialogTitle.textContent = title
   if (dom.appDialogMessage) dom.appDialogMessage.textContent = message
-  dom.appDialogInputWrap?.classList.toggle('hidden', !showInput)
+  toggle(dom.appDialogInputWrap, showInput)
 
   if (dom.appDialogInput) {
     dom.appDialogInput.value = showInput ? String(activeAppDialog.defaultValue || '') : ''
     dom.appDialogInput.placeholder = String(activeAppDialog.placeholder || '')
   }
 
-  dom.appDialogCancel?.classList.toggle('hidden', !showCancel)
+  toggle(dom.appDialogCancel, showCancel)
   if (dom.appDialogCancel) dom.appDialogCancel.textContent = String(activeAppDialog.cancelText || 'Cancel')
   if (dom.appDialogConfirm) dom.appDialogConfirm.textContent = String(activeAppDialog.confirmText || 'OK')
 

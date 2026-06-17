@@ -57,15 +57,15 @@ function showCallStage (mode: string) {
 function hideCallStage () {
   dom.callStage?.classList.add('flex-shrink-0', 'border-b', 'border-quibble-divider')
   dom.callStage?.classList.remove('flex-1', 'min-h-0')
-  dom.chatHeader?.classList.remove('hidden')
+  show(dom.chatHeader)
   if (isActiveDmRoom()) {
-    dom.dmArea?.classList.remove('hidden')
-    dom.messageComposer?.classList.remove('hidden')
+    show(dom.dmArea)
+    show(dom.messageComposer)
   }
   stopSpeakingMonitoring()
 
-  dom.callStage?.classList.add('hidden')
-  dom.btnEndCall?.classList.add('hidden')
+  hide(dom.callStage)
+  hide(dom.btnEndCall)
 
   dom.btnVoice.classList.remove('text-quibble-green')
   dom.btnVideoCall.classList.remove('text-quibble-green')
@@ -76,7 +76,7 @@ function hideCallStage () {
 
   if (dom.localVideo) {
     dom.localVideo.srcObject = null
-    dom.localVideo.classList.add('hidden')
+    hide(dom.localVideo)
   }
   if (dom.remoteVideos) dom.remoteVideos.innerHTML = ''
   updateGlobalMediaButtons()

@@ -118,7 +118,7 @@ function isCurrentUserAdmin () {
 
 function updateAdminControls () {
   const isAdmin = isCurrentUserAdmin()
-  dom.btnAdmin?.classList.toggle('hidden', !isAdmin)
+  toggle(dom.btnAdmin, isAdmin)
   updateHeaderActionVisibility()
 }
 
@@ -142,26 +142,26 @@ function updateHeaderActionVisibility () {
         ? 'Search messages'
         : 'Search all messages'
   }
-  dom.btnChannelSearchSubmit?.classList.toggle('hidden', false)
+  show(dom.btnChannelSearchSubmit)
 
-  dom.btnVoice?.classList.toggle('hidden', !canCallFromHeader || hasLiveCall)
-  dom.btnVideoCall?.classList.toggle('hidden', !canCallFromHeader || hasLiveCall)
-  dom.btnCallControls?.classList.toggle('hidden', !hasLiveCall)
-  dom.btnCallControls?.parentElement?.classList.toggle('hidden', !hasLiveCall)
-  dom.btnEndCall?.classList.toggle('hidden', !hasLiveCall)
+  toggle(dom.btnVoice, canCallFromHeader && !hasLiveCall)
+  toggle(dom.btnVideoCall, canCallFromHeader && !hasLiveCall)
+  toggle(dom.btnCallControls, hasLiveCall)
+  toggle(dom.btnCallControls?.parentElement, hasLiveCall)
+  toggle(dom.btnEndCall, hasLiveCall)
 
   const showMembersToggle = inRoom && (!inDm || hasLiveCall)
-  dom.btnToggleMembers?.classList.toggle('hidden', !showMembersToggle)
+  toggle(dom.btnToggleMembers, showMembersToggle)
   if (!showMembersToggle) updateMembersToggleButton?.(false)
   else updateMembersToggleButton?.(state.membersVisible)
 
   const showHeaderUserCog = inDm
   const showHeaderAdminCog = inRoom && !inDm && isAdmin
-  dom.btnUserSettings?.classList.toggle('hidden', !showHeaderUserCog)
-  dom.btnAdmin?.classList.toggle('hidden', !showHeaderAdminCog)
-  dom.btnLeaveRoom?.classList.toggle('hidden', !(inRoom && !inDm && !isAdmin))
+  toggle(dom.btnUserSettings, showHeaderUserCog)
+  toggle(dom.btnAdmin, showHeaderAdminCog)
+  toggle(dom.btnLeaveRoom, inRoom && !inDm && !isAdmin)
 
-  dom.securityStatusBtn?.parentElement?.classList.toggle('hidden', !showSecurityStatus)
+  toggle(dom.securityStatusBtn?.parentElement, showSecurityStatus)
   if (!showSecurityStatus) dom.securityTooltip?.classList.add('hidden')
 
   if (!inRoom || !hasLiveCall) {

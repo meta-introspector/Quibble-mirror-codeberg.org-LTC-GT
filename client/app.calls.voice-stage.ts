@@ -170,41 +170,34 @@ function stopVoiceSpeakingMonitors (): void {
 function showVoiceChannelPreview (channelId: string, participants: Array<{ key: string; name: string; avatar: string | null; isSelf: boolean }>): void {
   dom.callStage?.classList.add('flex-1', 'min-h-0')
   dom.callStage?.classList.remove('flex-shrink-0', 'border-b', 'border-quibble-divider')
-  dom.chatArea?.classList.add('hidden')
-  dom.messageComposer?.classList.add('hidden')
-  dom.dmCallHeader?.classList.add('hidden')
-  dom.dmAvatarArea?.classList.add('hidden')
-  dom.channelVideoBar?.classList.add('hidden')
-  dom.videoGrid?.classList.add('hidden')
-  dom.dmCallControls?.classList.add('hidden')
+  hide(dom.chatArea)
+  hide(dom.messageComposer)
+  hide(dom.dmCallHeader)
+  hide(dom.dmAvatarArea)
+  hide(dom.channelVideoBar)
+  hide(dom.videoGrid)
+  hide(dom.dmCallControls)
 
-  const nameEl = dom.voiceChannelName
-  const badge   = dom.voiceConnectedBadge
-  const grid    = dom.voiceParticipants
-  const empty   = dom.voiceEmptyState
-  const joinBar = dom.voiceJoinBar
-
-  if (nameEl) {
+  if (dom.voiceChannelName) {
     const channels = state.channelsByRoom.get(state.activeRoom || '')
     const ch = ((channels as any)?.voice || []).find((c: any) => c.id === channelId)
-    nameEl.textContent = ch?.name || 'Voice Channel'
+    dom.voiceChannelName.textContent = ch?.name || 'Voice Channel'
   }
-  if (badge) badge.classList.add('hidden')
-
-  dom.voiceChannelStage?.classList.remove('hidden')
+  hide(dom.voiceConnectedBadge)
+  show(dom.voiceChannelStage)
 
   if (participants.length === 0) {
-    grid?.classList.add('hidden')
-    empty?.classList.remove('hidden')
-    joinBar?.classList.add('hidden')
+    hide(dom.voiceParticipants)
+    show(dom.voiceEmptyState)
+    hide(dom.voiceJoinBar)
   } else {
-    empty?.classList.add('hidden')
-    joinBar?.classList.remove('hidden')
-    if (grid) {
-      grid.classList.remove('hidden')
-      grid.innerHTML = ''
+    hide(dom.voiceEmptyState)
+    show(dom.voiceJoinBar)
+    if (dom.voiceParticipants) {
+      show(dom.voiceParticipants)
+      dom.voiceParticipants.innerHTML = ''
       for (const p of participants) {
-        grid.appendChild(createVoiceTile(p.isSelf ? 'local' : p.key, p.name, p.avatar, false))
+        dom.voiceParticipants.appendChild(createVoiceTile(p.isSelf ? 'local' : p.key, p.name, p.avatar, false))
       }
     }
   }
@@ -214,28 +207,20 @@ function showVoiceChannelStage (): void {
   dom.callStage?.classList.add('flex-1', 'min-h-0')
   dom.callStage?.classList.remove('flex-shrink-0', 'border-b', 'border-quibble-divider')
 
-  dom.chatArea?.classList.add('hidden')
-  dom.messageComposer?.classList.add('hidden')
+  hide(dom.chatArea)
+  hide(dom.messageComposer)
+  hide(dom.dmCallHeader)
+  hide(dom.dmAvatarArea)
+  hide(dom.channelVideoBar)
+  hide(dom.videoGrid)
+  show(dom.dmCallControls)
 
-  dom.dmCallHeader?.classList.add('hidden')
-  dom.dmAvatarArea?.classList.add('hidden')
-  dom.channelVideoBar?.classList.add('hidden')
-  dom.videoGrid?.classList.add('hidden')
-  dom.dmCallControls?.classList.remove('hidden')
-
-  const nameEl  = dom.voiceChannelName
-  const badge   = dom.voiceConnectedBadge
-  const empty   = dom.voiceEmptyState
-  const joinBar = dom.voiceJoinBar
-  const grid    = dom.voiceParticipants
-
-  if (nameEl) nameEl.textContent = getVoiceChannelName()
-  if (badge) badge.classList.remove('hidden')
-  empty?.classList.add('hidden')
-  joinBar?.classList.add('hidden')
-  grid?.classList.remove('hidden')
-
-  dom.voiceChannelStage?.classList.remove('hidden')
+  if (dom.voiceChannelName) dom.voiceChannelName.textContent = getVoiceChannelName()
+  show(dom.voiceConnectedBadge)
+  hide(dom.voiceEmptyState)
+  hide(dom.voiceJoinBar)
+  show(dom.voiceParticipants)
+  show(dom.voiceChannelStage)
 
   renderVoiceStageParticipants()
 }

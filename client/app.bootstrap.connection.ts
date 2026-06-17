@@ -604,7 +604,11 @@ function handleServerMessage (msg: ServerEnvelope) {
         renderAdminPanel()
         renderThreadPanel()
         renderFriendsHome()
-        if ((msg.msg?.type === 'system' && msg.msg.action === 'message-edit') || isReactionUpdate) renderMessages()
+        if (msg.msg?.type === 'system' && msg.msg.action === 'message-edit') {
+          const targetId = String(msg.msg?.data?.messageId || '')
+          if (targetId) updateMessageEl(targetId)
+          else renderMessages()
+        } else if (isReactionUpdate) renderMessages()
         else appendMessage(msg.msg)
         if (!isReactionUpdate) scrollToBottom()
         ensureUsernameUniquenessForRoom(String(msg.roomKey))

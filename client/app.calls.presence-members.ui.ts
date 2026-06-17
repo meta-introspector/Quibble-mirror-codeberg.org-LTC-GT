@@ -14,7 +14,7 @@ function updateGlobalMediaButtons () {
   if (dom.btnToggleCameraGlobal) {
     const inCall = Boolean(state.activeCall)
     // Hide camera button when not in a call (matches Discord — camera is call-specific)
-    dom.btnToggleCameraGlobal.classList.toggle('hidden', !inCall)
+    toggle(dom.btnToggleCameraGlobal, inCall)
     if (inCall) {
       // Green when camera is on, red when disabled (like Discord's active/muted states)
       dom.btnToggleCameraGlobal.classList.toggle('text-quibble-green', camEnabled)
@@ -27,13 +27,13 @@ function updateGlobalMediaButtons () {
     dom.btnToggleCameraGlobal.setAttribute('aria-pressed', String(camEnabled))
   }
 
-  dom.micDisabledSlash?.classList.toggle('hidden', micEnabled)
+  toggle(dom.micDisabledSlash, !micEnabled)
   // Only show camera slash when in a call and camera is off (not when not in a call)
-  dom.cameraDisabledSlash?.classList.toggle('hidden', !state.activeCall || camEnabled)
+  toggle(dom.cameraDisabledSlash, Boolean(state.activeCall) && !camEnabled)
 
   // Sync DM call stage controls
-  dom.callStageMicSlash?.classList.toggle('hidden', micEnabled)
-  dom.callStageCameraSlash?.classList.toggle('hidden', camEnabled)
+  toggle(dom.callStageMicSlash, !micEnabled)
+  toggle(dom.callStageCameraSlash, !camEnabled)
   dom.btnCallStageMic?.classList.toggle('text-[#da373c]', !micEnabled)
   dom.btnCallStageCamera?.classList.toggle('text-[#da373c]', !camEnabled)
   dom.btnCallStageCamera?.classList.toggle('text-quibble-green', camEnabled)
@@ -428,10 +428,8 @@ function refreshCallControlsMenu () {
 
 function updateMembersToggleButton (isOn = state.membersVisible) {
   const on = Boolean(isOn)
-  const onIcon = document.getElementById('iconMembersOn')
-  const offIcon = document.getElementById('iconMembersOff')
-  onIcon?.classList.toggle('hidden', on)
-  offIcon?.classList.toggle('hidden', !on)
+  toggle(dom.iconMembersOn, !on)
+  toggle(dom.iconMembersOff, on)
   dom.btnToggleMembers?.setAttribute('aria-pressed', String(on))
 }
 

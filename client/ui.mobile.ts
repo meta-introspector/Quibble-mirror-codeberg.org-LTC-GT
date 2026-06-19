@@ -35,15 +35,12 @@
   const init = () => {
     applyViewportClass()
 
-    const btnMobileChannels = document.getElementById('btnMobileChannels')
-    const backdrop = document.getElementById('mobileDrawerBackdrop')
-
-    btnMobileChannels?.addEventListener('click', (event) => {
+    dom.btnMobileChannels?.addEventListener('click', (event: MouseEvent) => {
       event.preventDefault()
       toggleChannelsDrawer()
     })
 
-    backdrop?.addEventListener('click', closeDrawers)
+    dom.mobileDrawerBackdrop?.addEventListener('click', closeDrawers)
 
     dom.btnToggleMembers?.addEventListener('click', (event: MouseEvent) => {
       if (!isMobileViewport()) return

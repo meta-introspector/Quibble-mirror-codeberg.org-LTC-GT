@@ -728,6 +728,7 @@
       <div id="chatMain" class="flex-1 flex flex-col min-w-0">
         <!-- Chat header -->
         <div
+          id="chatHeader"
           class="h-12 px-4 flex items-center shadow-md border-b border-black/20 flex-shrink-0"
         >
           <button
@@ -1146,10 +1147,23 @@
         </div>
       </div>
 
-      <!-- Call stage (moved outside chatArea so it is visible in both rooms and DMs) -->
-      <div id="callStage" class="hidden px-4 pt-3 pb-2 border-b border-quibble-divider bg-quibble-sidebar/40">
-        <div class="flex items-center justify-between mb-2 gap-2">
-          <p id="callStatus" class="text-sm text-quibble-text-s">No active call</p>
+      <!-- Call stage - DM voice/video and channel video -->
+      <div id="callStage" class="hidden flex-shrink-0 flex flex-col border-b border-quibble-divider bg-black overflow-hidden">
+
+        <!-- DM header: remote contact name + call status -->
+        <div id="dmCallHeader" class="hidden flex items-center justify-between px-4 flex-shrink-0" style="height:54px">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="relative w-7 h-7 rounded-full bg-quibble-active overflow-hidden flex-shrink-0 flex items-center justify-center">
+              <img id="dmCallPeerAvatar" class="w-full h-full object-cover hidden" src="" alt="">
+              <span id="dmCallPeerInitial" class="text-xs font-bold text-white select-none"></span>
+            </div>
+            <span id="dmCallPeerName" class="text-white font-semibold text-sm truncate"></span>
+          </div>
+          <p id="callStatus" class="text-xs text-white/50 flex-shrink-0 ml-4"></p>
+        </div>
+
+        <!-- Channel video secondary bar: bitrate + screen/theater/full -->
+        <div id="channelVideoBar" class="hidden flex items-center justify-between px-3 py-2 gap-2 bg-quibble-sidebar/80 flex-shrink-0">
           <div class="flex items-center gap-2">
             <label class="text-xs text-quibble-text-m">Bitrate</label>
             <select id="callBitrate" class="bg-quibble-serverbar rounded px-2 py-1 text-xs focus:outline-none">
@@ -1166,15 +1180,96 @@
               <option value="4000000">4 Mbps</option>
               <option value="8000000">8 Mbps</option>
             </select>
+          </div>
+          <div class="flex items-center gap-2">
             <button id="btnCallScreenShare" class="px-2 py-1 rounded bg-quibble-active text-xs">Screen</button>
             <button id="btnCallTheater" class="px-2 py-1 rounded bg-quibble-active text-xs">Theater</button>
             <button id="btnCallFullscreen" class="px-2 py-1 rounded bg-quibble-active text-xs">Full</button>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-2" id="videoGrid">
-          <video id="localVideo" autoplay playsinline muted class="w-full rounded bg-black/40 hidden"></video>
-          <div id="remoteVideos" class="contents"></div>
+
+        <!-- Voice channel stage: participant grid -->
+        <div id="voiceChannelStage" class="hidden flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div class="flex items-center gap-2 px-4 py-3 border-b border-white/10 flex-shrink-0">
+            <svg class="w-4 h-4 text-quibble-text-m flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77 0-4.28-2.99-7.86-7-8.77z"/>
+            </svg>
+            <span id="voiceChannelName" class="text-white/90 text-sm font-semibold truncate"></span>
+            <span id="voiceConnectedBadge" class="hidden ml-auto text-quibble-green text-xs font-medium flex-shrink-0">● Connected</span>
+          </div>
+
+          <!-- Participant tile grid (shown when anyone is in the channel) -->
+          <div id="voiceParticipants" class="hidden flex-1 overflow-y-auto flex flex-wrap gap-4 p-6 content-start"></div>
+
+          <!-- Empty state (shown when no one is in the channel) -->
+          <div id="voiceEmptyState" class="hidden flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
+            <svg class="w-16 h-16 text-quibble-text-m opacity-30" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77 0-4.28-2.99-7.86-7-8.77z"/>
+            </svg>
+            <p class="text-quibble-text-m text-sm">No one is in this voice channel yet.<br>Start a call and invite others to join.</p>
+            <button id="btnJoinVoiceEmpty" class="mt-2 px-5 py-2 rounded-lg bg-quibble-green hover:opacity-90 transition-opacity text-white text-sm font-semibold">Join Voice</button>
+          </div>
+
+          <!-- Join bar (shown when others are in the channel but you haven't joined) -->
+          <div id="voiceJoinBar" class="hidden flex items-center justify-between px-4 py-3 border-t border-white/10 flex-shrink-0 bg-quibble-sidebar/60">
+            <span class="text-quibble-text-m text-xs">You are not in this channel</span>
+            <button id="btnJoinVoiceBar" class="px-4 py-1.5 rounded-lg bg-quibble-green hover:opacity-90 transition-opacity text-white text-xs font-semibold">Join Voice</button>
+          </div>
         </div>
+
+        <!-- DM voice: centered participant avatars (shown when no video) -->
+        <div id="dmAvatarArea" class="hidden flex flex-1 items-center justify-center gap-5">
+          <div id="dmCallSelfAvatarContainer" class="w-36 h-36 rounded-full overflow-hidden bg-quibble-active flex-shrink-0 flex items-center justify-center transition-all duration-300">
+            <img id="dmCallSelfAvatarLg" class="w-full h-full object-cover hidden" src="" alt="">
+            <span id="dmCallSelfInitialLg" class="text-4xl font-bold text-white select-none"></span>
+          </div>
+          <div id="dmCallRemoteAvatarContainer" class="w-36 h-36 rounded-full overflow-hidden ring-2 ring-quibble-blurple bg-quibble-active flex-shrink-0 flex items-center justify-center transition-all duration-300">
+            <img id="dmCallPeerAvatarLg" class="w-full h-full object-cover hidden" src="" alt="">
+            <span id="dmCallPeerInitialLg" class="text-4xl font-bold text-white select-none"></span>
+          </div>
+        </div>
+
+        <!-- Video area: DM video or channel video -->
+        <div id="videoGrid" class="hidden relative bg-black flex-1">
+          <div id="remoteVideos" class="absolute inset-0 flex items-center justify-center bg-black"></div>
+          <video id="localVideo" autoplay playsinline muted
+            class="absolute bottom-3 right-3 rounded-lg border border-white/20 bg-black hidden z-10 select-none"
+            style="width:160px;aspect-ratio:16/9;cursor:move">
+          </video>
+          <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/50 to-transparent pointer-events-none"></div>
+        </div>
+
+        <!-- DM pill controls (shown for all DM calls) -->
+        <div id="dmCallControls" class="hidden flex items-center justify-center gap-3 pt-4 pb-6 flex-shrink-0">
+          <div class="flex items-center bg-[#1e1f22] rounded-2xl overflow-hidden">
+            <button id="btnCallStageMic" class="p-3.5 text-white hover:bg-white/10 transition-colors" title="Toggle Microphone">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1v11m0 0a4 4 0 004-4V5a4 4 0 00-8 0v3a4 4 0 004 4zm-7 0a7 7 0 0014 0M9 21h6"/>
+                <path id="callStageMicSlash" class="hidden" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4l16 16"/>
+              </svg>
+            </button>
+            <div class="w-px h-5 bg-white/15 self-center"></div>
+            <button id="btnCallStageCamera" class="p-3.5 text-white hover:bg-white/10 transition-colors" title="Toggle Camera">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14m-9 4h8a2 2 0 002-2V8a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                <path id="callStageCameraSlash" class="hidden" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4l16 16"/>
+              </svg>
+            </button>
+          </div>
+          <div class="flex items-center bg-[#1e1f22] rounded-2xl overflow-hidden">
+            <button id="btnCallStageScreen" class="p-3.5 text-white hover:bg-white/10 transition-colors" title="Screen Share">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+              </svg>
+            </button>
+          </div>
+          <button id="btnCallStageEnd" class="bg-[#da373c] hover:opacity-80 transition-colors text-white rounded-2xl px-7 py-3.5" title="End Call">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10.5c1.8-1.8 4.2-2.7 6.7-2.7h4.6c2.5 0 4.9.9 6.7 2.7M6.6 16.2l2.4-2.4m8.4 2.4l-2.4-2.4"/>
+            </svg>
+          </button>
+        </div>
+
       </div>
 
       <!-- Room messages area -->

@@ -16,6 +16,7 @@
 
 /* ─── Peer identity ────────────────────────────────────────────────── */
 
+/** Return the local peer ID (Hypercore public key hex), or null if identity is not ready. */
 function getLocalPeerId (): string | null {
   const pub = state.identity?.publicKey
   if (!pub) return null
@@ -26,12 +27,17 @@ function getLocalPeerId (): string | null {
    STUN/TURN selection lives in app.calls.peerjs-adapter.ts
    (buildClientRtcConfig), driven by server defaults + user settings. */
 
+/** Return the current RTC configuration (STUN/TURN servers). */
 function getRtcConfig (): RTCConfiguration {
   return buildClientRtcConfig()
 }
 
 /* ─── Signaling via Autobase ───────────────────────────────────────── */
 
+/**
+ * Send a call-signal message over the Autobase channel for the active call.
+ * @param payload - Signal body (e.g. `{ kind: 'peerjs', ... }`).
+ */
 function sendCallSignal (payload: Record<string, unknown>) {
   send({
     type: 'call-signal',
@@ -42,6 +48,47 @@ function sendCallSignal (payload: Record<string, unknown>) {
   })
 }
 
+/**
+ * Return the `CallParticipant` entry for `peerId`, creating a default
+ * skeleton entry if the peer is not yet tracked.
+ */
+function getOrCreateParticipant (peerId: string): CallParticipant {
+  if (!state.callParticipants.has(peerId)) {
+    state.callParticipants.set(peerId, {
+      peerId,
+      mediaConnection: null,
+      peerConnection: null,
+      stream: null,
+      cameraActive: false,
+      screenShareActive: false
+    })
+  }
+  return state.callParticipants.get(peerId)!
+}
+
+/**
+ * Close a participant's media connection, remove it from the map, and
+ * re-render the call UI and channel lists.
+ */
+function removeParticipant (remotePeerId: string): void {
+  const p = state.callParticipants.get(remotePeerId)
+  if (p?.mediaConnection) { try { p.mediaConnection.close() } catch {} }
+  state.callParticipants.delete(remotePeerId)
+  renderCallUi()
+  if (typeof renderChannelLists === 'function') renderChannelLists()
+}
+
+/**
+ * Close every participant's media connection and clear the map.
+ * Called by `endCall` before destroying the local peer.
+ */
+function clearAllParticipants (): void {
+  for (const p of state.callParticipants.values()) {
+    if (p.mediaConnection) { try { p.mediaConnection.close() } catch {} }
+  }
+  state.callParticipants.clear()
+}
+
 /* ─── PeerJS mesh management ────────────────────────────────────────
    Each member runs one PeerJS peer whose signaling rides the DHT (see
    app.calls.peerjs-adapter.ts). The mesh is formed by a single rule:
@@ -49,7 +96,7 @@ function sendCallSignal (payload: Record<string, unknown>) {
    (onIncomingCallJoin). Newcomers only answer. That gives one connection
    per pair with no duplicate offers and scales to any number of peers. */
 
-/** Lazily create the local PeerJS peer and wire incoming calls. */
+/** Lazily create the local PeerJS peer and wire incoming call answering. */
 function ensurePeer (): PeerJsInstance | null {
   if (state.dhtPeer) return state.dhtPeer
   const localId = getLocalPeerId()
@@ -69,28 +116,40 @@ function ensurePeer (): PeerJsInstance | null {
   return peer
 }
 
-/** Attach handlers to a PeerJS media connection (inbound or outbound). */
-function wireMediaConnection (mc: PeerJsMediaConnection) {
+/**
+ * Attach handlers to a PeerJS media connection (inbound or outbound).
+ * Populates the `callParticipants` entry for the remote peer.
+ */
+function wireMediaConnection (mc: PeerJsMediaConnection): void {
   const remotePeerId = String(mc.peer || '')
-  state.mediaConnections.set(remotePeerId, mc)
+  const p = getOrCreateParticipant(remotePeerId)
+  p.mediaConnection = mc
   if (mc.peerConnection) {
-    state.peerConnections.set(remotePeerId, mc.peerConnection)
+    p.peerConnection = mc.peerConnection
     applyCodecPreferences(mc.peerConnection)
     monitorPeerIce(remotePeerId, mc.peerConnection)
   }
 
   mc.on('stream', (stream: MediaStream) => {
-    state.remoteStreams.set(remotePeerId, stream)
-    renderRemoteVideos()
+    p.stream = stream
+    renderCallUi()
     applyCallBitrate(state.settings.callBitrateMode || 'auto')
   })
-  mc.on('close', () => cleanupPeer(remotePeerId))
-  mc.on('error', (err: unknown) => { console.warn('[call] media connection error', err); cleanupPeer(remotePeerId) })
+  mc.on('close', () => removeParticipant(remotePeerId))
+  mc.on('error', (err: unknown) => {
+    console.warn('[call] media connection error', err)
+    removeParticipant(remotePeerId)
+  })
 }
 
-/** Restart ICE if a connection drops, mirroring the old recovery behaviour. */
-function monitorPeerIce (remotePeerId: string, pc: RTCPeerConnection) {
-  pc.oniceconnectionstatechange = () => {
+/**
+ * Watch ICE and connection state on an RTCPeerConnection.
+ * Restarts ICE on failure/disconnection; cleans up on terminal failure.
+ * Uses `addEventListener` (not property assignment) to avoid clobbering
+ * PeerJS's own internal handlers.
+ */
+function monitorPeerIce (remotePeerId: string, pc: RTCPeerConnection): void {
+  pc.addEventListener('iceconnectionstatechange', () => {
     if (pc.iceConnectionState === 'failed') {
       try { pc.restartIce() } catch {}
     } else if (pc.iceConnectionState === 'disconnected') {
@@ -98,32 +157,25 @@ function monitorPeerIce (remotePeerId: string, pc: RTCPeerConnection) {
         if (pc.iceConnectionState === 'disconnected') { try { pc.restartIce() } catch {} }
       }, 3000)
     }
-  }
+  })
 
-  pc.onconnectionstatechange = () => {
+  pc.addEventListener('connectionstatechange', () => {
     if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-      cleanupPeer(remotePeerId)
+      removeParticipant(remotePeerId)
     }
-  }
-}
-
-function cleanupPeer (remotePeerId: string) {
-  const mc = state.mediaConnections.get(remotePeerId)
-  if (mc) { try { mc.close() } catch {} }
-  state.mediaConnections.delete(remotePeerId)
-  state.peerConnections.delete(remotePeerId)
-  state.remoteStreams.delete(remotePeerId)
-  state.remoteCameraStates?.delete(remotePeerId)
-  renderRemoteVideos()
-  if (typeof renderChannelLists === 'function') renderChannelLists()
+  })
 }
 
 /* ─── Outgoing call to a remote peer ───────────────────────────────── */
 
-function callPeer (remotePeerId: string) {
+/**
+ * Place an outgoing PeerJS media call to `remotePeerId`.
+ * No-op if already connected or if the local stream is unavailable.
+ */
+function callPeer (remotePeerId: string): void {
   if (!state.localCallStream) { console.error('[call] callPeer: no local stream'); return }
   if (!remotePeerId || remotePeerId === getLocalPeerId()) return
-  if (state.mediaConnections.has(remotePeerId)) return  // already connected
+  if (state.callParticipants.has(remotePeerId)) return  // already connected
 
   const peer = ensurePeer()
   if (!peer) return
@@ -137,6 +189,10 @@ function callPeer (remotePeerId: string) {
 
 /* ─── Scope helpers ──────────────────────────────────────────────── */
 
+/**
+ * Resolve the call scope (voice vs text, roomKey, channelId) from the
+ * current UI state and options.
+ */
 function resolveCallScope (opts: { inlineChannelUi?: boolean; channelId?: string } = {}) {
   const roomKey = state.activeRoom
   if (!roomKey) return null
@@ -153,6 +209,10 @@ function resolveCallScope (opts: { inlineChannelUi?: boolean; channelId?: string
   return { scope, roomKey, channelId }
 }
 
+/**
+ * Return true if the incoming call-start data matches the user's currently
+ * visible room and channel.
+ */
 function callMatchesCurrentView (data: Record<string, unknown> | null | undefined, roomKey: string) {
   if (!state.activeRoom || state.activeRoom !== roomKey) return false
 
@@ -164,6 +224,10 @@ function callMatchesCurrentView (data: Record<string, unknown> | null | undefine
   return true
 }
 
+/**
+ * Return true if the message data refers to the user's currently active
+ * call (same callId and channelId).
+ */
 function callMatchesActiveCallScope (data: Record<string, unknown> | null | undefined) {
   if (!state.activeCall) return false
   if (String(data?.callId || '') !== String(state.activeCall.id || '')) return false
@@ -171,6 +235,10 @@ function callMatchesActiveCallScope (data: Record<string, unknown> | null | unde
   return String(data?.channelId || 'general') === String(state.activeCall.channelId || 'general')
 }
 
+/**
+ * Build a human-readable label for a call scope (e.g. "voice General"
+ * or "#general").
+ */
 function getCallScopeLabel (scope: { scope?: string; roomKey?: string; channelId?: string }) {
   const roomKey = String(scope.roomKey || '')
   const channelId = String(scope.channelId || '')
@@ -185,6 +253,12 @@ function getCallScopeLabel (scope: { scope?: string; roomKey?: string; channelId
 
 /* ─── Media acquisition ────────────────────────────────────────────── */
 
+/**
+ * Create a silent, 1-fps black canvas video track used as a placeholder
+ * so every peer connection always has a video sender, even when the
+ * camera is off. The track is marked `isDummy = true` so callers can
+ * distinguish it from real camera tracks.
+ */
 function createDummyVideoTrack (): MediaStreamTrack {
   const canvas = document.createElement('canvas')
   canvas.width = 640
@@ -208,7 +282,15 @@ function createDummyVideoTrack (): MediaStreamTrack {
   throw new Error('Canvas captureStream not supported')
 }
 
-async function requestCallMedia (mode: string) {
+/**
+ * Acquire microphone (and optionally camera) media for a call.
+ * For `mode === 'video'` the camera is always requested regardless of
+ * the saved setting. Falls back to audio-only if video capture fails.
+ * Attaches a dummy video track when no real video track is obtained, so
+ * every connection has a video sender for later `replaceTrack` calls.
+ * Returns null if media access fails entirely.
+ */
+async function requestCallMedia (mode: string): Promise<MediaStream | null> {
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       const msg = !window.isSecureContext
@@ -222,7 +304,8 @@ async function requestCallMedia (mode: string) {
     }
 
     const micEnabled = state.settings.micEnabled !== false
-    const camEnabled = state.settings.cameraEnabled !== false
+    // For video calls always request camera, regardless of persisted preference.
+    const camEnabled = mode === 'video' ? true : state.settings.cameraEnabled !== false
     const audio: MediaTrackConstraintSet & { deviceId?: { exact: string } } = {
       noiseSuppression: Boolean(state.settings.noiseCancellation),
       echoCancellation: Boolean(state.settings.noiseCancellation)
@@ -242,7 +325,7 @@ async function requestCallMedia (mode: string) {
     if (state.settings.cameraId) video.deviceId = { exact: state.settings.cameraId }
 
     let constraints = null
-    if (mode === 'video' || mode === 'voice') {
+    if (mode === 'video') {
       constraints = { audio: micEnabled ? audio : false, video: camEnabled ? video : false }
     } else {
       constraints = { audio: micEnabled ? audio : false, video: false }
@@ -307,7 +390,13 @@ async function requestCallMedia (mode: string) {
 
 /* ─── Call lifecycle ───────────────────────────────────────────────── */
 
-async function startCall (mode: string, options: { inlineChannelUi?: boolean; channelId?: string } = {}) {
+/**
+ * Start a new call as the initiator.
+ * Acquires media, initialises `state.localMedia`, announces the call to
+ * peers via `start-call`, and shows the appropriate UI.
+ * If a call is already active it is ended first.
+ */
+async function startCall (mode: string, options: { inlineChannelUi?: boolean; channelId?: string } = {}): Promise<void> {
   const scope = resolveCallScope(options)
   if (!scope) return
 
@@ -328,10 +417,13 @@ async function startCall (mode: string, options: { inlineChannelUi?: boolean; ch
   const stream = await requestCallMedia(mode)
   if (!stream) return
 
-  state.voiceCallVideoActive = false
-  state.remoteCameraStates = new Map()
   state.activeCall = { id: callId, mode, roomKey: scope.roomKey, channelId: scope.channelId, scope: scope.scope }
   state.localCallStream = stream
+  state.localMedia = {
+    micEnabled: state.settings.micEnabled !== false,
+    cameraEnabled: mode === 'video' ? (state.settings.cameraEnabled !== false) : false,
+    screenShareActive: false
+  }
   ensurePeer()
 
   const inlineChannelUi = Boolean(options.inlineChannelUi) && mode === 'voice'
@@ -357,7 +449,13 @@ async function startCall (mode: string, options: { inlineChannelUi?: boolean; ch
   })
 }
 
-async function joinCall (callId: string, mode: string, channelId: string, options: { scope?: string; inlineChannelUi?: boolean; peerId?: string | null } = {}) {
+/**
+ * Join an existing call as a participant.
+ * Acquires media, initialises `state.localMedia`, announces the join to
+ * peers via `join-call`, and shows the appropriate UI.
+ * The newcomer only answers incoming connections — existing members dial us.
+ */
+async function joinCall (callId: string, mode: string, channelId: string, options: { scope?: string; inlineChannelUi?: boolean; peerId?: string | null } = {}): Promise<void> {
   stopRingtoneLoop()
   const stream = await requestCallMedia(mode)
   if (!stream || !state.activeRoom) return
@@ -374,10 +472,13 @@ async function joinCall (callId: string, mode: string, channelId: string, option
     channelId: channelId || state.activeTextChannelByRoom.get(state.activeRoom) || 'general'
   }
 
-  state.voiceCallVideoActive = false
-  state.remoteCameraStates = new Map()
   state.activeCall = { id: callId, mode, roomKey: scope.roomKey, channelId: scope.channelId, scope: scope.scope }
   state.localCallStream = stream
+  state.localMedia = {
+    micEnabled: state.settings.micEnabled !== false,
+    cameraEnabled: mode === 'video' ? (state.settings.cameraEnabled !== false) : false,
+    screenShareActive: false
+  }
   if (scope.scope === 'voice') state.activeVoiceChannelByRoom.set(state.activeRoom, scope.channelId)
   ensurePeer()
 
@@ -409,7 +510,12 @@ async function joinCall (callId: string, mode: string, channelId: string, option
 
 /* ─── Incoming Autobase messages ───────────────────────────────────── */
 
-async function onIncomingCallStart (msg: ClientMessage, roomKey: string) {
+/**
+ * Handle a `start-call` system message from a remote peer.
+ * Shows a ring + confirm dialog for DM calls; voice channels are
+ * signalled via the channel list (no ring).
+ */
+async function onIncomingCallStart (msg: ClientMessage, roomKey: string): Promise<void> {
   if (!callMatchesCurrentView(msg?.data, roomKey)) return
   if (msg.sender === state.identity?.publicKey) return
   if (state.activeCall) return
@@ -450,7 +556,11 @@ async function onIncomingCallStart (msg: ClientMessage, roomKey: string) {
   joinCall(callId, mode, channelId, { scope: scope.scope, peerId: starterPeerId })
 }
 
-async function onIncomingCallJoin (msg: ClientMessage, roomKey: string) {
+/**
+ * Handle a `join-call` message: dial the newcomer and send our current
+ * media-state so they can render our video tiles immediately.
+ */
+async function onIncomingCallJoin (msg: ClientMessage, roomKey: string): Promise<void> {
   if (!state.activeRoom || state.activeRoom !== roomKey) return
   if (!state.activeCall) return
   if (!callMatchesActiveCallScope(msg?.data || {})) return
@@ -460,7 +570,9 @@ async function onIncomingCallJoin (msg: ClientMessage, roomKey: string) {
   if (remotePeerId && remotePeerId !== getLocalPeerId() && state.localCallStream) {
     callPeer(remotePeerId)
 
-    if (state.activeCall.scope === 'voice' && state.voiceCallVideoActive) {
+    // Inform the newcomer of our current camera/screen-share state so their
+    // tiles render correctly without waiting for the next toggle event.
+    if (state.localMedia?.cameraEnabled || state.localMedia?.screenShareActive) {
       send({
         type: 'call-signal',
         roomKey: state.activeRoom,
@@ -468,31 +580,35 @@ async function onIncomingCallJoin (msg: ClientMessage, roomKey: string) {
         callId: state.activeCall.id,
         target: remotePeerId,
         signal: {
-          kind: 'camera-toggle',
+          kind: 'media-state',
           peerId: getLocalPeerId(),
-          cameraActive: true
+          cameraActive: state.localMedia.cameraEnabled,
+          screenShareActive: state.localMedia.screenShareActive
         }
       })
     }
   }
 }
 
-function onIncomingCallSignal (msg: ClientMessage, _roomKey: string) {
+/**
+ * Handle an incoming `call-signal` message.
+ * Routes PeerJS signaling to the adapter; handles `media-state` signals
+ * (replaces old `camera-toggle`) to update participant camera/screen state.
+ */
+function onIncomingCallSignal (msg: ClientMessage, _roomKey: string): void {
   if (!state.activeCall) return
   const signal = ((msg.data as Record<string, unknown> | undefined)?.signal || msg.signal) as { kind?: string } | undefined
   if (!signal) return
 
-  if (signal.kind === 'camera-toggle') {
+  if (signal.kind === 'media-state' || signal.kind === 'camera-toggle') {
     const peerId = String((signal as any).peerId || '')
     const cameraActive = Boolean((signal as any).cameraActive)
-    if (peerId) {
-      state.remoteCameraStates = state.remoteCameraStates || new Map()
-      state.remoteCameraStates.set(peerId, cameraActive)
-      if (typeof renderRemoteVideos === 'function') {
-        renderRemoteVideos()
-      } else if (typeof updateVoiceChannelStageVisibility === 'function') {
-        updateVoiceChannelStageVisibility()
-      }
+    const screenShareActive = Boolean((signal as any).screenShareActive)
+    if (peerId && peerId !== getLocalPeerId()) {
+      const p = getOrCreateParticipant(peerId)
+      p.cameraActive = cameraActive
+      p.screenShareActive = screenShareActive
+      renderCallUi()
     }
     return
   }
@@ -501,7 +617,11 @@ function onIncomingCallSignal (msg: ClientMessage, _roomKey: string) {
   routeInboundPeerjsSignal(signal as unknown as Parameters<typeof routeInboundPeerjsSignal>[0])
 }
 
-function onIncomingCallEnd (msg: ClientMessage, roomKey: string) {
+/**
+ * Handle a remote `end-call` message — end the local call without
+ * sending a reciprocal notification.
+ */
+function onIncomingCallEnd (msg: ClientMessage, roomKey: string): void {
   if (!state.activeRoom || state.activeRoom !== roomKey) return
   if (!state.activeCall) return
   if (!callMatchesActiveCallScope(msg?.data || {})) return
@@ -510,7 +630,14 @@ function onIncomingCallEnd (msg: ClientMessage, roomKey: string) {
 
 /* ─── End call ─────────────────────────────────────────────────────── */
 
-async function endCall (notifyRemote: boolean) {
+/**
+ * Tear down the active call.
+ * Closes all participant connections, stops local tracks, clears
+ * `state.localMedia`, hides the call stage, and optionally notifies
+ * remote peers.
+ * @param notifyRemote - Send `end-call` / `leave-call` to the room.
+ */
+async function endCall (notifyRemote: boolean): Promise<void> {
   if (!state.activeCall) return
 
   stopRingtoneLoop()
@@ -529,20 +656,13 @@ async function endCall (notifyRemote: boolean) {
     })
   }
 
-  // Close all PeerJS media connections and the peer itself
-  for (const mc of state.mediaConnections.values()) {
-    try { mc.close() } catch {}
-  }
-  state.mediaConnections.clear()
-  state.peerConnections.clear()
-  state.remoteStreams.clear()
+  clearAllParticipants()
   if (state.dhtPeer) {
     try { state.dhtPeer.destroy() } catch {}
     state.dhtPeer = null
   }
   clearActiveDhtSocket()
 
-  // Stop local media tracks
   if (state.localCallStream) {
     for (const t of state.localCallStream.getTracks()) t.stop()
   }
@@ -552,8 +672,7 @@ async function endCall (notifyRemote: boolean) {
 
   state.localCallStream = null
   state.activeCall = null
-  state.voiceCallVideoActive = false
-  state.remoteCameraStates = new Map();
+  state.localMedia = null;
   (window as any).localStream = null;
   (window as any).peer_stream = null
   ensureAutoCallBitrateLoop?.()
@@ -561,126 +680,20 @@ async function endCall (notifyRemote: boolean) {
   if (typeof renderChannelLists === 'function') renderChannelLists()
 }
 
-/* ─── UI helpers ───────────────────────────────────────────────────── */
-
-function showInlineVoiceCallControls () {
-  dom.callStage?.classList.add('hidden')
-  dom.btnEndCall?.classList.remove('hidden')
-  if (dom.callStatus) dom.callStatus.textContent = 'Voice call active'
-
-  dom.btnVoice.classList.add('text-quibble-green')
-  dom.btnVideoCall.classList.remove('text-quibble-green')
-  refreshCallControlsMenu()
-  updateHeaderActionVisibility?.()
-}
-
-function updateVoiceChannelStageVisibility () {
-  if (!state.activeCall) return
-
-  // For non-voice channel calls (e.g. DM video calls), the stage is always shown.
-  if (state.activeCall.scope !== 'voice') {
-    return
-  }
-
-  // Check if local camera is active
-  const localVideoActive = Boolean(
-    state.localCallStream &&
-    state.localCallStream.getVideoTracks().some(t => !(t as any).isDummy && t.enabled && t.readyState === 'live')
-  )
-
-  // Check if any remote video is active based on camera signal state
-  let remoteVideoActive = false
-  if (state.remoteCameraStates) {
-    for (const cameraActive of state.remoteCameraStates.values()) {
-      if (cameraActive) {
-        remoteVideoActive = true
-        break
-      }
-    }
-  }
-
-  const shouldShowStage = localVideoActive || remoteVideoActive
-  if (shouldShowStage) {
-    // Show the call stage
-    dom.callStage?.classList.remove('hidden')
-    if (dom.callStatus) {
-      dom.callStatus.textContent = 'Video call active'
-    }
-    dom.btnVideoCall?.classList.add('text-quibble-green')
-
-    // Update local video element visibility
-    if (dom.localVideo) {
-      if (localVideoActive) {
-        if (dom.localVideo.srcObject !== state.localCallStream) {
-          dom.localVideo.srcObject = state.localCallStream
-        }
-        dom.localVideo.classList.remove('hidden')
-        if (typeof bindCallVideoFullscreen === 'function') {
-          bindCallVideoFullscreen(dom.localVideo, 'you')
-        }
-      } else {
-        dom.localVideo.classList.add('hidden')
-      }
-    }
-  } else {
-    // Hide the call stage, keeping voice channel active
-    dom.callStage?.classList.add('hidden')
-    dom.btnVideoCall?.classList.remove('text-quibble-green')
-    if (dom.localVideo) {
-      dom.localVideo.classList.add('hidden')
-    }
-  }
-}
-
-function showCallStage (mode: string) {
-  dom.callStage?.classList.remove('hidden')
-  dom.btnEndCall?.classList.remove('hidden')
-  dom.callStatus.textContent = mode[0].toUpperCase() + mode.slice(1) + ' call active'
-
-  dom.btnVoice.classList.add('text-quibble-green')
-  dom.btnVideoCall.classList.toggle('text-quibble-green', mode === 'video')
-  dom.btnCallScreenShare?.classList.toggle('bg-quibble-blurple', Boolean(state.callScreenStream))
-  refreshCallControlsMenu()
-  updateHeaderActionVisibility?.()
-}
-
-function hideCallStage () {
-  dom.callStage?.classList.add('hidden')
-  dom.btnEndCall?.classList.add('hidden')
-
-  dom.btnVoice.classList.remove('text-quibble-green')
-  dom.btnVideoCall.classList.remove('text-quibble-green')
-  dom.callStage?.classList.remove('call-stage-expanded')
-  dom.callStage?.classList.remove('fixed', 'inset-0', 'z-40', 'bg-quibble-bg')
-  state.callTheater = false
-  state.callScreenStream = null
-
-  if (dom.localVideo) {
-    dom.localVideo.srcObject = null
-    dom.localVideo.classList.add('hidden')
-  }
-  if (dom.remoteVideos) dom.remoteVideos.innerHTML = ''
-  updateGlobalMediaButtons()
-  refreshCallControlsMenu()
-  updateHeaderActionVisibility?.()
-}
-
-function attachLocalStream (stream: MediaStream) {
-  if (!dom.localVideo) return
-  dom.localVideo.srcObject = stream
-  dom.localVideo.classList.remove('hidden')
-  if (typeof bindCallVideoFullscreen === 'function') bindCallVideoFullscreen(dom.localVideo, 'you')
-}
-
 /* ─── Compat stubs (referenced by other scripts) ───────────────────── */
 
+/** Return the ICE server list from the current RTC config. */
 function getRtcIceServers () {
   return getRtcConfig().iceServers
 }
 
-function onIncomingCallLeave (msg: ClientMessage, roomKey: string) {
+/**
+ * Handle a `leave-call` message from a remote peer leaving a voice channel.
+ * Removes their participant entry and updates the UI.
+ */
+function onIncomingCallLeave (msg: ClientMessage, roomKey: string): void {
   if (!state.activeRoom || state.activeRoom !== roomKey) return
   if (!msg.sender) return
 
-  cleanupPeer(msg.sender)
+  removeParticipant(msg.sender)
 }

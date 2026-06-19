@@ -158,6 +158,28 @@ interface PeerJsConstructor {
 
 declare const Peer: PeerJsConstructor
 
+/** Per-peer state for an active call participant (replaces four parallel maps). */
+interface CallParticipant {
+  peerId: string
+  mediaConnection: PeerJsMediaConnection | null
+  peerConnection: RTCPeerConnection | null
+  stream: MediaStream | null
+  /** Whether this peer has signalled their camera is on. */
+  cameraActive: boolean
+  /** Whether this peer is screen-sharing. */
+  screenShareActive: boolean
+}
+
+/** In-call ephemeral media state; null when not in a call. */
+interface LocalMediaState {
+  /** Mic enabled for this call session (toggled mid-call; does not persist to settings). */
+  micEnabled: boolean
+  /** Camera enabled for this call session (toggledmid-call; does not persist to settings). */
+  cameraEnabled: boolean
+  /** True while screen-sharing is active. */
+  screenShareActive: boolean
+}
+
 interface CallRecordingState {
   active: boolean
   recorder: MediaRecorder | null
@@ -291,17 +313,14 @@ interface ClientState {
   activeCall: ActiveCall | null
   localCallStream: MediaStream | null
   rtcIceServers: IceServer[]
-  /** Underlying RTCPeerConnections (from each PeerJS MediaConnection), keyed by peer id. */
-  peerConnections: Map<string, RTCPeerConnection>
-  /** PeerJS media connections, keyed by peer id. */
-  mediaConnections: Map<string, PeerJsMediaConnection>
+  /** All active call participants; replaces the four old parallel maps. */
+  callParticipants: Map<string, CallParticipant>
+  /** In-call media state; null when not in a call. */
+  localMedia: LocalMediaState | null
   /** The local PeerJS peer for the active call. */
   dhtPeer: PeerJsInstance | null
-  remoteStreams: Map<string, MediaStream>
   callTheater: boolean
   callScreenStream: MediaStream | null
-  voiceCallVideoActive?: boolean
-  remoteCameraStates?: Map<string, boolean>
   callRecording: CallRecordingState
   sessionCallEventsByRoom: Map<string, { id: string; msg: ClientMessage }[]>
   settings: ClientSettings

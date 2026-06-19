@@ -1,8 +1,8 @@
-const ROOM_ICON_FALLBACKS = ['😀', '😎', '🚀', '🎯', '🎮', '🧠', '🛸', '🐳', '🦄', '🌈', '⚡', '🔥', '🫧', '🍀', '🐙', '🦊', '🌙', '⭐']
 let inlineEditMessageId: string | null = null
 let inlineEditDraft = ''
 let activeReactionPicker: HTMLDivElement | null = null
 
+/** Remove the floating reaction picker panel and detach its outside-click listener. */
 function closeReactionPicker () {
   if (!activeReactionPicker) return
   activeReactionPicker.remove()
@@ -10,18 +10,24 @@ function closeReactionPicker () {
   document.removeEventListener('mousedown', handleReactionPickerOutsideClick, true)
 }
 
+/** Close the reaction picker when the user clicks outside of it. */
 function handleReactionPickerOutsideClick (event: MouseEvent) {
   if (!activeReactionPicker) return
   if (activeReactionPicker.contains(event.target as Node | null)) return
   closeReactionPicker()
 }
 
+/** Trim and validate an emoji value; returns empty string if blank or too long. */
 function normalizeReactionEmoji (value: unknown) {
   const emoji = String(value || '').trim()
   if (!emoji || emoji.length > 64) return ''
   return emoji
 }
 
+/**
+ * Return sorted reaction chip data for a message.
+ * Entries are ordered by descending count, then alphabetically by emoji.
+ */
 function getMessageReactionEntries (roomKey: string, messageId: string) {
   const byMessage = state.messageReactionsByRoom.get(roomKey)
   if (!byMessage || !messageId) return []
@@ -39,6 +45,10 @@ function getMessageReactionEntries (roomKey: string, messageId: string) {
     .sort((a, b) => b.count - a.count || String(a.emoji).localeCompare(String(b.emoji)))
 }
 
+/**
+ * Render an emoji as HTML.
+ * Custom server emojis (`:name:` tokens) render as `<img>`; system emojis render as `<span>`.
+ */
 function renderReactionGlyph (emoji: string) {
   const token = String(emoji || '').trim()
   const custom = /^:([a-z0-9_-]+):$/i.exec(token)
@@ -51,6 +61,7 @@ function renderReactionGlyph (emoji: string) {
   return `<span class="leading-none">${esc(token)}</span>`
 }
 
+/** Return the reaction chip row HTML for a message, or `''` if no reactions exist. */
 function renderReactionBar (msg: ClientMessage) {
   if (!state.activeRoom || !msg?.id) return ''
   const entries = getMessageReactionEntries(state.activeRoom, msg.id)
@@ -72,6 +83,7 @@ function renderReactionBar (msg: ClientMessage) {
   return `<div class="flex flex-wrap gap-1 mt-1">${chips}</div>`
 }
 
+/** Send a toggle-reaction event to the backend for the given message and emoji. */
 function toggleMessageReaction (msg: ClientMessage, emoji: string | undefined) {
   if (!state.activeRoom || !msg?.id) return
   const normalized = normalizeReactionEmoji(emoji)
@@ -85,6 +97,10 @@ function toggleMessageReaction (msg: ClientMessage, emoji: string | undefined) {
   })
 }
 
+/**
+ * Create and position a floating emoji picker anchored to `anchor`.
+ * Picker is appended to `document.body` and positioned to stay inside the viewport.
+ */
 function openReactionPicker (anchor: Element, msg: ClientMessage) {
   if (!anchor || !msg?.id || !state.activeRoom) return
   closeReactionPicker()
@@ -162,6 +178,7 @@ function openReactionPicker (anchor: Element, msg: ClientMessage) {
   })
 }
 
+/** Attach reaction chip toggle and "add reaction" button listeners to a message container. */
 function wireMessageReactionControls (container: HTMLElement, msg: ClientMessage) {
   container.querySelectorAll('.reaction-add-btn').forEach((button) => {
     button.addEventListener('click', (event: Event) => {
@@ -178,245 +195,17 @@ function wireMessageReactionControls (container: HTMLElement, msg: ClientMessage
   })
 }
 
-function pickDefaultRoomEmoji (seed = '') {
-  const source = String(seed || '')
-  let hash = 0
-  for (let i = 0; i < source.length; i++) {
-    hash = (hash * 31 + source.charCodeAt(i)) >>> 0
-  }
-  return ROOM_ICON_FALLBACKS[hash % ROOM_ICON_FALLBACKS.length]
-}
-
-function addRoom (keyHex: string, link: string, opts: { writable?: boolean; type?: 'room' | 'dm' } = {}) {
-  const writable = typeof opts.writable === 'boolean' ? opts.writable : true
-
-  if (state.rooms.has(keyHex)) {
-    const room = state.rooms.get(keyHex)
-    if (link) room!.link = link
-    if (typeof opts.writable === 'boolean') room!.writable = opts.writable
-    if (opts.type) room!.type = opts.type
-    renderServerList()
-    if (state.activeRoom === keyHex) updateComposerAccess()
-    return
-  }
-
-  const roomName = `Room ${state.rooms.size + 1}`
-  state.rooms.set(keyHex, {
-    link,
-    name: roomName,
-    iconEmoji: pickDefaultRoomEmoji(keyHex),
-    iconImage: null,
-    writable,
-    type: opts.type ?? 'room'
-  })
-  state.messagesByRoom.set(keyHex, state.messagesByRoom.get(keyHex) || [])
-  state.seenSeqByRoom.set(keyHex, state.seenSeqByRoom.get(keyHex) || new Set())
-  state.historyCursorByRoom.set(keyHex, state.historyCursorByRoom.has(keyHex) ? state.historyCursorByRoom.get(keyHex) ?? null : null)
-  state.historyLoadingByRoom.set(keyHex, false)
-  state.roomBansByRoom.set(keyHex, state.roomBansByRoom.get(keyHex) || new Map())
-  state.channelKicksByRoom.set(keyHex, state.channelKicksByRoom.get(keyHex) || new Map())
-  state.roomEmojis.set(keyHex, state.roomEmojis.get(keyHex) || new Map())
-  state.messageReactionsByRoom.set(keyHex, state.messageReactionsByRoom.get(keyHex) || new Map())
-  state.roomAdmins.set(keyHex, state.roomAdmins.get(keyHex) || new Set([state.identity?.publicKey].filter((x): x is string => Boolean(x))))
-  state.roomOwnerByRoom.set(keyHex, state.roomOwnerByRoom.get(keyHex) || state.identity?.publicKey || null)
-
-  if (!state.channelsByRoom.has(keyHex)) {
-    state.channelsByRoom.set(keyHex, {
-      text: [{ id: 'general', name: 'general' }],
-      voice: [{ id: 'voice-general', name: 'General' }]
-    })
-  }
-
-  if (!state.activeTextChannelByRoom.has(keyHex)) state.activeTextChannelByRoom.set(keyHex, 'general')
-  if (!state.activeVoiceChannelByRoom.has(keyHex)) state.activeVoiceChannelByRoom.set(keyHex, 'voice-general')
-
-  renderServerList()
-}
-
-function removeRoomLocal (roomKey: string, { navigateHome = false } = {}) {
-  state.rooms.delete(roomKey)
-  state.messagesByRoom.delete(roomKey)
-  state.seenSeqByRoom.delete(roomKey)
-  state.historyCursorByRoom.delete(roomKey)
-  state.historyLoadingByRoom.delete(roomKey)
-  state.roomEmojis.delete(roomKey)
-  state.messageReactionsByRoom.delete(roomKey)
-  state.roomAdmins.delete(roomKey)
-  state.roomOwnerByRoom.delete(roomKey)
-  state.roomBansByRoom.delete(roomKey)
-  state.channelKicksByRoom.delete(roomKey)
-  state.channelKicksByRoom.delete(`${roomKey}::room`)
-  state.channelsByRoom.delete(roomKey)
-  state.activeTextChannelByRoom.delete(roomKey)
-  state.activeVoiceChannelByRoom.delete(roomKey)
-  state.usernameConflictByRoom.delete(roomKey)
-
-  if (navigateHome) {
-    dom.btnHome.click()
-  }
-
-  renderServerList()
-}
-
-dom.btnLeaveRoom?.addEventListener('click', async () => {
-  const roomKey = state.activeRoom
-  if (!roomKey) return
-  const room = state.rooms.get(roomKey)
-  const confirmed = await appConfirm(
-    `Leave ${room?.name || 'this room'}? You can rejoin with an invite link.`,
-    { title: 'Leave Room', confirmText: 'Leave' }
-  )
-  if (!confirmed) return
-  send({ type: 'leave-room', roomKey })
-  removeRoomLocal(roomKey, { navigateHome: true })
-})
-
-function handleRoomDisband (roomKey: string, msg: ClientMessage) {
-  const by = msg?.senderName || 'The owner'
-  if (state.activeRoom === roomKey) {
-    appAlert(`${by} disbanded this group.`, { title: 'Group disbanded' })
-  }
-  removeRoomLocal(roomKey, { navigateHome: state.activeRoom === roomKey })
-}
-
-function selectRoom (keyHex: string) {
-  if (state.activeRoom === keyHex) {
-    renderServerList()
-    return
-  }
-
-  if (typeof closeInvitePanel === 'function') closeInvitePanel()
-  state.activeRoom = keyHex
-  state.activeSearchChannelId = null
-  state.activeThreadRootId = null
-  const room = state.rooms.get(keyHex)
-  if (!room) return
-
-  dom.noRoomSelected.classList.add('hidden')
-  dom.welcomeState.classList.add('hidden')
-  dom.messageComposer.classList.remove('hidden')
-  clearSearchResultsView({ clearInput: true })
-
-  const dmFriend = getActiveDmRoomFriend()
-  if (dmFriend) {
-    const displayName = dmFriend.name || dmFriend.key.slice(0, 8)
-    const initial = displayName.charAt(0).toUpperCase()
-
-    dom.chatArea.classList.add('hidden')
-    dom.dmArea.classList.remove('hidden')
-
-    dom.roomTitle.textContent = `@${displayName}`
-    dom.channelItems.classList.add('hidden')
-    dom.btnChannelInvite.classList.add('hidden')
-    dom.chatHeaderTitle.textContent = `@${displayName}`
-    dom.chatHeaderDesc.textContent = 'Direct Message'
-    dom.messageInput.placeholder = `Message @${displayName}`
-
-    if (dom.dmWelcomeAvatar) dom.dmWelcomeAvatar.textContent = initial
-    if (dom.dmWelcomeName) dom.dmWelcomeName.textContent = `@${displayName}`
-    if (dom.dmWelcomeDesc) dom.dmWelcomeDesc.textContent = `This is the beginning of your direct message history with @${displayName}.`
-  } else {
-    dom.dmArea.classList.add('hidden')
-    dom.chatArea.classList.remove('hidden')
-
-    dom.roomTitle.textContent = room.name
-    dom.channelItems.classList.remove('hidden')
-    dom.btnChannelInvite.classList.remove('hidden')
-
-    const channels = state.channelsByRoom.get(keyHex) || { text: [{ id: 'general', name: 'general' }], voice: [] }
-    let textId = state.activeTextChannelByRoom.get(keyHex) || 'general'
-    if (!channels.text.some((c) => c.id === textId)) {
-      textId = channels.text[0]?.id || 'general'
-      state.activeTextChannelByRoom.set(keyHex, textId)
-    }
-    const channel = getChannelById(keyHex, 'text', textId)
-    dom.chatHeaderTitle.textContent = channel?.name || 'general'
-    dom.chatHeaderDesc.textContent = textId === 'general'
-      ? `${room.name} channel`
-      : `#${channel?.name || 'general'}`
-    dom.messageInput.placeholder = `Message #${channel?.name || 'general'}`
-  }
-
-  if (state.membersVisible) dom.membersSidebar.classList.remove('hidden')
-
-  updateAdminControls()
-  renderChannelLists()
-  renderMessages()
-  renderPinnedBar()
-  renderThreadPanel()
-  renderCallEventFeed()
-  renderServerList()
-  renderEmojiPicker()
-  renderAdminPanel()
-  renderFriendsHome()
-  updateMemberList()
-  updateComposerAccess()
-  updateSecurityStatus()
-  updateHeaderActionVisibility()
-  scrollToBottom()
-  clearUnread(keyHex)
-  ensureUsernameUniquenessForRoom(keyHex)
-}
-
-function isActiveDmRoom (): boolean {
-  if (!state.activeRoom) return false
-  return state.rooms.get(state.activeRoom)?.type === 'dm'
-}
-
-function getActiveDmRoomFriend (): { key: string; name: string } | null {
-  if (!state.activeRoom) return null
-  for (const [key, friend] of state.friends) {
-    if (friend.dmRoomKey === state.activeRoom) return { key, name: friend.name }
-  }
-  return null
-}
-
-function renderServerList () {
-  dom.serverList.innerHTML = ''
-
-  for (const [keyHex, room] of state.rooms) {
-    if (room.type === 'dm') continue
-    const initial = (room.name || 'R').charAt(0).toUpperCase()
-    const iconEmoji = room.iconEmoji || pickDefaultRoomEmoji(keyHex)
-    const iconMarkup = room.iconImage
-      ? `<img src="${room.iconImage}" class="w-10 h-10 rounded-[35%] object-cover" alt="${esc(room.name || 'Room icon')}">`
-      : `<span class="text-xl leading-none">${esc(iconEmoji || initial)}</span>`
-    const isActive = state.activeRoom === keyHex
-
-    const div = document.createElement('div')
-    div.className = 'relative group'
-    div.dataset.roomKey = keyHex
-    div.innerHTML = `
-      <div class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 w-1 rounded-r-full server-pill transition-all ${isActive ? 'h-10 bg-white' : 'h-5 bg-white opacity-0 group-hover:opacity-100'}"></div>
-      <button class="server-icon w-12 h-12 ${isActive ? 'rounded-[35%] bg-quibble-blurple' : 'rounded-[50%] bg-quibble-bg hover:bg-quibble-blurple'} flex items-center justify-center transition-all text-white font-semibold overflow-hidden" title="${esc(room.name)}">${iconMarkup}</button>
-      <div class="unread-dot absolute top-0 right-0 w-2 h-2 bg-white rounded-full hidden"></div>
-    `
-
-    div.querySelector('button')!.addEventListener('click', () => selectRoom(keyHex))
-    dom.serverList.appendChild(div)
-  }
-}
-
-function markUnread (roomKey: string) {
-  const row = Array.from(dom.serverList.children).find((n) => (n as HTMLElement).dataset.roomKey === roomKey) as HTMLElement | undefined
-  const dot = row?.querySelector('.unread-dot')
-  if (dot) dot.classList.remove('hidden')
-}
-
-function clearUnread (roomKey: string) {
-  const row = Array.from(dom.serverList.children).find((n) => (n as HTMLElement).dataset.roomKey === roomKey) as HTMLElement | undefined
-  const dot = row?.querySelector('.unread-dot')
-  if (dot) dot.classList.add('hidden')
-}
-
+/** Return the correct message list container for DM (`dmMessages`) or room (`messages`). */
 function getMessagesContainer () {
   return isActiveDmRoom() ? dom.dmMessages : dom.messages
 }
 
+/** Return the correct scroll container for DM or room. */
 function getScrollContainer () {
   return isActiveDmRoom() ? dom.dmMessagesScroll : dom.messagesScroll
 }
 
+/** Fully rebuild the message list from scratch. Closes any open reaction picker first. */
 function renderMessages () {
   closeReactionPicker()
   if (!isActiveDmRoom()) updateRoomWelcomeBanner()
@@ -438,6 +227,32 @@ function renderMessages () {
   renderThreadPanel()
 }
 
+/**
+ * Replace a single message element in-place without rebuilding the whole list.
+ * Falls back to a full `renderMessages()` if the element cannot be found.
+ * Use this instead of `renderMessages()` when only one message has changed
+ * (e.g. inline edit enter/cancel, remote edit, reaction update).
+ */
+function updateMessageEl (msgId: string) {
+  if (!msgId) return
+  const container = getMessagesContainer()
+  const safeId = CSS?.escape ? CSS.escape(msgId) : msgId
+  const existing = container.querySelector(`[data-msg-id="${safeId}"]`)
+  if (!existing) { renderMessages(); return }
+
+  const msgs = getVisibleMessagesForActiveTextChannel()
+  const msgIndex = msgs.findIndex((m) => m.id === msgId)
+  if (msgIndex < 0) { renderMessages(); return }
+
+  const msg = msgs[msgIndex]
+  const prev = getPreviousGroupableMessage(msgs, msgIndex - 1)
+  const newEl = createMessageEl(msg, prev?.sender || null, prev?.timestamp || 0)
+  if (!newEl) return
+
+  existing.replaceWith(newEl)
+}
+
+/** Update the welcome title and description shown at the top of a text channel. */
 function updateRoomWelcomeBanner () {
   if (!dom.roomWelcomeTitle || !dom.roomWelcomeDesc) return
 
@@ -457,6 +272,11 @@ function updateRoomWelcomeBanner () {
     : `This is the start of #${channelName}.`
 }
 
+/**
+ * Append a single new message to the bottom of the visible list.
+ * Skips if search results are active, the message belongs to a different channel,
+ * or it is a thread reply. This is the fast path for incoming messages.
+ */
 function appendMessage (msg: ClientMessage) {
   if (state.searchResultsActive) return
   if (!state.activeRoom) return
@@ -470,10 +290,15 @@ function appendMessage (msg: ClientMessage) {
   if (el) getMessagesContainer().appendChild(el)
 }
 
+/** Return true if a message can be visually grouped with the one above it. */
 function isGroupableMessage (msg: ClientMessage) {
   return msg?.type === 'text' || msg?.type === 'file'
 }
 
+/**
+ * Walk backwards from `startIndex` to find the nearest groupable message.
+ * Used to determine whether the current message should suppress its avatar/name.
+ */
 function getPreviousGroupableMessage (messages: ClientMessage[], startIndex: number) {
   for (let index = startIndex; index >= 0; index--) {
     const candidate = messages[index]
@@ -482,6 +307,7 @@ function getPreviousGroupableMessage (messages: ClientMessage[], startIndex: num
   return null
 }
 
+/** Dispatch to the correct typed element builder based on `msg.type`. */
 function createMessageEl (msg: ClientMessage, lastSender: string | null, lastTime: number) {
   if (msg.type === 'system') return createSystemMessageEl(msg)
   if (msg.type === 'file') return createFileMessageEl(msg, lastSender, lastTime)
@@ -490,6 +316,7 @@ function createMessageEl (msg: ClientMessage, lastSender: string | null, lastTim
   return null
 }
 
+/** Return avatar `<img>` or initials fallback HTML for the message sender. */
 function getSenderAvatarMarkup (msg: ClientMessage) {
   const isSelf = msg.sender === state.identity?.publicKey
   const avatar = msg.senderAvatar || (isSelf ? state.profile.avatar : null)
@@ -498,6 +325,10 @@ function getSenderAvatarMarkup (msg: ClientMessage) {
     : getDefaultAvatar(msg.senderName)
 }
 
+/**
+ * Build a system event row (join, leave, rename, pin, etc.).
+ * Returns null for action types that should not appear in the message list.
+ */
 function createSystemMessageEl (msg: ClientMessage) {
   if (msg.action === 'call-signal' || msg.action === 'call-start' || msg.action === 'call-join' || msg.action === 'call-end') return null
   if (msg.action === 'message-edit') return null
@@ -536,6 +367,7 @@ function createSystemMessageEl (msg: ClientMessage) {
   return div
 }
 
+/** Build a legacy voice event row (offer/answer/hangup). */
 function createVoiceMessageEl (msg: ClientMessage) {
   const div = document.createElement('div')
   div.className = 'flex items-center gap-2 px-1 py-1 text-xs text-quibble-text-m fade-in'
@@ -549,9 +381,14 @@ function createVoiceMessageEl (msg: ClientMessage) {
   return div
 }
 
+/**
+ * Build a file attachment row with download, pin, thread, and react buttons.
+ * Grouped with the previous message when same sender within 7 minutes.
+ */
 function createFileMessageEl (msg: ClientMessage, lastSender: string | null, lastTime: number) {
   const grouped = msg.sender === lastSender && (msg.timestamp - lastTime) < 420000
   const wrapper = document.createElement('div')
+  wrapper.dataset.msgId = msg.id || ''
   const reactionBar = renderReactionBar(msg)
 
   const fileCard = `
@@ -618,9 +455,15 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
   return wrapper
 }
 
+/**
+ * Build a text message row with edit, pin, thread, and react buttons.
+ * Renders an inline edit input when `inlineEditMessageId` matches `msg.id`.
+ * Grouped with the previous message when same sender within 7 minutes.
+ */
 function createTextMessageEl (msg: ClientMessage, lastSender: string | null, lastTime: number) {
   const grouped = msg.sender === lastSender && (msg.timestamp - lastTime) < 420000
   const div = document.createElement('div')
+  div.dataset.msgId = msg.id || ''
   const reactionBar = renderReactionBar(msg)
   const previews = renderUrlPreviews(msg)
   const canEdit = msg.sender === state.identity?.publicKey
@@ -705,6 +548,7 @@ function createTextMessageEl (msg: ClientMessage, lastSender: string | null, las
   return div
 }
 
+/** Wire keyboard (Enter/Escape) and button events to the inline edit input inside `container`. */
 function wireInlineEditEvents (container: HTMLElement, msg: ClientMessage) {
   const input = container.querySelector(`[data-inline-edit-input="${esc(msg.id || '')}"]`) as HTMLInputElement | null
   if (!input) return
@@ -731,11 +575,12 @@ function wireInlineEditEvents (container: HTMLElement, msg: ClientMessage) {
   container.querySelector('.cancel-edit-btn')?.addEventListener('click', cancelInlineEdit)
 }
 
+/** Enter inline edit mode for a message, rendering its input field and focusing it. */
 function beginInlineEdit (msg: ClientMessage) {
   if (!msg?.id) return
   inlineEditMessageId = msg.id
   inlineEditDraft = String(msg.text || '')
-  renderMessages()
+  updateMessageEl(msg.id)
 
   requestAnimationFrame(() => {
     const safeId = CSS?.escape ? CSS.escape(String(msg.id)) : String(msg.id)
@@ -746,12 +591,19 @@ function beginInlineEdit (msg: ClientMessage) {
   })
 }
 
+/** Exit inline edit mode without saving, restoring the message to its original display. */
 function cancelInlineEdit () {
+  const id = inlineEditMessageId
   inlineEditMessageId = null
   inlineEditDraft = ''
-  renderMessages()
+  if (id) updateMessageEl(id)
 }
 
+/**
+ * Clear edit state and send the edited text to the backend.
+ * The UI update happens immediately (edit field is hidden); the message text
+ * updates when the server echoes back a `message-edit` system message.
+ */
 function submitInlineEdit (msg: ClientMessage, nextValue: string) {
   if (!msg?.id || !state.activeRoom) return
   const current = String(msg.text || '')
@@ -760,7 +612,7 @@ function submitInlineEdit (msg: ClientMessage, nextValue: string) {
 
   inlineEditMessageId = null
   inlineEditDraft = ''
-  renderMessages()
+  updateMessageEl(msg.id)
 
   send({
     type: 'edit-message',
@@ -771,178 +623,4 @@ function submitInlineEdit (msg: ClientMessage, nextValue: string) {
   })
 }
 
-// Message input / files / emoji
-
-dom.messageInput.addEventListener('keydown', (e: KeyboardEvent) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault()
-    sendMessage()
-  }
-})
-
-function updateMessageInputSize () {
-  if (!dom.messageInput) return
-  const minHeight = 48
-  const maxHeight = 192
-
-  dom.messageInput.style.height = `${minHeight}px`
-  const nextHeight = Math.min(dom.messageInput.scrollHeight, maxHeight)
-  dom.messageInput.style.height = `${nextHeight}px`
-  dom.messageInput.style.overflowY = dom.messageInput.scrollHeight > maxHeight ? 'auto' : 'hidden'
-}
-
-dom.messageInput.addEventListener('input', () => {
-  updateMessageInputSize()
-})
-
-function scheduleMessageInputSizeSync () {
-  requestAnimationFrame(() => updateMessageInputSize())
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    scheduleMessageInputSizeSync()
-  }, { once: true })
-} else {
-  scheduleMessageInputSizeSync()
-}
-
-window.addEventListener('load', () => {
-  scheduleMessageInputSizeSync()
-}, { once: true })
-
-document.fonts?.ready
-  ?.then(() => {
-    scheduleMessageInputSizeSync()
-  })
-  .catch(() => {})
-
-function onMessagesScroll (el: HTMLElement) {
-  if (!state.activeRoom) return
-  if (el.scrollTop > 120) return
-  const cursor = state.historyCursorByRoom.get(state.activeRoom)
-  if (cursor == null) return
-  requestRoomHistory(state.activeRoom, { count: 100, beforeSeq: cursor as number })
-}
-
-dom.messagesScroll?.addEventListener('scroll', () => onMessagesScroll(dom.messagesScroll))
-dom.dmMessagesScroll?.addEventListener('scroll', () => onMessagesScroll(dom.dmMessagesScroll))
-
-function sendMessage () {
-  const text = dom.messageInput.value.trim()
-  if (!text || !state.activeRoom) return
-  const room = state.rooms.get(state.activeRoom)
-  if (room?.writable === false) {
-    appAlert('This room is read-only for this identity. Ask an existing writer to grant write access first.', { title: 'Read-only room' })
-    return
-  }
-
-  send({
-    type: 'send-message',
-    roomKey: state.activeRoom,
-    channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general',
-    text
-  })
-
-  dom.messageInput.value = ''
-  updateMessageInputSize()
-}
-
-dom.btnAttachFile.addEventListener('click', () => dom.fileInput.click())
-dom.fileInput.addEventListener('change', async (e: Event) => {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (!file || !state.activeRoom) return
-
-  const dataBase64 = await fileToBase64(file)
-  send({
-    type: 'upload-file',
-    roomKey: state.activeRoom,
-    channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general',
-    fileName: file.name,
-    mimeType: file.type || 'application/octet-stream',
-    dataBase64
-  })
-
-  dom.fileInput.value = ''
-})
-
-dom.btnEmoji.addEventListener('click', () => {
-  dom.emojiPicker.classList.toggle('hidden')
-  renderEmojiPicker()
-})
-
-function rebuildRoomEmojiMap (roomKey: string) {
-  const map = new Map()
-  const msgs = state.messagesByRoom.get(roomKey) || []
-
-  for (const m of msgs) {
-    if (m?.type === 'system' && m?.action === 'custom-emoji-add' && m?.data?.name && m?.data?.imageData) {
-      map.set(String(m.data.name).toLowerCase(), m.data.imageData)
-    }
-    if (m?.type === 'system' && m?.action === 'custom-emoji-remove' && m?.data?.name) {
-      map.delete(String(m.data.name).toLowerCase())
-    }
-  }
-
-  state.roomEmojis.set(roomKey, map)
-}
-
-let cachedSystemEmojiList: string[] | null = null
-function getSystemEmojiList () {
-  if (Array.isArray(cachedSystemEmojiList) && cachedSystemEmojiList.length > 0) return cachedSystemEmojiList
-
-  const list = [...UNICODE_EMOJIS]
-  const seen = new Set(list)
-  const pushUnique = (emoji: string) => {
-    if (!emoji || seen.has(emoji)) return
-    seen.add(emoji)
-    list.push(emoji)
-  }
-
-  const ranges = [
-    [0x2600, 0x27BF],
-    [0x1F000, 0x1FAFF]
-  ]
-
-  for (const [start, end] of ranges) {
-    for (let codePoint = start; codePoint <= end; codePoint++) {
-      const emoji = String.fromCodePoint(codePoint)
-      if (/\p{Emoji_Presentation}/u.test(emoji)) {
-        pushUnique(emoji)
-      }
-    }
-  }
-
-  cachedSystemEmojiList = list
-  return cachedSystemEmojiList
-}
-
-function renderEmojiPicker () {
-  if (!dom.emojiGrid || !dom.customEmojiGrid) return
-
-  dom.customEmojiGrid.innerHTML = ''
-  const custom = state.roomEmojis.get(state.activeRoom!) || new Map()
-  for (const [name, src] of custom) {
-    const b = document.createElement('button')
-    b.className = 'h-8 w-8 rounded hover:bg-quibble-hover flex items-center justify-center'
-    b.title = `:${name}:`
-    b.innerHTML = `<img src="${src}" class="h-6 w-6 rounded" alt=":${name}:">`
-    b.addEventListener('click', () => insertAtCursor(dom.messageInput, `:${name}:`))
-    dom.customEmojiGrid.appendChild(b)
-  }
-
-  dom.emojiGrid.innerHTML = ''
-  const allSystemEmojis = getSystemEmojiList()
-  const fragment = document.createDocumentFragment()
-  for (const emoji of allSystemEmojis) {
-    const b = document.createElement('button')
-    b.className = 'h-8 w-8 rounded hover:bg-quibble-hover text-xl leading-none'
-    b.textContent = emoji
-    b.addEventListener('click', () => insertAtCursor(dom.messageInput, emoji))
-    fragment.appendChild(b)
-  }
-  dom.emojiGrid.appendChild(fragment)
-}
-
-// Admin
 

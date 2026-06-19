@@ -128,6 +128,11 @@ function createVoiceTile (peerId: string, name: string, avatar: string | null, m
   return tile
 }
 
+/**
+ * (Re-)render all participant tiles in the voice channel stage.
+ * Iterates `state.callParticipants` (replacing the old `peerConnections` loop),
+ * then restarts per-peer speaking monitors and syncs video tile visibility.
+ */
 function renderVoiceStageParticipants (): void {
   const container = dom.voiceParticipants
   if (!container) return
@@ -137,17 +142,19 @@ function renderVoiceStageParticipants (): void {
   const selfMuted = state.settings.micEnabled === false
   container.appendChild(createVoiceTile('local', selfName, state.profile.avatar || null, selfMuted))
 
-  for (const peerId of state.peerConnections.keys()) {
+  for (const peerId of state.callParticipants.keys()) {
     const info = getVoicePeerInfo(peerId)
     container.appendChild(createVoiceTile(peerId, info.name, info.avatar, false))
   }
 
   startVoiceSpeakingMonitors()
-  if (typeof updateVoiceChannelStageVisibility === 'function') {
-    updateVoiceChannelStageVisibility()
-  }
 }
 
+/**
+ * Start per-peer audio level monitors for the voice stage, highlighting
+ * each tile's ring when speech is detected. Stops previous monitors first.
+ * Uses `state.callParticipants` for remote streams.
+ */
 function startVoiceSpeakingMonitors (): void {
   stopVoiceSpeakingMonitors()
 
@@ -156,8 +163,9 @@ function startVoiceSpeakingMonitors (): void {
     if (m) voiceSpeakerIntervals.set('local', m)
   }
 
-  for (const [peerId, stream] of state.remoteStreams) {
-    const m = monitorStreamVolume(stream, (s) => setVoiceTileSpeaking(peerId, s))
+  for (const [peerId, participant] of state.callParticipants) {
+    if (!participant.stream) continue
+    const m = monitorStreamVolume(participant.stream, (s) => setVoiceTileSpeaking(peerId, s))
     if (m) voiceSpeakerIntervals.set(peerId, m)
   }
 }

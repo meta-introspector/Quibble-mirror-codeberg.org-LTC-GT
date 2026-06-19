@@ -5,14 +5,20 @@ let presenceRefreshTimer: ReturnType<typeof setInterval> | null = null
 let lastPresenceBroadcastAt = 0
 let autoBitrateTimer: ReturnType<typeof setInterval> | null = null
 
-function normalizePresenceStatus (value: unknown) {
+/** Normalise a raw presence value to 'active' or 'away'. */
+function normalizePresenceStatus (value: unknown): string {
   const status = String(value || 'active').toLowerCase()
   if (status === 'active' || status === 'away') return status
   if (status === 'online') return 'active'
   return 'away'
 }
 
-function resolveEffectivePresenceStatus (status: string | null | undefined, lastActivityAt: number | null | undefined) {
+/**
+ * Resolve the effective presence status, accounting for inactivity time.
+ * Returns 'away' if the status is 'active' but the user has been idle for
+ * more than `PRESENCE_AWAY_AFTER_MS`.
+ */
+function resolveEffectivePresenceStatus (status: string | null | undefined, lastActivityAt: number | null | undefined): string {
   const normalized = normalizePresenceStatus(status)
   const at = Number(lastActivityAt) || 0
   if (normalized !== 'active') return normalized
@@ -20,13 +26,18 @@ function resolveEffectivePresenceStatus (status: string | null | undefined, last
   return (Date.now() - at >= PRESENCE_AWAY_AFTER_MS) ? 'away' : 'active'
 }
 
+/**
+ * Return display metadata for the current presence status: a label,
+ * a CSS dot colour class, and whether the user appears online.
+ */
 function getPresenceMeta (statusOverride?: string | null, lastActivityAt?: number | null) {
   const status = resolveEffectivePresenceStatus(statusOverride || state.settings.presenceStatus, lastActivityAt || state.lastPresenceActivityAt)
   if (status === 'away') return { label: 'Online - Away', dotClass: 'bg-quibble-blurple', visibleOnline: true }
   return { label: 'Online - Active', dotClass: 'bg-quibble-green', visibleOnline: true }
 }
 
-function schedulePresenceAwayTimer () {
+/** Schedule a timer that will set the user away after inactivity elapses. */
+function schedulePresenceAwayTimer (): void {
   if (presenceAwayTimer) clearTimeout(presenceAwayTimer)
   if (normalizePresenceStatus(state.settings.presenceStatus) === 'away') return
 
@@ -38,7 +49,8 @@ function schedulePresenceAwayTimer () {
   }, remaining)
 }
 
-function maybeSetPresenceAway () {
+/** Set presence to 'away' if the inactivity threshold has been reached. */
+function maybeSetPresenceAway (): void {
   const lastActivityAt = Number(state.lastPresenceActivityAt) || 0
   if (!lastActivityAt) return
   if ((Date.now() - lastActivityAt) < PRESENCE_AWAY_AFTER_MS) {
@@ -48,7 +60,11 @@ function maybeSetPresenceAway () {
   setPresenceStatus('away', { forceBroadcast: true, at: lastActivityAt })
 }
 
-function setPresenceStatus (status: string, options: { broadcast?: boolean; forceBroadcast?: boolean; at?: number } = {}) {
+/**
+ * Set the local presence status, persist it, and broadcast to the room if
+ * the status changed or `forceBroadcast` is set.
+ */
+function setPresenceStatus (status: string, options: { broadcast?: boolean; forceBroadcast?: boolean; at?: number } = {}): void {
   const nextStatus = normalizePresenceStatus(status)
   const prevStatus = normalizePresenceStatus(state.settings.presenceStatus)
   const changed = nextStatus !== prevStatus
@@ -68,7 +84,12 @@ function setPresenceStatus (status: string, options: { broadcast?: boolean; forc
   updateMemberList()
 }
 
-function noteLocalPresenceActivity (_source = 'ui') {
+/**
+ * Record user activity and reset the presence away timer.
+ * Also sends a heartbeat if the user was away or if the heartbeat
+ * interval has elapsed.
+ */
+function noteLocalPresenceActivity (_source = 'ui'): void {
   const now = Date.now()
   state.lastPresenceActivityAt = now
 
@@ -83,7 +104,8 @@ function noteLocalPresenceActivity (_source = 'ui') {
   updateMemberList()
 }
 
-function initPresenceTracking () {
+/** Initialise presence tracking timers and activity listeners. */
+function initPresenceTracking (): void {
   if (!Number.isFinite(Number(state.lastPresenceActivityAt))) {
     state.lastPresenceActivityAt = Date.now()
   }
@@ -108,34 +130,41 @@ function initPresenceTracking () {
   })
 }
 
-function applyLocalMediaTrackState () {
-  if (!state.localCallStream) {
-    updateGlobalMediaButtons()
+/**
+ * Enable or disable local media tracks to match `state.localMedia`.
+ * Uses in-call `localMedia` rather than persisted settings so that
+ * toggling camera mid-call does not corrupt the saved preference.
+ */
+function applyLocalMediaTrackState (): void {
+  if (!state.localCallStream || !state.localMedia) {
+    if (typeof updateGlobalMediaButtons === 'function') updateGlobalMediaButtons()
     return
   }
 
-  const micEnabled = state.settings.micEnabled !== false
-  let camEnabled = state.settings.cameraEnabled !== false
-  if (state.activeCall && state.activeCall.scope === 'voice') {
-    camEnabled = camEnabled && Boolean(state.voiceCallVideoActive)
+  for (const track of state.localCallStream.getAudioTracks()) {
+    track.enabled = state.localMedia.micEnabled
   }
-
-  for (const track of state.localCallStream.getAudioTracks()) track.enabled = micEnabled
-  for (const track of state.localCallStream.getVideoTracks()) track.enabled = camEnabled
-  updateGlobalMediaButtons()
-
-  if (typeof updateVoiceChannelStageVisibility === 'function') {
-    updateVoiceChannelStageVisibility()
+  for (const track of state.localCallStream.getVideoTracks()) {
+    track.enabled = state.localMedia.cameraEnabled
   }
+  if (typeof updateGlobalMediaButtons === 'function') updateGlobalMediaButtons()
 }
 
-function toggleGlobalMicrophone () {
-  state.settings.micEnabled = !(state.settings.micEnabled !== false)
+/**
+ * Toggle the microphone for the current call session.
+ * Writes to `state.localMedia.micEnabled` and the persisted settings
+ * so the preference is remembered across calls.
+ */
+function toggleGlobalMicrophone (): void {
+  const next = !(state.settings.micEnabled !== false)
+  state.settings.micEnabled = next
   saveClientSettings()
+  if (state.localMedia) state.localMedia.micEnabled = next
   applyLocalMediaTrackState()
 }
 
-function getCallRecordingMimeType () {
+/** Return the best supported MIME type for call recording, or an empty string. */
+function getCallRecordingMimeType (): string {
   if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return ''
   const candidates = [
     'video/webm;codecs=av01.0.08M.08,opus',
@@ -150,18 +179,25 @@ function getCallRecordingMimeType () {
   return ''
 }
 
-function syncCallRecordingAudioSources () {
+/**
+ * Sync the Web Audio graph used for call recording.
+ * Adds source nodes for streams with live audio (local + remote) and
+ * disconnects nodes for streams that are no longer active.
+ * Uses `state.callParticipants` for remote streams.
+ */
+function syncCallRecordingAudioSources (): void {
   const recording = state.callRecording
   if (!recording.active || !recording.audioContext || !recording.audioDestination) return
 
-  const targetStreams = new Map()
+  const targetStreams = new Map<string, MediaStream>()
   if (recording.includeSelf && state.localCallStream) {
     const localAudioTracks = state.localCallStream.getAudioTracks().filter((track) => track.readyState === 'live')
     if (localAudioTracks.length) targetStreams.set(`self:${state.localCallStream.id}`, state.localCallStream)
   }
-  for (const [peer, stream] of state.remoteStreams) {
-    const audioTracks = stream.getAudioTracks().filter((track) => track.readyState === 'live')
-    if (audioTracks.length) targetStreams.set(`peer:${peer}`, stream)
+  for (const [peer, participant] of state.callParticipants) {
+    if (!participant.stream) continue
+    const audioTracks = participant.stream.getAudioTracks().filter((track) => track.readyState === 'live')
+    if (audioTracks.length) targetStreams.set(`peer:${peer}`, participant.stream)
   }
 
   for (const [key, node] of recording.audioSources.entries()) {
@@ -180,7 +216,8 @@ function syncCallRecordingAudioSources () {
   }
 }
 
-function buildRecordingFileName () {
+/** Build a timestamped file name for a call recording download. */
+function buildRecordingFileName (): string {
   const date = new Date()
   const pad = (value: number) => String(value).padStart(2, '0')
   const stamp = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`
@@ -188,7 +225,8 @@ function buildRecordingFileName () {
   return `quibble-${roomName || 'call'}-${stamp}.webm`
 }
 
-async function stopCallRecording () {
+/** Stop an active call recording, trigger a download, and clean up state. */
+async function stopCallRecording (): Promise<void> {
   const recording = state.callRecording
   if (!recording.active) return
 
@@ -232,10 +270,11 @@ async function stopCallRecording () {
   recording.audioDestination = null
   recording.audioContext = null
   recording.startedAt = 0
-  refreshCallControlsMenu()
+  if (typeof refreshCallControlsMenu === 'function') refreshCallControlsMenu()
 }
 
-function buildCameraConstraintsFromSettings () {
+/** Build `getUserMedia` video constraints from the current HD/device settings. */
+function buildCameraConstraintsFromSettings (): MediaTrackConstraintSet & { deviceId?: { exact: string } } {
   const constraints: MediaTrackConstraintSet & { deviceId?: { exact: string } } = {
     width: state.settings.enableHD === false
       ? { ideal: 960, max: 1280 }
@@ -251,7 +290,11 @@ function buildCameraConstraintsFromSettings () {
   return constraints
 }
 
-function getPeerVideoSender (pc: RTCPeerConnection) {
+/**
+ * Find the RTCRtpSender that carries the video track on `pc`.
+ * Checks both `getSenders()` and `getTransceivers()` for compatibility.
+ */
+function getPeerVideoSender (pc: RTCPeerConnection): RTCRtpSender | null {
   const byTrack = pc.getSenders().find((sender: RTCRtpSender) => sender?.track?.kind === 'video')
   if (byTrack) return byTrack
   const transceiver = pc.getTransceivers().find((candidate: RTCRtpTransceiver) => {
@@ -262,7 +305,12 @@ function getPeerVideoSender (pc: RTCPeerConnection) {
   return transceiver?.sender || null
 }
 
-async function ensureLocalCameraTrack () {
+/**
+ * Ensure the local call stream has a real (non-dummy) live camera track.
+ * Acquires a new camera track via `getUserMedia` if none is present, replacing
+ * any existing dummy track. Returns the live track, or null on failure.
+ */
+async function ensureLocalCameraTrack (): Promise<MediaStreamTrack | null> {
   if (!state.localCallStream) return null
   const existing = state.localCallStream.getVideoTracks().find((track) => !(track as any).isDummy && track.readyState === 'live') || null
   if (existing) return existing
@@ -283,8 +331,15 @@ async function ensureLocalCameraTrack () {
   }
 }
 
-async function replaceVideoTrack (track: MediaStreamTrack | null) {
-  for (const pc of state.peerConnections.values()) {
+/**
+ * Replace the video track on every active peer connection.
+ * Iterates `state.callParticipants` for peer connections (replacing the old
+ * `peerConnections` map). Passes `null` to disable video sending.
+ */
+async function replaceVideoTrack (track: MediaStreamTrack | null): Promise<void> {
+  for (const participant of state.callParticipants.values()) {
+    const pc = participant.peerConnection
+    if (!pc) continue
     try {
       const sender = getPeerVideoSender(pc)
       if (sender) {
@@ -301,8 +356,13 @@ async function replaceVideoTrack (track: MediaStreamTrack | null) {
   }
 }
 
-function computeAutoCallBitrate () {
-  const peerCount = Math.max(1, state.peerConnections.size || state.peers.size || 1)
+/**
+ * Compute the target per-connection bitrate based on network conditions,
+ * peer count, and whether screen sharing is active.
+ * Uses `state.callParticipants` to count connected peers.
+ */
+function computeAutoCallBitrate (): number {
+  const peerCount = Math.max(1, state.callParticipants.size || state.peers.size || 1)
   const networkStatus = state.p2pNetworkTest?.status || 'idle'
   const hdEnabled = state.settings.enableHD !== false
   const isScreenShare = Boolean(state.callScreenStream)
@@ -315,12 +375,17 @@ function computeAutoCallBitrate () {
   if (!hdEnabled) perPeer = Math.min(perPeer, 700000)
   if (isScreenShare) perPeer = Math.max(perPeer, 2200000)
 
-  const connectedBias = Math.max(1, [...state.peerConnections.values()].filter((pc) => pc.connectionState === 'connected').length)
+  const connectedBias = Math.max(1, [...state.callParticipants.values()]
+    .filter(p => p.peerConnection?.connectionState === 'connected').length)
   const total = Math.floor((perPeer * connectedBias) / peerCount)
   return Math.max(240000, Math.min(8000000, total))
 }
 
-function setCallBitrateMode (mode: string | number) {
+/**
+ * Set the call bitrate mode ('auto' or a numeric bps value), persist it,
+ * and apply the new target immediately.
+ */
+function setCallBitrateMode (mode: string | number): void {
   const value = String(mode || 'auto').toLowerCase()
   state.settings.callBitrateMode = value === 'auto' ? 'auto' : String(Number(value) > 0 ? Number(value) : 'auto')
   saveClientSettings()
@@ -328,7 +393,12 @@ function setCallBitrateMode (mode: string | number) {
   ensureAutoCallBitrateLoop()
 }
 
-function ensureAutoCallBitrateLoop () {
+/**
+ * Start or restart the auto-bitrate adjustment loop (runs every 4 s).
+ * Clears any existing timer; no-op when not in a call or when bitrate is
+ * set to a fixed value.
+ */
+function ensureAutoCallBitrateLoop (): void {
   if (autoBitrateTimer) {
     clearInterval(autoBitrateTimer)
     autoBitrateTimer = null

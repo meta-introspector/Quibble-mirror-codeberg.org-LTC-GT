@@ -26,12 +26,13 @@ declare function getLocalPeerId (): string | null
 
 // Media controls
 declare function toggleGlobalMicrophone (): void
-declare function toggleGlobalCamera (): void
+declare function toggleGlobalCamera (): Promise<void>
+declare function toggleCallScreenShare (): Promise<void>
+declare function toggleCallRecording (): Promise<void>
 declare function updateGlobalMediaButtons (): void
 
 // DM call stage
 declare function showDmCallStage (): void
-declare function updateDmCallStageLayout (): void
 declare function monitorStreamVolume (stream: MediaStream, onVolume: (speaking: boolean) => void): { stop: () => void } | null
 
 // Voice channel stage
@@ -43,11 +44,16 @@ declare function syncVoiceStageVisibility (): void
 declare function setVoiceTileVideo (peerId: string, stream: MediaStream | null): void
 
 // Call stage UI (app.calls.calling.ui.ts)
+declare function renderCallUi (): void
+declare function renderCallButtons (): void
+declare function renderDmCallStage (): void
 declare function showCallStage (mode: string): void
 declare function hideCallStage (): void
 declare function showInlineVoiceCallControls (): void
-declare function updateVoiceChannelStageVisibility (): void
 declare function attachLocalStream (stream: MediaStream): void
+
+// Media state signal (app.calls.presence-members.ui.ts)
+declare function sendMediaStateSignal (): void
 
 // Connection UI (app.bootstrap.connection.ui.ts)
 declare function showApp (): void

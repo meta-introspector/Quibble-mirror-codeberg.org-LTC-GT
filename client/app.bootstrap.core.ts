@@ -43,26 +43,18 @@ const state: ClientState = {
   friendRequests: new Map(), // pubKey -> { name, roomKey }
   linkPreviewCache: new Map(),
 
-  activeCall: null, // { id, mode, roomKey, channelId }
+  activeCall: null,
   localCallStream: null,
   rtcIceServers: [],
-  /** peerKey → RTCPeerConnection (via PeerJS MediaConnection) */
-  peerConnections: new Map(),
-  /** peerKey → PeerJS MediaConnection */
-  mediaConnections: new Map(),
+  /** All active call participants (replaces peerConnections/mediaConnections/remoteStreams/remoteCameraStates). */
+  callParticipants: new Map<string, CallParticipant>(),
+  /** In-call ephemeral mic/camera state; null when not in a call. */
+  localMedia: null,
   /** The DHT peer instance used for WebRTC signaling over Hyperswarm. */
   dhtPeer: null,
-  /** peerKey → MediaStream received from that peer */
-  remoteStreams: new Map(),
   callTheater: false,
   /** Screen capture stream; kept separate from localCallStream so camera can be restored on stop. */
   callScreenStream: null,
-  /**
-   * Whether the local user has enabled their camera inside a voice channel.
-   */
-  voiceCallVideoActive: false,
-  /** peerId → boolean; updated via camera-toggle signals to drive voice tile video display. */
-  remoteCameraStates: new Map(),
   callRecording: {
     active: false,
     recorder: null,

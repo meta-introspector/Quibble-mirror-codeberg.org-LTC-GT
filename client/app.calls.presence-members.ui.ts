@@ -1,9 +1,11 @@
-function updateGlobalMediaButtons () {
-  const micEnabled = state.settings.micEnabled !== false
-  let camEnabled = state.settings.cameraEnabled !== false
-  if (state.activeCall && state.activeCall.scope === 'voice') {
-    camEnabled = camEnabled && Boolean(state.voiceCallVideoActive)
-  }
+/**
+ * Sync all call-control button states from `state.localMedia` and
+ * `state.activeCall`. Reads in-call `localMedia` rather than persisted
+ * settings so mid-call toggles are reflected immediately.
+ */
+function updateGlobalMediaButtons (): void {
+  const micEnabled = state.localMedia ? state.localMedia.micEnabled : state.settings.micEnabled !== false
+  const camEnabled = state.localMedia ? state.localMedia.cameraEnabled : state.settings.cameraEnabled !== false
 
   if (dom.btnToggleMicGlobal) {
     dom.btnToggleMicGlobal.classList.toggle('text-quibble-red', !micEnabled)
@@ -13,10 +15,8 @@ function updateGlobalMediaButtons () {
   }
   if (dom.btnToggleCameraGlobal) {
     const inCall = Boolean(state.activeCall)
-    // Hide camera button when not in a call (matches Discord — camera is call-specific)
     toggle(dom.btnToggleCameraGlobal, inCall)
     if (inCall) {
-      // Green when camera is on, red when disabled (like Discord's active/muted states)
       dom.btnToggleCameraGlobal.classList.toggle('text-quibble-green', camEnabled)
       dom.btnToggleCameraGlobal.classList.toggle('text-quibble-red', !camEnabled)
       dom.btnToggleCameraGlobal.classList.toggle('bg-quibble-active', !camEnabled)
@@ -28,89 +28,60 @@ function updateGlobalMediaButtons () {
   }
 
   toggle(dom.micDisabledSlash, !micEnabled)
-  // Only show camera slash when in a call and camera is off (not when not in a call)
   toggle(dom.cameraDisabledSlash, Boolean(state.activeCall) && !camEnabled)
 
-  // Sync DM call stage controls
   toggle(dom.callStageMicSlash, !micEnabled)
   toggle(dom.callStageCameraSlash, !camEnabled)
   dom.btnCallStageMic?.classList.toggle('text-[#da373c]', !micEnabled)
   dom.btnCallStageCamera?.classList.toggle('text-[#da373c]', !camEnabled)
   dom.btnCallStageCamera?.classList.toggle('text-quibble-green', camEnabled)
-
-  refreshCallControlsMenu()
 }
 
-async function toggleGlobalCamera () {
-  if (state.activeCall && state.activeCall.scope === 'voice') {
-    state.voiceCallVideoActive = !state.voiceCallVideoActive
-    try {
-      if (state.voiceCallVideoActive) {
-        const camTrack = await ensureLocalCameraTrack()
-        if (camTrack) {
-          await replaceVideoTrack(camTrack)
-        }
-      }
-    } catch (err) {
-      console.warn('Failed to update local camera track:', err)
+/**
+ * Toggle the local camera on or off for the active call.
+ * Unified across DM and voice scopes — writes to `state.localMedia.cameraEnabled`
+ * (not persisted settings). Sends a `media-state` signal so remote peers update
+ * their video tiles immediately.
+ */
+async function toggleGlobalCamera (): Promise<void> {
+  if (!state.localMedia) return
+
+  state.localMedia.cameraEnabled = !state.localMedia.cameraEnabled
+
+  try {
+    if (state.localMedia.cameraEnabled) {
+      const camTrack = await ensureLocalCameraTrack()
+      if (camTrack) await replaceVideoTrack(camTrack)
     }
-    send({
-      type: 'call-signal',
-      roomKey: state.activeRoom,
-      channelId: state.activeCall.channelId,
-      callId: state.activeCall.id,
-      signal: {
-        kind: 'camera-toggle',
-        peerId: getLocalPeerId(),
-        cameraActive: state.voiceCallVideoActive
-      }
-    })
-  } else {
-    state.settings.cameraEnabled = !(state.settings.cameraEnabled !== false)
-    saveClientSettings()
-    try {
-      if (state.settings.cameraEnabled) {
-        const camTrack = await ensureLocalCameraTrack()
-        if (camTrack) {
-          await replaceVideoTrack(camTrack)
-          if (state.localCallStream) attachLocalStream(state.localCallStream)
-        }
-      } else if (dom.localVideo) {
-        dom.localVideo.srcObject = null
-        dom.localVideo.classList.add('hidden')
-      }
-    } catch (err) {
-      console.warn('Failed to update global camera track:', err)
-    }
+  } catch (err) {
+    console.warn('Failed to update local camera track:', err)
   }
+
   applyLocalMediaTrackState()
+  sendMediaStateSignal()
+  renderCallUi()
 }
 
-function renderRemoteVideos () {
-  if (!dom.remoteVideos) return
-
-  const isVoice = state.activeCall?.scope === 'voice'
-
-  if (!isVoice) {
-    dom.remoteVideos.innerHTML = ''
-    for (const [peer, stream] of state.remoteStreams) {
-      const video = document.createElement('video')
-      video.autoplay = true
-      video.playsInline = true
-      video.className = 'w-full rounded bg-black/40'
-      video.dataset.peer = peer
-      video.srcObject = stream
-      bindCallVideoFullscreen(video, peer)
-      dom.remoteVideos.appendChild(video)
-    }
-  }
-
-  if (typeof updateVoiceChannelStageVisibility === 'function') {
-    updateVoiceChannelStageVisibility()
-  }
+/**
+ * Send the local participant's current camera and screen-share state to all
+ * peers in the active call via a `media-state` signal.
+ * Replaces the old `camera-toggle` signal and works for both DM and voice scopes.
+ */
+function sendMediaStateSignal (): void {
+  if (!state.activeCall) return
+  sendCallSignal({
+    kind: 'media-state',
+    peerId: getLocalPeerId(),
+    cameraActive: Boolean(state.localMedia?.cameraEnabled),
+    screenShareActive: Boolean(state.localMedia?.screenShareActive)
+  })
 }
 
-function bindCallVideoFullscreen (videoEl: HTMLVideoElement | DomRef, label = 'participant') {
+/**
+ * Wire a video element to be toggled to fullscreen on click.
+ * Sets `cursor: zoom-in` and a helpful title attribute.
+ */
+function bindCallVideoFullscreen (videoEl: HTMLVideoElement | DomRef, label = 'participant'): void {
   if (!videoEl) return
   videoEl.style.cursor = 'zoom-in'
   videoEl.title = `Click to fullscreen ${label}`
@@ -126,6 +97,10 @@ function bindCallVideoFullscreen (videoEl: HTMLVideoElement | DomRef, label = 'p
   }
 }
 
+/**
+ * Return all visible video elements (local + remote) for the call recording
+ * canvas compositor. Only returns elements that have a media source attached.
+ */
 function getCallRecordingElements () {
   const includeSelf = state.callRecording.includeSelf !== false
   const tiles = []
@@ -139,7 +114,11 @@ function getCallRecordingElements () {
   return tiles.filter((video) => video.readyState >= 2 || video.srcObject)
 }
 
-function drawRecordingFrame () {
+/**
+ * Draw one frame of the call recording canvas (tile layout of all video
+ * elements) and schedule the next frame via `requestAnimationFrame`.
+ */
+function drawRecordingFrame (): void {
   const recording = state.callRecording
   if (!recording.active || !recording.canvas) return
   const ctx = recording.canvas.getContext('2d')
@@ -197,7 +176,8 @@ function drawRecordingFrame () {
   recording.animationFrame = window.requestAnimationFrame(drawRecordingFrame)
 }
 
-async function startCallRecording () {
+/** Start a call recording session, wiring up canvas/audio mix and MediaRecorder. */
+async function startCallRecording (): Promise<void> {
   if (!state.activeCall || state.callRecording.active) return
   if (typeof MediaRecorder === 'undefined') {
     await appAlert('Recording is not supported in this browser.', { title: 'Recording unavailable' })
@@ -258,10 +238,11 @@ async function startCallRecording () {
   drawRecordingFrame()
   recording.audioSyncTimer = setInterval(syncCallRecordingAudioSources, 1500)
   recorder.start(1000)
-  refreshCallControlsMenu()
+  if (typeof refreshCallControlsMenu === 'function') refreshCallControlsMenu()
 }
 
-async function toggleCallRecording () {
+/** Toggle call recording on or off. */
+async function toggleCallRecording (): Promise<void> {
   if (state.callRecording.active) {
     await stopCallRecording()
   } else {
@@ -269,42 +250,30 @@ async function toggleCallRecording () {
   }
 }
 
-async function toggleCallScreenShare () {
+/**
+ * Toggle screen sharing for the active call.
+ * On stop: restores the camera track (if `localMedia.cameraEnabled`), updates
+ * `localMedia.screenShareActive`, sends a `media-state` signal, and re-renders.
+ * On start: captures the display, replaces the video track, sets
+ * `localMedia.screenShareActive = true`, sends a signal, and re-renders.
+ * `renderCallUi()` → `renderDmCallStage()` handles the `dom.localVideo` update.
+ */
+async function toggleCallScreenShare (): Promise<void> {
   if (!state.activeCall || !state.localCallStream) return
-
-  const isVoice = state.activeCall.scope === 'voice'
 
   if (state.callScreenStream) {
     for (const track of state.callScreenStream.getTracks()) track.stop()
     state.callScreenStream = null
-    const cameraEnabled = state.settings.cameraEnabled !== false
+    if (state.localMedia) state.localMedia.screenShareActive = false
+
+    const cameraEnabled = state.localMedia?.cameraEnabled ?? false
     const camTrack = cameraEnabled ? (await ensureLocalCameraTrack()) : null
     await replaceVideoTrack(camTrack)
 
-    if (isVoice) {
-      if (typeof updateVoiceChannelStageVisibility === 'function') updateVoiceChannelStageVisibility()
-      send({
-        type: 'call-signal',
-        roomKey: state.activeRoom,
-        channelId: state.activeCall.channelId,
-        callId: state.activeCall.id,
-        signal: {
-          kind: 'camera-toggle',
-          peerId: getLocalPeerId(),
-          cameraActive: cameraEnabled && Boolean(state.voiceCallVideoActive)
-        }
-      })
-    } else {
-      if (camTrack) {
-        attachLocalStream(state.localCallStream)
-      } else if (dom.localVideo) {
-        dom.localVideo.srcObject = null
-        dom.localVideo.classList.add('hidden')
-      }
-    }
-
+    sendMediaStateSignal()
+    renderCallUi()
     dom.btnCallScreenShare?.classList.remove('bg-quibble-blurple')
-    refreshCallControlsMenu()
+    if (typeof refreshCallControlsMenu === 'function') refreshCallControlsMenu()
     return
   }
 
@@ -314,38 +283,28 @@ async function toggleCallScreenShare () {
     if (!screenTrack) return
 
     state.callScreenStream = display
+    if (state.localMedia) state.localMedia.screenShareActive = true
     await replaceVideoTrack(screenTrack)
 
-    if (isVoice) {
-      if (typeof updateVoiceChannelStageVisibility === 'function') updateVoiceChannelStageVisibility()
-      send({
-        type: 'call-signal',
-        roomKey: state.activeRoom,
-        channelId: state.activeCall.channelId,
-        callId: state.activeCall.id,
-        signal: {
-          kind: 'camera-toggle',
-          peerId: getLocalPeerId(),
-          cameraActive: true
-        }
-      })
-    } else {
-      dom.localVideo.srcObject = display
-      dom.localVideo.classList.remove('hidden')
-      bindCallVideoFullscreen(dom.localVideo, 'you')
-    }
+    sendMediaStateSignal()
+    renderCallUi()
 
     screenTrack.onended = () => {
       if (state.callScreenStream) toggleCallScreenShare().catch(() => {})
     }
     dom.btnCallScreenShare?.classList.add('bg-quibble-blurple')
-    refreshCallControlsMenu()
+    if (typeof refreshCallControlsMenu === 'function') refreshCallControlsMenu()
   } catch (err) {
     console.error('Screen share failed', err)
   }
 }
 
-function applyCallBitrate (bitrate: string | number) {
+/**
+ * Apply a bitrate target to all active peer connections.
+ * Iterates `state.callParticipants` for peer connections (replacing the old
+ * `peerConnections` map). Accepts `'auto'` to use the computed adaptive value.
+ */
+function applyCallBitrate (bitrate: string | number): void {
   const mode = String(bitrate || state.settings.callBitrateMode || 'auto').toLowerCase()
   const usingAuto = mode === 'auto'
   const target = usingAuto
@@ -356,7 +315,9 @@ function applyCallBitrate (bitrate: string | number) {
   if (dom.callBitrateMenu) dom.callBitrateMenu.value = usingAuto ? 'auto' : String(target)
 
   const effectiveVideoCap = state.settings.enableHD === false ? Math.min(target, 700000) : target
-  for (const pc of state.peerConnections.values()) {
+  for (const participant of state.callParticipants.values()) {
+    const pc = participant.peerConnection
+    if (!pc) continue
     for (const sender of pc.getSenders()) {
       if (!sender?.track?.kind || !sender?.getParameters || !sender?.setParameters) continue
       if (sender.track.kind !== 'audio' && sender.track.kind !== 'video') continue
@@ -374,14 +335,19 @@ function applyCallBitrate (bitrate: string | number) {
     }
   }
 
-  refreshCallControlsMenu()
+  if (typeof refreshCallControlsMenu === 'function') refreshCallControlsMenu()
 }
 
-function refreshCallControlsMenu () {
+/**
+ * Sync the call controls dropdown menu with current call state.
+ * Reads camera state from `state.localMedia` when in a call so that
+ * mid-call toggles are reflected without touching persisted settings.
+ */
+function refreshCallControlsMenu (): void {
   const hasCall = Boolean(state.activeCall)
   const inCall = hasCall && state.activeCall?.roomKey === state.activeRoom
-  const micEnabled = state.settings.micEnabled !== false
-  const camEnabled = state.settings.cameraEnabled !== false
+  const micEnabled = state.localMedia ? state.localMedia.micEnabled : state.settings.micEnabled !== false
+  const camEnabled = state.localMedia ? state.localMedia.cameraEnabled : state.settings.cameraEnabled !== false
 
   if (dom.callBitrateMenu && dom.callBitrate) {
     const mode = String(state.settings.callBitrateMode || dom.callBitrate.value || 'auto')
@@ -426,7 +392,8 @@ function refreshCallControlsMenu () {
 
 // Members panel
 
-function updateMembersToggleButton (isOn = state.membersVisible) {
+/** Sync the members panel toggle button icon to the current `isOn` state. */
+function updateMembersToggleButton (isOn = state.membersVisible): void {
   const on = Boolean(isOn)
   toggle(dom.iconMembersOn, !on)
   toggle(dom.iconMembersOff, on)
@@ -440,7 +407,12 @@ dom.btnToggleMembers.addEventListener('click', () => {
   updateMembersToggleButton(state.membersVisible)
 })
 
-function updateMemberList () {
+/**
+ * Re-render the members sidebar for the active room.
+ * Groups members into Active and Away rows using presence state derived
+ * from message history.
+ */
+function updateMemberList (): void {
   if (!dom.memberListActive || !dom.memberListAway) return
   dom.memberListActive.innerHTML = ''
   dom.memberListAway.innerHTML = ''
@@ -515,7 +487,11 @@ function updateMemberList () {
   updateSecurityStatus()
 }
 
-function createMemberEl ({ key, name, avatar, isOnline, isAway = false, isSelf, isOwner = false }: { key?: string; name: string; avatar?: string | null; isOnline: boolean; isAway?: boolean; isSelf: boolean; isOwner?: boolean }) {
+/**
+ * Create a member list row element for the given member.
+ * Shows an avatar/initial, presence dot, friend button, and DM button.
+ */
+function createMemberEl ({ key, name, avatar, isOnline, isAway = false, isSelf, isOwner = false }: { key?: string; name: string; avatar?: string | null; isOnline: boolean; isAway?: boolean; isSelf: boolean; isOwner?: boolean }): HTMLElement {
   const div = document.createElement('div')
   div.className = 'flex items-center gap-3 px-2 py-1.5 rounded hover:bg-quibble-hover cursor-pointer group'
   const av = avatar ? `<img src="${avatar}" class="w-full h-full object-cover">` : getDefaultAvatar(name)

@@ -1,3 +1,7 @@
+/**
+ * Scan message history to find a call-start event in `channelId` that has
+ * not yet received a matching call-end. Returns `{ callId, mode }` or null.
+ */
 function findActiveCallInChannel (channelId: string): { callId: string; mode: string } | null {
   if (!state.activeRoom || !channelId) return null
   const roomMsgs = state.messagesByRoom.get(state.activeRoom) || []
@@ -25,20 +29,40 @@ function findActiveCallInChannel (channelId: string): { callId: string; mode: st
   return null
 }
 
+/**
+ * Build the current participant list for `channelId` from message history.
+ * Only includes peers confirmed present via a `call-join` message AND either
+ * connected in `state.callParticipants` or whose join message is < 3 s old
+ * (to handle the window before PeerJS connects).
+ */
 function getVoiceChannelParticipants (channelId: string) {
-  if (!state.activeRoom || !channelId || !state.activeCall) return []
-  if (state.activeCall.roomKey !== state.activeRoom || state.activeCall.channelId !== channelId) return []
+  if (!state.activeRoom || !channelId) return []
 
-  const callId = state.activeCall.id
-  const participants = new Map()
   const selfKey = state.identity?.publicKey
-  if (selfKey) {
+  const participants = new Map()
+
+  // Find the active call for this channel from message history — works whether
+  // or not the local user has joined (enables pre-join presence like Discord).
+  const activeCallInfo = findActiveCallInChannel(channelId)
+  const callId = activeCallInfo?.callId
+
+  // Whether the local user is currently in this channel's call.
+  const inCall = Boolean(
+    state.activeCall &&
+    state.activeCall.channelId === channelId &&
+    state.activeCall.id === callId
+  )
+
+  // Add self immediately when in the call (message may not have arrived yet).
+  if (inCall && selfKey) {
     participants.set(selfKey, {
       name: state.profile.fullName || state.profile.username || 'You',
       avatar: state.profile.avatar || null,
       isSelf: true
     })
   }
+
+  if (!callId) return []
 
   const roomMsgs = state.messagesByRoom.get(state.activeRoom) || []
   for (const msg of roomMsgs) {
@@ -55,12 +79,14 @@ function getVoiceChannelParticipants (channelId: string) {
 
     const isSelf = msg.sender === selfKey
     if (!isSelf) {
-      const isConnected = state.mediaConnections.has(msg.sender) || state.remoteStreams.has(msg.sender)
-      const msgTime = Number(msg.timestamp) || 0
-      const isRecent = Date.now() - msgTime < 3000
-      if (!isConnected && !isRecent) {
-        continue
+      if (inCall) {
+        // When in the call, verify WebRTC connection (allow brief grace window).
+        const isConnected = state.callParticipants.has(msg.sender)
+        const msgTime = Number(msg.timestamp) || 0
+        const isRecent = Date.now() - msgTime < 3000
+        if (!isConnected && !isRecent) continue
       }
+      // When not yet in the call, show all message senders — pre-join presence.
     }
 
     participants.set(msg.sender, {
@@ -73,6 +99,11 @@ function getVoiceChannelParticipants (channelId: string) {
   return [...participants.entries()].map(([key, meta]) => ({ key, ...meta }))
 }
 
+/**
+ * Re-render the text and voice channel lists in the left sidebar for the
+ * active room. Builds voice channel rows with inline participant tiles and
+ * join/select buttons. No-op when not in a room or in a DM.
+ */
 function renderChannelLists () {
   if (!state.activeRoom) return
   if (isActiveDmRoom()) {
@@ -256,7 +287,7 @@ dom.btnVoice?.addEventListener('click', async () => { await startCall('voice') }
 dom.btnVideoCall?.addEventListener('click', async () => { await startCall('video') })
 dom.btnEndCall?.addEventListener('click', async () => { await endCall(true) })
 dom.btnCallStageMic?.addEventListener('click', () => { toggleGlobalMicrophone() })
-dom.btnCallStageCamera?.addEventListener('click', async () => { await toggleGlobalCamera(); updateDmCallStageLayout() })
+dom.btnCallStageCamera?.addEventListener('click', async () => { await toggleGlobalCamera() })
 dom.btnCallStageScreen?.addEventListener('click', async () => { await toggleCallScreenShare() })
 dom.btnCallStageEnd?.addEventListener('click', async () => { await endCall(true) })
 dom.btnCallControls?.addEventListener('click', (e) => {
@@ -297,8 +328,8 @@ dom.btnCallMicMenu?.addEventListener('click', () => {
   toggleGlobalMicrophone()
   refreshCallControlsMenu?.()
 })
-dom.btnCallCameraMenu?.addEventListener('click', () => {
-  toggleGlobalCamera()
+dom.btnCallCameraMenu?.addEventListener('click', async () => {
+  await toggleGlobalCamera()
   refreshCallControlsMenu?.()
 })
 dom.btnCallScreenShareMenu?.addEventListener('click', async () => {
@@ -313,8 +344,8 @@ dom.btnCallTheaterMenu?.addEventListener('click', () => {
   dom.btnCallTheater?.click()
   refreshCallControlsMenu?.()
 })
-dom.btnCallFullscreenMenu?.addEventListener('click', async () => {
-  await (dom.btnCallFullscreen?.click())
+dom.btnCallFullscreenMenu?.addEventListener('click', () => {
+  dom.btnCallFullscreen?.click()
   refreshCallControlsMenu?.()
 })
 

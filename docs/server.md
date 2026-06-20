@@ -65,5 +65,5 @@ On connect the server sends each client an `rtc-config` message with the ICE ser
 - `QUIBBLE_ICE_SERVERS_JSON` - a full JSON array of `{ urls, username?, credential? }`, used verbatim.
 - `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` - point every client at your own TURN server.
 
-Users can also set their own STUN/TURN server in Settings, which overrides the server defaults locally. See [stun-turn.md](../docs/stun-turn.md).
+Users can also set their own STUN/TURN server in Settings, which overrides the server defaults locally. See [stun-turn.md](stun-turn.md).
 

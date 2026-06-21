@@ -49,3 +49,6 @@ coverage/
 
 # Rust build artifacts
 application/src-tauri/target/
+
+# mkdocs build output
+site/

@@ -22,6 +22,12 @@ export type NotificationEntry = {
   read: boolean
 }
 
+/** The local user's persisted muted users/rooms preferences. */
+export type NotificationPreferences = {
+  mutedRooms: string[]
+  mutedUsers: string[]
+}
+
 /** The local user's persisted profile data. */
 export type Profile = {
   fullName?: string

@@ -63,6 +63,14 @@ export interface SessionContext {
   markNotificationRead: (id: string) => void
   dismissNotification: (id: string) => void
   markAllNotificationsRead: () => void
+  loadPreferences: () => NotificationPreferences
+  savePreferences: (preferences: NotificationPreferences) => void
+  muteRoom: (roomKey: string) => NotificationPreferences
+  unmuteRoom: (roomKey: string) => NotificationPreferences
+  muteUser: (peerKey: string) => NotificationPreferences
+  unmuteUser: (peerKey: string) => NotificationPreferences
+  isRoomMuted: (roomKey: string) => boolean
+  isUserMuted: (peerKey: string) => boolean
   scheduleLocalReset: () => void
   scheduleIdentityReload: () => void
 }

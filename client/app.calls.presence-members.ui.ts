@@ -496,6 +496,8 @@ function createMemberEl ({ key, name, avatar, isOnline, isAway = false, isSelf, 
   div.className = 'flex items-center gap-3 px-2 py-1.5 rounded hover:bg-quibble-hover cursor-pointer group'
   const av = avatar ? `<img src="${avatar}" class="w-full h-full object-cover">` : getDefaultAvatar(name)
   const isFriend = key ? state.friends.has(key) : false
+  const isMuted = key ? state.mutedUsers.has(key) : false
+  const muteLabel = isMuted ? 'Unmute' : 'Mute'
   const dotClass = isAway ? 'bg-quibble-blurple' : 'bg-quibble-green'
   const crownBadge = isOwner
     ? '<div style="position:absolute; top:-8px; left:50%; transform:translateX(-50%); z-index:3; pointer-events:none; line-height:1;" title="Server Owner" aria-label="Server Owner">👑</div>'
@@ -507,10 +509,20 @@ function createMemberEl ({ key, name, avatar, isOnline, isAway = false, isSelf, 
       ${crownBadge}
       ${isOnline ? `<div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 ${dotClass} rounded-full border-2 border-quibble-members"></div>` : ''}
     </div>
-    <span class="text-sm text-quibble-text-s group-hover:text-quibble-text truncate flex-1">${esc(name)}</span>
+    <span class="text-sm text-quibble-text-s group-hover:text-quibble-text truncate flex-1 ${isMuted ? 'opacity-70' : ''}">${esc(name)}</span>
+    ${(!isSelf && key) ? `<button class="mute-btn text-[11px] px-2 py-0.5 rounded bg-quibble-active text-quibble-text">${muteLabel}</button>` : ''}
     ${(!isSelf && key) ? `<button class="friend-btn text-[11px] px-2 py-0.5 rounded ${isFriend ? 'bg-quibble-green text-white' : 'bg-quibble-active text-quibble-text'}">${isFriend ? 'Friend' : 'Add'}</button>` : ''}
     ${(!isSelf && key && isFriend) ? '<button class="dm-btn text-[11px] px-2 py-0.5 rounded bg-quibble-blurple text-white">DM</button>' : ''}
   `
+
+  div.querySelector('.mute-btn')?.addEventListener('click', () => {
+    if (!key) return
+    if (state.mutedUsers.has(key)) {
+      send({ type: 'preferences-unmute-user', key })
+    } else {
+      send({ type: 'preferences-mute-user', key })
+    }
+  })
 
   div.querySelector('.friend-btn')?.addEventListener('click', () => {
     if (!key || !state.activeRoom || isFriend) return

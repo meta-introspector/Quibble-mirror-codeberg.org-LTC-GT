@@ -41,6 +41,8 @@ const state: ClientState = {
   messageReactionsByRoom: new Map(),
   friends: new Map(), // pubKey -> { name }
   friendRequests: new Map(), // pubKey -> { name, roomKey }
+  mutedRooms: new Set<string>(),
+  mutedUsers: new Set<string>(),
   linkPreviewCache: new Map(),
 
   activeCall: null,

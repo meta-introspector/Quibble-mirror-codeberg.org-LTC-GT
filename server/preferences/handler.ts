@@ -33,17 +33,17 @@ export function handleUnmuteRoom (ctx: PipelineContext) {
 /** Adds a peer key to the muted users list. */
 export function handleMuteUser (ctx: PipelineContext) {
   const { ws, msg, muteUser } = ctx
-  const peerKey = String(msg.peerKey || '').trim()
-  if (!peerKey) return
-  const preferences = muteUser(peerKey)
+  const key = String(msg.key || '').trim()
+  if (!key) return
+  const preferences = muteUser(key)
   ws.send(JSON.stringify({ type: 'preferences-updated', preferences }))
 }
 
 /** Removes a peer key from the muted users list. */
 export function handleUnmuteUser (ctx: PipelineContext) {
   const { ws, msg, unmuteUser } = ctx
-  const peerKey = String(msg.peerKey || '').trim()
-  if (!peerKey) return
-  const preferences = unmuteUser(peerKey)
+  const key = String(msg.key || '').trim()
+  if (!key) return
+  const preferences = unmuteUser(key)
   ws.send(JSON.stringify({ type: 'preferences-updated', preferences }))
 }

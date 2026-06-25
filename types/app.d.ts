@@ -309,6 +309,8 @@ interface ClientState {
   messageReactionsByRoom: Map<string, Map<string, Map<string, Set<string>>>>
   friends: Map<string, { name: string; dmRoomKey?: string }>
   friendRequests: Map<string, { name: string; roomKey: string; outgoing?: boolean }>
+  mutedRooms: Set<string>
+  mutedUsers: Set<string>
   linkPreviewCache: Map<string, Record<string, unknown>>
   activeCall: ActiveCall | null
   localCallStream: MediaStream | null

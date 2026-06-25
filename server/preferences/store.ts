@@ -59,11 +59,11 @@ export function createPreferencesStore (identity: Identity) {
   }
 
   /** Adds a peer key to the muted users list. No-op if the user is already muted. */
-  function muteUser (peerKey: string): NotificationPreferences {
+  function muteUser (key: string): NotificationPreferences {
     const preferences = loadPreferences()
 
-    if (!preferences.mutedUsers.includes(peerKey)) {
-      preferences.mutedUsers.push(peerKey)
+    if (!preferences.mutedUsers.includes(key)) {
+      preferences.mutedUsers.push(key)
       savePreferences(preferences)
     }
 
@@ -71,9 +71,9 @@ export function createPreferencesStore (identity: Identity) {
   }
 
   /** Removes a peer key from the muted users list. No-op if the user is not muted. */
-  function unmuteUser (peerKey: string): NotificationPreferences {
+  function unmuteUser (key: string): NotificationPreferences {
     const preferences = loadPreferences()
-    const filtered = preferences.mutedUsers.filter(key => key !== peerKey)
+    const filtered = preferences.mutedUsers.filter(mutedKey => mutedKey !== key)
 
     if (filtered.length === preferences.mutedUsers.length) return preferences
 
@@ -88,8 +88,8 @@ export function createPreferencesStore (identity: Identity) {
   }
 
   /** Returns true if the peer key is muted. */
-  function isUserMuted (peerKey: string): boolean {
-    return loadPreferences().mutedUsers.includes(peerKey)
+  function isUserMuted (key: string): boolean {
+    return loadPreferences().mutedUsers.includes(key)
   }
 
   return {

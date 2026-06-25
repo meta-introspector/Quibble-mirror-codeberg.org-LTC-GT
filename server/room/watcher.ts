@@ -5,11 +5,36 @@
 
 import type { WebSocket } from 'ws'
 import type { Room } from '../../lib/room.js'
+import type { NotificationEntry } from '../context.js'
+
+type MentionWatcherOpts = {
+  getSenderHex: () => string
+  getMentionName: () => string
+  isRoomMuted: (roomKey: string) => boolean
+  isUserMuted: (key: string) => boolean
+  loadNotifications: () => NotificationEntry[]
+  pushNotification: (type: NotificationEntry['type'], payload: Record<string, unknown>) => NotificationEntry
+}
+
+function escapeRegExp (value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function messageMentionsName (text: string, mentionName: string) {
+  const name = String(mentionName || '').trim()
+  if (!name) return false
+  const pattern = new RegExp(`(^|[^\\w])@${escapeRegExp(name)}(?=$|[^\\w])`, 'i')
+  return pattern.test(String(text || ''))
+}
+
+function hasMentionNotification (notifications: NotificationEntry[], messageId: string) {
+  return notifications.some((entry) => entry.type === 'mention' && String(entry.payload?.messageId || '') === messageId)
+}
 
 export function createRoomWatcher () {
   const roomWatchers = new Map<string, Set<{ ws: WebSocket | null; unsub: (() => void) | null }>>()
 
-  function startWatching (room: Room, keyHex: string, ws: WebSocket) {
+  function startWatching (room: Room, keyHex: string, ws: WebSocket, opts?: MentionWatcherOpts) {
     if (!roomWatchers.has(keyHex)) roomWatchers.set(keyHex, new Set())
     const watchers = roomWatchers.get(keyHex)!
 
@@ -43,6 +68,36 @@ export function createRoomWatcher () {
           roomKey: keyHex,
           msg: { ...msg, _seq: seq }
         }))
+      } catch {}
+
+      if (!opts) return
+      if (msg?.type !== 'text') return
+      if (!msg?.id || !msg?.text || !msg?.sender) return
+      if (opts.isRoomMuted(keyHex)) return
+
+      const senderHex = String(msg.sender)
+      if (senderHex === opts.getSenderHex()) return
+      if (opts.isUserMuted(senderHex)) return
+
+      const mentionName = opts.getMentionName()
+      if (!messageMentionsName(String(msg.text || ''), mentionName)) return
+
+      const messageId = String(msg.id)
+      const notifications = opts.loadNotifications()
+      if (hasMentionNotification(notifications, messageId)) return
+
+      const mentionNotification = opts.pushNotification('mention', {
+        roomKey: keyHex,
+        messageId,
+        senderKey: senderHex,
+        senderName: String(msg.senderName || senderHex.slice(0, 8)),
+        text: String(msg.text || '').slice(0, 240),
+        timestamp: Number(msg.timestamp) || Date.now(),
+        mentionName
+      })
+
+      try {
+        ws.send(JSON.stringify({ type: 'notifications', notifications: [mentionNotification] }))
       } catch {}
     })
 

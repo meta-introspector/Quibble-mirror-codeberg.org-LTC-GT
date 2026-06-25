@@ -13,6 +13,7 @@ import { handleSendMessage, handleEditMessage, handleToggleMessageReaction, hand
 import { handleStartCall, handleJoinCall, handleCallSignal, handleEndCall, handleLeaveCall } from './calls/handler.js'
 import { handleFriendRequest, handleFriendAccept, handleRemoveFriend, handleDeclineFriendRequest } from './friends/handler.js'
 import { handleMarkNotificationRead, handleDismissNotification, handleMarkAllNotificationsRead } from './notifications/handler.js'
+import { handleGetPreferences, handleMuteRoom, handleUnmuteRoom, handleMuteUser, handleUnmuteUser } from './preferences/handler.js'
 
 export async function dispatchMessage (pctx: PipelineContext): Promise<void> {
   switch (pctx.msg.type) {
@@ -53,6 +54,11 @@ export async function dispatchMessage (pctx: PipelineContext): Promise<void> {
     case 'notification-read':          handleMarkNotificationRead(pctx); break
     case 'notification-dismiss':       handleDismissNotification(pctx); break
     case 'notifications-read-all':     handleMarkAllNotificationsRead(pctx); break
+    case 'preferences-get':            handleGetPreferences(pctx); break
+    case 'preferences-mute-room':      handleMuteRoom(pctx); break
+    case 'preferences-unmute-room':    handleUnmuteRoom(pctx); break
+    case 'preferences-mute-user':      handleMuteUser(pctx); break
+    case 'preferences-unmute-user':    handleUnmuteUser(pctx); break
     case 'reset-local-db':            resetLocalDb(pctx); break
     case 'download-seed-phrase':      await downloadSeedPhrase(pctx); break
     case 'import-seed-phrase':        await importSeedPhraseHandler(pctx); break

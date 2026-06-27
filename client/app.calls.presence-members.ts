@@ -344,11 +344,8 @@ async function replaceVideoTrack (track: MediaStreamTrack | null): Promise<void>
       const sender = getPeerVideoSender(pc)
       if (sender) {
         await sender.replaceTrack(track || null)
-      } else if (track && state.localCallStream) {
-        const sourceStream = state.callScreenStream && state.callScreenStream.getVideoTracks().includes(track)
-          ? state.callScreenStream
-          : state.localCallStream
-        pc.addTrack(track, sourceStream)
+      } else {
+        console.warn('[call] replaceVideoTrack: no video sender on peer connection — dummy track may not have been added')
       }
     } catch (err) {
       console.warn('replaceVideoTrack failed for peer connection:', err)

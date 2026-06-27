@@ -307,20 +307,21 @@ async function requestCallMedia (mode: string): Promise<MediaStream | null> {
     // For video calls always request camera, regardless of persisted preference.
     const camEnabled = mode === 'video' ? true : state.settings.cameraEnabled !== false
     const audio: MediaTrackConstraintSet & { deviceId?: { exact: string } } = {
-      noiseSuppression: Boolean(state.settings.noiseCancellation),
-      echoCancellation: Boolean(state.settings.noiseCancellation)
+      echoCancellation: state.settings.echoCancellation !== false,
+      noiseSuppression: state.settings.noiseSuppression !== false,
+      autoGainControl: state.settings.autoGainControl !== false
     }
     if (state.settings.micId) audio.deviceId = { exact: state.settings.micId }
     const video: MediaTrackConstraintSet & { deviceId?: { exact: string } } = {
       width: state.settings.enableHD === false
         ? { ideal: 960, max: 1280 }
-        : { ideal: 1920, max: 2560 },
+        : { ideal: 1280, max: 1920 },
       height: state.settings.enableHD === false
         ? { ideal: 540, max: 720 }
-        : { ideal: 1080, max: 1440 },
+        : { ideal: 720, max: 1080 },
       frameRate: state.settings.enableHD === false
         ? { ideal: 24, max: 30 }
-        : { ideal: 30, max: 60 }
+        : { ideal: 30, max: 30 }
     }
     if (state.settings.cameraId) video.deviceId = { exact: state.settings.cameraId }
 

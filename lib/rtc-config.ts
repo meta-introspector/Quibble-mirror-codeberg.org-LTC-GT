@@ -20,15 +20,8 @@ export const STUN_PRESETS: Record<string, IceServer> = {
 
 export const DEFAULT_STUN: IceServer = STUN_PRESETS.cloudflare
 
-/** Metered open-relay TURN — shared static credentials, no signup required. */
-const METERED_USER = 'e8dd65b92c81bce34e5765b8'
-const METERED_CRED = 'kMQuBG7UrDaAx3uv'
-export const DEFAULT_TURN: IceServer[] = [
-  { urls: 'turn:global.relay.metered.ca:80', username: METERED_USER, credential: METERED_CRED },
-  { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: METERED_USER, credential: METERED_CRED },
-  { urls: 'turn:global.relay.metered.ca:443', username: METERED_USER, credential: METERED_CRED },
-  { urls: 'turn:global.relay.metered.ca:443?transport=tcp', username: METERED_USER, credential: METERED_CRED }
-]
+/** TURN is configured via TURN_URL / TURN_USERNAME / TURN_CREDENTIAL env vars (see .env.example). */
+export const DEFAULT_TURN: IceServer[] = []
 
 export interface BuildIceOpts {
   /** Verbatim override (e.g. QUIBBLE_ICE_SERVERS_JSON). Wins over everything. */

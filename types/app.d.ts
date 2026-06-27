@@ -114,7 +114,9 @@ interface ClientSettings {
   cameraEnabled: boolean
   micEnabled: boolean
   presenceStatus: string
-  noiseCancellation: boolean
+  echoCancellation: boolean
+  noiseSuppression: boolean
+  autoGainControl: boolean
   enableHD: boolean
   recordSelfInCall: boolean
   callBitrateMode: string

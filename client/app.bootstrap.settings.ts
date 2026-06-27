@@ -17,7 +17,9 @@ function loadClientSettings () {
       presenceStatus: PRESENCE_STATUSES.includes(parsed.presenceStatus)
         ? parsed.presenceStatus
         : (parsed.presenceStatus === 'online' ? 'active' : 'away'),
-      noiseCancellation: parsed.noiseCancellation !== false,
+      echoCancellation: parsed.echoCancellation !== undefined ? parsed.echoCancellation !== false : parsed.noiseCancellation !== false,
+      noiseSuppression: parsed.noiseSuppression !== undefined ? parsed.noiseSuppression !== false : parsed.noiseCancellation !== false,
+      autoGainControl: parsed.autoGainControl !== undefined ? parsed.autoGainControl !== false : true,
       enableHD: parsed.enableHD !== false,
       recordSelfInCall: parsed.recordSelfInCall !== false,
       callBitrateMode: (String(parsed.callBitrateMode || 'auto').toLowerCase() === 'auto' || Number(parsed.callBitrateMode) > 0)
@@ -42,7 +44,9 @@ function saveClientSettings () {
       cameraEnabled: state.settings.cameraEnabled !== false,
       micEnabled: state.settings.micEnabled !== false,
       presenceStatus: state.settings.presenceStatus || 'active',
-      noiseCancellation: state.settings.noiseCancellation,
+      echoCancellation: state.settings.echoCancellation,
+      noiseSuppression: state.settings.noiseSuppression,
+      autoGainControl: state.settings.autoGainControl,
       enableHD: state.settings.enableHD !== false,
       recordSelfInCall: state.settings.recordSelfInCall !== false,
       callBitrateMode: String(state.settings.callBitrateMode || 'auto'),

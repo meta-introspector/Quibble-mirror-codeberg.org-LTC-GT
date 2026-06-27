@@ -85,6 +85,9 @@ function removeParticipant (remotePeerId: string): void {
 function clearAllParticipants (): void {
   for (const p of state.callParticipants.values()) {
     if (p.mediaConnection) { try { p.mediaConnection.close() } catch {} }
+    if (p.stream) {
+      for (const t of p.stream.getTracks()) { try { t.stop() } catch {} }
+    }
   }
   state.callParticipants.clear()
 }
@@ -261,17 +264,17 @@ function getCallScopeLabel (scope: { scope?: string; roomKey?: string; channelId
  */
 function createDummyVideoTrack (): MediaStreamTrack {
   const canvas = document.createElement('canvas')
-  canvas.width = 640
-  canvas.height = 480
+  canvas.width = 16
+  canvas.height = 16
   const ctx = canvas.getContext('2d')
   if (ctx) {
     ctx.fillStyle = '#000000'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
   }
   const stream = (canvas as any).captureStream
-    ? (canvas as any).captureStream(10)
+    ? (canvas as any).captureStream(1)
     : (canvas as any).mozCaptureStream
-      ? (canvas as any).mozCaptureStream(10)
+      ? (canvas as any).mozCaptureStream(1)
       : null
   if (stream && stream.getVideoTracks().length > 0) {
     const track = stream.getVideoTracks()[0]
@@ -307,20 +310,21 @@ async function requestCallMedia (mode: string): Promise<MediaStream | null> {
     // For video calls always request camera, regardless of persisted preference.
     const camEnabled = mode === 'video' ? true : state.settings.cameraEnabled !== false
     const audio: MediaTrackConstraintSet & { deviceId?: { exact: string } } = {
-      noiseSuppression: Boolean(state.settings.noiseCancellation),
-      echoCancellation: Boolean(state.settings.noiseCancellation)
+      echoCancellation: state.settings.echoCancellation !== false,
+      noiseSuppression: state.settings.noiseSuppression !== false,
+      autoGainControl: state.settings.autoGainControl !== false
     }
     if (state.settings.micId) audio.deviceId = { exact: state.settings.micId }
     const video: MediaTrackConstraintSet & { deviceId?: { exact: string } } = {
       width: state.settings.enableHD === false
         ? { ideal: 960, max: 1280 }
-        : { ideal: 1920, max: 2560 },
+        : { ideal: 1280, max: 1920 },
       height: state.settings.enableHD === false
         ? { ideal: 540, max: 720 }
-        : { ideal: 1080, max: 1440 },
+        : { ideal: 720, max: 1080 },
       frameRate: state.settings.enableHD === false
         ? { ideal: 24, max: 30 }
-        : { ideal: 30, max: 60 }
+        : { ideal: 30, max: 30 }
     }
     if (state.settings.cameraId) video.deviceId = { exact: state.settings.cameraId }
 
@@ -668,6 +672,7 @@ async function endCall (notifyRemote: boolean): Promise<void> {
   }
   if (state.callScreenStream) {
     for (const t of state.callScreenStream.getTracks()) t.stop()
+    state.callScreenStream = null
   }
 
   state.localCallStream = null

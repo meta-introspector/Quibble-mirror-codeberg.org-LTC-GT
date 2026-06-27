@@ -261,17 +261,17 @@ function getCallScopeLabel (scope: { scope?: string; roomKey?: string; channelId
  */
 function createDummyVideoTrack (): MediaStreamTrack {
   const canvas = document.createElement('canvas')
-  canvas.width = 640
-  canvas.height = 480
+  canvas.width = 16
+  canvas.height = 16
   const ctx = canvas.getContext('2d')
   if (ctx) {
     ctx.fillStyle = '#000000'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
   }
   const stream = (canvas as any).captureStream
-    ? (canvas as any).captureStream(10)
+    ? (canvas as any).captureStream(1)
     : (canvas as any).mozCaptureStream
-      ? (canvas as any).mozCaptureStream(10)
+      ? (canvas as any).mozCaptureStream(1)
       : null
   if (stream && stream.getVideoTracks().length > 0) {
     const track = stream.getVideoTracks()[0]

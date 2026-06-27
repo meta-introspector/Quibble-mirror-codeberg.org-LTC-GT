@@ -85,6 +85,9 @@ function removeParticipant (remotePeerId: string): void {
 function clearAllParticipants (): void {
   for (const p of state.callParticipants.values()) {
     if (p.mediaConnection) { try { p.mediaConnection.close() } catch {} }
+    if (p.stream) {
+      for (const t of p.stream.getTracks()) { try { t.stop() } catch {} }
+    }
   }
   state.callParticipants.clear()
 }
@@ -669,6 +672,7 @@ async function endCall (notifyRemote: boolean): Promise<void> {
   }
   if (state.callScreenStream) {
     for (const t of state.callScreenStream.getTracks()) t.stop()
+    state.callScreenStream = null
   }
 
   state.localCallStream = null

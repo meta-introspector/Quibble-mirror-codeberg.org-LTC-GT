@@ -90,6 +90,7 @@ function renderDmCallStage (): void {
 
   // Remote video tiles — one <video> per participant that has a stream.
   if (dom.remoteVideos) {
+    for (const v of dom.remoteVideos.querySelectorAll('video')) v.srcObject = null
     dom.remoteVideos.innerHTML = ''
     for (const [peerId, participant] of state.callParticipants) {
       if (!participant.stream) continue
@@ -178,7 +179,10 @@ function hideCallStage (): void {
     dom.localVideo.srcObject = null
     hide(dom.localVideo)
   }
-  if (dom.remoteVideos) dom.remoteVideos.innerHTML = ''
+  if (dom.remoteVideos) {
+    for (const v of dom.remoteVideos.querySelectorAll('video')) v.srcObject = null
+    dom.remoteVideos.innerHTML = ''
+  }
   renderCallButtons()
   updateHeaderActionVisibility?.()
 }

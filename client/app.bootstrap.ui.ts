@@ -63,7 +63,9 @@ function hydrateSettingsModal () {
   if (!dom.settingsFullName) return
   dom.settingsFullName.value = state.profile.fullName || ''
   dom.settingsUsername.value = state.profile.username || ''
-  dom.settingsNoiseCancel.checked = Boolean(state.settings.noiseCancellation)
+  if (dom.settingsEchoCancel) dom.settingsEchoCancel.checked = state.settings.echoCancellation !== false
+  if (dom.settingsNoiseSuppression) dom.settingsNoiseSuppression.checked = state.settings.noiseSuppression !== false
+  if (dom.settingsAutoGainControl) dom.settingsAutoGainControl.checked = state.settings.autoGainControl !== false
   if (dom.settingsEnableHD) dom.settingsEnableHD.checked = state.settings.enableHD !== false
   if (dom.settingsRecordSelf) dom.settingsRecordSelf.checked = state.settings.recordSelfInCall !== false
   dom.settingsNotificationTone.value = state.settings.notificationTone
@@ -342,7 +344,9 @@ dom.btnSaveUserSettings?.addEventListener('click', async () => {
   state.profile.username = username
   state.settings.cameraId = dom.settingsCamera?.value || ''
   state.settings.micId = dom.settingsMic?.value || ''
-  state.settings.noiseCancellation = Boolean(dom.settingsNoiseCancel?.checked)
+  state.settings.echoCancellation = Boolean(dom.settingsEchoCancel?.checked)
+  state.settings.noiseSuppression = Boolean(dom.settingsNoiseSuppression?.checked)
+  state.settings.autoGainControl = Boolean(dom.settingsAutoGainControl?.checked)
   state.settings.enableHD = Boolean(dom.settingsEnableHD?.checked)
   state.settings.recordSelfInCall = Boolean(dom.settingsRecordSelf?.checked)
   state.settings.notificationTone = dom.settingsNotificationTone?.value || 'chime'

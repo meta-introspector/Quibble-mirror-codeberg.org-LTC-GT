@@ -28,12 +28,6 @@ const PJ_STUN_PRESETS: Record<string, IceServer> = {
   metered: { urls: 'stun:stun.relay.metered.ca:80' },
   twilio: { urls: 'stun:global.stun.twilio.com:3478' }
 }
-const PJ_DEFAULT_TURN: IceServer[] = [
-  { urls: 'turn:global.relay.metered.ca:80', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' },
-  { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' },
-  { urls: 'turn:global.relay.metered.ca:443', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' },
-  { urls: 'turn:global.relay.metered.ca:443?transport=tcp', username: 'e8dd65b92c81bce34e5765b8', credential: 'kMQuBG7UrDaAx3uv' }
-]
 const PJ_VIDEO_CODEC_ORDER = ['video/av1', 'video/vp9', 'video/vp8']
 const PJ_AUDIO_CODEC_ORDER = ['audio/opus']
 
@@ -63,7 +57,7 @@ function buildClientRtcConfig (): RTCConfiguration {
       const u = Array.isArray(e.urls) ? e.urls[0] : e.urls
       return String(u || '').startsWith('turn:')
     })
-    servers.push(...(fromServer.length ? fromServer : PJ_DEFAULT_TURN))
+    servers.push(...fromServer)
   }
 
   return { iceServers: servers as RTCIceServer[] }

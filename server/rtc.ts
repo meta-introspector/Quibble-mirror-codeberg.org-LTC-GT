@@ -37,11 +37,11 @@ export function parseIceServersFromEnv (): IceServer[] | null {
 }
 
 /**
- * Returns the default ICE server list pushed to clients.
+ * Returns the ICE server list pushed to clients.
  *
- * Defaults to Cloudflare STUN plus the shared Metered open-relay TURN, which
- * needs no setup. Set TURN_URL (with optional TURN_USERNAME / TURN_CREDENTIAL)
- * to point every client at your own TURN server instead.
+ * TURN is configured via TURN_URL / TURN_USERNAME / TURN_CREDENTIAL env vars
+ * (see .env.example). Without TURN_URL only STUN is used — sufficient for most
+ * connections but calls may fail on strict symmetric NATs.
  */
 export function getDefaultIceServers (): IceServer[] {
   return buildIceServers({

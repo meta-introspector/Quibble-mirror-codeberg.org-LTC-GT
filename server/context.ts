@@ -22,6 +22,12 @@ export type NotificationEntry = {
   read: boolean
 }
 
+/** The local user's persisted muted users/rooms preferences. */
+export type NotificationPreferences = {
+  mutedRooms: string[]
+  mutedUsers: string[]
+}
+
 /** The local user's persisted profile data. */
 export type Profile = {
   fullName?: string
@@ -57,6 +63,14 @@ export interface SessionContext {
   markNotificationRead: (id: string) => void
   dismissNotification: (id: string) => void
   markAllNotificationsRead: () => void
+  loadPreferences: () => NotificationPreferences
+  savePreferences: (preferences: NotificationPreferences) => void
+  muteRoom: (roomKey: string) => NotificationPreferences
+  unmuteRoom: (roomKey: string) => NotificationPreferences
+  muteUser: (key: string) => NotificationPreferences
+  unmuteUser: (key: string) => NotificationPreferences
+  isRoomMuted: (roomKey: string) => boolean
+  isUserMuted: (key: string) => boolean
   scheduleLocalReset: () => void
   scheduleIdentityReload: () => void
 }

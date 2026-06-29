@@ -31,6 +31,10 @@ const ROOM_SYNC_PROTOCOL = 'quibble-room-sync'
 const ROOM_SYNC_ID = b4a.from('room-writer-sync-v1')
 const FRIEND_PROTOCOL = 'quibble-friend'
 const FRIEND_PROTOCOL_ID = b4a.from('friend-v1')
+
+const CALL_SIGNAL_PROTOCOL = 'quibble-rtc-signal'
+const CALL_SIGNAL_ID = b4a.from('rtc-signal-v1')
+
 /** Builds the canonical byte string signed when announcing a local writer key to peers. */
 function _writerSyncSigData (roomKey: string, writerKey: string, identityKey: string): Buffer {
   return b4a.from(`room-local-writer|${roomKey}|${writerKey}|${identityKey}`)
@@ -55,6 +59,7 @@ export class Quibble extends EventEmitter {
   // Maps socket → identityKey hex for sockets we have positively identified
   // as belonging to a specific friend identity via inbox topic matching.
   _socketToFriendIdentity: Map<unknown, string>
+  _callSignalChannelsBySocket: Map<unknown, { messages: { send(buf: Buffer): void }[]; open(): void; close(): void }>
 
   constructor (opts: QuibbleOpts) {
     super()
@@ -69,7 +74,7 @@ export class Quibble extends EventEmitter {
         console.error('Failed to parse QUIBBLE_DHT_BOOTSTRAP:', err)
       }
     }
-    this.swarm = new Hyperswarm(swarmOpts)
+    this.swarm = new Hyperswarm({ ...swarmOpts, keyPair: { publicKey: this.identity.publicKey, secretKey: this.identity.secretKey! } })
     this.rooms = new Map()
     this._peersByKey = new Map()
     this._sockets = new Set()
@@ -80,6 +85,7 @@ export class Quibble extends EventEmitter {
     this._pendingFriendMessages = new Map()
     this._inboxTopicToIdentity = new Map()
     this._socketToFriendIdentity = new Map()
+    this._callSignalChannelsBySocket = new Map()
 
     // Announce on own inbox topic so peers can send us friend requests
     this.swarm.join(crypto.discoveryKey(this.identity.publicKey), { server: true, client: false })
@@ -104,6 +110,7 @@ export class Quibble extends EventEmitter {
 
       this._attachWriterSync(socket)
       this._attachFriendProtocol(socket)
+      this._attachCallSignalProtocol(socket)
       this._announceAllRoomsToSocket(socket)
       socket.on('close', () => {
         const s = this._peersByKey.get(pkHex)
@@ -119,6 +126,11 @@ export class Quibble extends EventEmitter {
         if (friendChannel) {
           try { friendChannel.close() } catch {}
           this._friendChannelsBySocket.delete(socket)
+        }
+        const signalChannel = this._callSignalChannelsBySocket.get(socket)
+        if (signalChannel) {
+          try { signalChannel.close() } catch {}
+          this._callSignalChannelsBySocket.delete(socket)
         }
       })
       this.emit('connection', socket, info)
@@ -258,6 +270,39 @@ export class Quibble extends EventEmitter {
     }
   }
 
+  /** Opens a Protomux channel on the socket for ephemeral WebRTC signaling frames (never stored in Autobase). */
+  _attachCallSignalProtocol (socket: unknown) {
+    if (this._callSignalChannelsBySocket.has(socket)) return
+
+    const mux = Protomux.from(socket)
+    const channel = mux.createChannel({
+      protocol: CALL_SIGNAL_PROTOCOL,
+      id: CALL_SIGNAL_ID,
+      messages: [
+        {
+          encoding: c.buffer,
+          onmessage: (buf: Buffer) => {
+            try { this.emit('call-signal', JSON.parse(buf.toString())) } catch {}
+          }
+        }
+      ]
+    })
+
+    channel.open()
+    this._callSignalChannelsBySocket.set(socket, channel)
+  }
+
+  /** Send a WebRTC signaling payload directly to a peer over the Protomux channel (bypasses Autobase). */
+  sendCallSignal (targetPeerKey: string, payload: Record<string, unknown>): void {
+    const sockets = this._peersByKey.get(targetPeerKey)
+    if (!sockets || sockets.size === 0) return
+    const buf = b4a.from(JSON.stringify(payload))
+    for (const socket of sockets) {
+      const channel = this._callSignalChannelsBySocket.get(socket)
+      if (channel) { try { channel.messages[0].send(buf) } catch {} }
+    }
+  }
+
   /** Handles an incoming friend protocol message - decrypts, validates, verifies signature on accepts, then emits 'friend-message'. */
   _onFriendMessage (buf: Buffer) {
     const ownKey = b4a.toString(this.identity.publicKey, 'hex')
@@ -355,6 +400,8 @@ export class Quibble extends EventEmitter {
       timestamp: Date.now()
     })
   }
+
+
 
   /** Associates a DM room with a friend's identity key so writer grants are restricted to that friend only. */
   registerDmRoom (roomKeyHex: string, friendIdentityKeyHex: string) {

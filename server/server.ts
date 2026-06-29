@@ -318,6 +318,15 @@ quibble.on('friend-message', (msg: Record<string, unknown>) => {
   handleFriendMessageEvent(msg, { quibble, persistRoom, saveFriend, broadcast, pushNotification, loadNotifications })
 })
 
+// WebRTC signaling — delivered directly over Protomux, never stored in Autobase
+quibble.on('call-signal', (payload: Record<string, unknown>) => {
+  broadcast({
+    type: 'message',
+    roomKey: payload.roomKey,
+    msg: { type: 'system', action: 'call-signal', data: payload }
+  })
+})
+
 // shutdown on SIGTERM  and SIGINT (Ctrl+C)
 process.on('SIGTERM', () => scheduleAppShutdown())
 process.on('SIGINT', () => scheduleAppShutdown())

@@ -39,11 +39,13 @@ function getRtcConfig (): RTCConfiguration {
  * @param payload - Signal body (e.g. `{ kind: 'peerjs', ... }`).
  */
 function sendCallSignal (payload: Record<string, unknown>) {
+  const target = typeof payload.to === 'string' ? payload.to : null
   send({
     type: 'call-signal',
     roomKey: state.activeCall?.roomKey,
     channelId: state.activeCall?.channelId,
     callId: state.activeCall?.id,
+    target,
     signal: payload
   })
 }

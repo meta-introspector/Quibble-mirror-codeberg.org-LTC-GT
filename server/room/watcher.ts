@@ -73,7 +73,6 @@ export function createRoomWatcher () {
       if (!opts) return
       if (msg?.type !== 'text') return
       if (!msg?.id || !msg?.text || !msg?.sender) return
-      if (opts.isRoomMuted(keyHex)) return
 
       const senderHex = String(msg.sender)
       if (senderHex === opts.getSenderHex()) return
@@ -97,7 +96,7 @@ export function createRoomWatcher () {
       })
 
       try {
-        ws.send(JSON.stringify({ type: 'notifications', notifications: [mentionNotification] }))
+        ws.send(JSON.stringify({ type: 'notification', notification: mentionNotification }))
       } catch {}
     })
 

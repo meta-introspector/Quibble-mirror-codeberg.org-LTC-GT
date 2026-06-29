@@ -254,6 +254,7 @@ interface ServerEnvelope {
   rooms?: number
   writers?: Record<string, number>
   message?: string
+  notification?: { id: string; type: string; payload: Record<string, unknown>; timestamp: number; read: boolean }
   fromKey?: string
   fromName?: string
   timestamp?: number
@@ -453,19 +454,19 @@ function handleServerMessage (msg: ServerEnvelope) {
           })
           changed = true
         }
-        if (n.type === 'mention') {
-          const roomKey = String(n.payload?.roomKey || '')
-          const roomName = roomKey ? (state.rooms.get(roomKey)?.name || roomKey.slice(0, 8)) : 'a room'
-          const senderName = String(n.payload?.senderName || 'Someone')
-          const channelId = String(n.payload?.channelId || 'general')
-          const channelLabel = channelId === 'general' ? '#general' : `#${channelId}`
-          const mentionText = String(n.payload?.text || '').trim().slice(0, 120)
-          appAlert(`${senderName} mentioned you in ${roomName} ${channelLabel}${mentionText ? `\n\n${mentionText}` : ''}`, {
-            title: 'Mention'
-          })
-        }
       }
       if (changed) renderFriendsHome()
+      break
+    }
+
+    case 'notification': {
+      if (msg.notification?.type === 'mention') {
+        const roomKey = String(msg.notification.payload?.roomKey || '')
+        // In unmuted rooms the message event already plays tone; only ring here when room is muted.
+        if (roomKey && state.mutedRooms.has(roomKey)) {
+          playNotificationTone()
+        }
+      }
       break
     }
 

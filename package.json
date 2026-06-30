@@ -15,7 +15,7 @@
     "test:hyperdrive": "pnpm run build:ts && node --test dist/test/hyperdrive/build.test.js",
     "test:desktop": "bash test/desktop/build.sh",
     "test:dm-call": "node test/e2e/test-dm-call.js",
-    "test:voice-channel": "node scripts/test-voice-channel.js",
+    "test:voice-channel": "node test/e2e/test-voice-channel.js",
     "copy:vendor": "node scripts/copy-vendor.mjs",
     "clean": "rm -rf .quibble-dev",
     "build:ts": "node scripts/copy-vendor.mjs && tsc -p tsconfig.json",

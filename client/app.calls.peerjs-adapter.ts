@@ -184,7 +184,9 @@ function routeInboundPeerjsSignal (signal: PeerjsSignal | null | undefined) {
   activeDhtSocket.deliver(msg)
 }
 
-function clearActiveDhtSocket () { activeDhtSocket = null }
+function clearActiveDhtSocket () {
+  activeDhtSocket = null
+}
 
 /**
  * Prefer AV1 > VP9 > VP8 for video and Opus for audio on a peer connection.

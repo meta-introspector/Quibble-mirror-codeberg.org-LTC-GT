@@ -16,7 +16,6 @@
     "test:desktop": "bash test/desktop/build.sh",
     "test:voice-call": "node scripts/test-voice-call.js",
     "test:voice-channel": "node scripts/test-voice-channel.js",
-    "test:dm-call": "node scripts/test-dm-call.js",
     "copy:vendor": "node scripts/copy-vendor.mjs",
     "clean": "rm -rf .quibble-dev",
     "build:ts": "node scripts/copy-vendor.mjs && tsc -p tsconfig.json",

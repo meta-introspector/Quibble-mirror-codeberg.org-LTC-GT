@@ -275,13 +275,22 @@ async function run () {
   ]
   spawn(CHROME_PATH, [`--user-data-dir=${tmpA}`, '--remote-debugging-port=9222', '--window-position=0,100',   ...flags, 'http://127.0.0.1:3003'], { detached: true, stdio: 'ignore' }).unref()
   spawn(CHROME_PATH, [`--user-data-dir=${tmpB}`, '--remote-debugging-port=9223', '--window-position=820,100', ...flags, 'http://127.0.0.1:3004'], { detached: true, stdio: 'ignore' }).unref()
-  await wait(4000)
+  await wait(2000)
 
   // ── 5. CDP ─────────────────────────────────────────────────────────────────
   step('Connecting Chrome DevTools Protocol')
   let cdpA, cdpB
-  try { cdpA = await CDP({ port: 9222 }); cdpB = await CDP({ port: 9223 }) }
-  catch (err) { log(`FAIL: CDP — ${err.message}`); await cleanup(devServer); process.exit(1) }
+  {
+    const deadline = Date.now() + 16000
+    while (true) {
+      try { cdpA = await CDP({ port: 9222 }); cdpB = await CDP({ port: 9223 }); break }
+      catch (err) {
+        if (Date.now() >= deadline) { log(`FAIL: CDP — ${err.message}`); await cleanup(devServer); process.exit(1) }
+        info(`  CDP not ready yet, retrying… (${err.message})`)
+        await wait(1000)
+      }
+    }
+  }
 
   await Promise.all([cdpA.Runtime.enable(), cdpA.Page.enable(), cdpB.Runtime.enable(), cdpB.Page.enable()])
   cdpA.Runtime.consoleAPICalled(({ args }) => { const t = args.map(a => a.value ?? a.description ?? '').join(' '); if (t.trim()) info(`[Alice] ${t}`) })

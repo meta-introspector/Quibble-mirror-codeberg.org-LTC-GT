@@ -272,7 +272,9 @@ export class Quibble extends EventEmitter {
 
   /** Opens a Protomux channel on the socket for ephemeral WebRTC signaling frames (never stored in Autobase). */
   _attachCallSignalProtocol (socket: unknown) {
-    if (this._callSignalChannelsBySocket.has(socket)) return
+    if (this._callSignalChannelsBySocket.has(socket)) {
+      return
+    }
 
     const mux = Protomux.from(socket)
     const channel = mux.createChannel({

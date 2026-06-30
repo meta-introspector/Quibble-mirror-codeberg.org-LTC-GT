@@ -14,7 +14,7 @@
     "test:server": "pnpm run build:ts && node --test dist/test/server/typecheck.test.js dist/test/server/call-signal.test.js",
     "test:hyperdrive": "pnpm run build:ts && node --test dist/test/hyperdrive/build.test.js",
     "test:desktop": "bash test/desktop/build.sh",
-    "test:voice-call": "node scripts/test-voice-call.js",
+    "test:dm-call": "node test/e2e/test-dm-call.js",
     "test:voice-channel": "node scripts/test-voice-channel.js",
     "copy:vendor": "node scripts/copy-vendor.mjs",
     "clean": "rm -rf .quibble-dev",

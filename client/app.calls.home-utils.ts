@@ -292,9 +292,18 @@ function renderFriendsHome () {
 
   dom.friendList.innerHTML = ''
   for (const [key, friend] of state.friends) {
+    const muted = state.mutedUsers.has(key)
+    const muteLabel = muted ? 'Unmute' : 'Mute'
     const row = document.createElement('div')
     row.className = 'bg-quibble-bg rounded px-2 py-2 flex items-center gap-2'
-    row.innerHTML = `<span class="flex-1 truncate">${esc(friend.name || key.slice(0, 8))}</span><button class="dm px-2 py-0.5 rounded bg-quibble-blurple text-white text-xs">DM</button>`
+    row.innerHTML = `<span class="flex-1 truncate ${muted ? 'opacity-70' : ''}">${esc(friend.name || key.slice(0, 8))}</span><button class="mute px-2 py-0.5 rounded bg-quibble-active text-quibble-text text-xs">${muteLabel}</button><button class="dm px-2 py-0.5 rounded bg-quibble-blurple text-white text-xs">DM</button>`
+    row.querySelector('.mute')?.addEventListener('click', () => {
+      if (state.mutedUsers.has(key)) {
+        send({ type: 'preferences-unmute-user', key })
+      } else {
+        send({ type: 'preferences-mute-user', key })
+      }
+    })
     row.querySelector('.dm')?.addEventListener('click', () => openDmWithFriend(key))
     dom.friendList.appendChild(row)
   }
@@ -396,6 +405,7 @@ function esc (str: unknown) {
 
 function formatContent (text: string) {
   let html = esc(text)
+  html = applyMentionHighlight(html)
   html = html.replace(/```([\s\S]*?)```/g, '<pre class="bg-quibble-serverbar rounded px-3 py-2 my-1 text-sm font-mono whitespace-pre-wrap">$1</pre>')
   html = html.replace(/`([^`]+)`/g, '<code class="bg-quibble-serverbar rounded px-1 py-0.5 text-sm font-mono">$1</code>')
   html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -404,6 +414,20 @@ function formatContent (text: string) {
   html = html.replace(/\n/g, '<br>')
   html = applyCustomEmoji(html)
   return html
+}
+
+function applyMentionHighlight (html: string) {
+  const mentions = [state.profile.username, state.profile.fullName]
+    .map((value) => String(value || '').trim())
+    .filter(Boolean)
+
+  let next = html
+  for (const mention of mentions) {
+    const pattern = new RegExp(`(^|[^\\w])@${mention.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^\\w])`, 'gi')
+    next = next.replace(pattern, (_match, prefix) => `${prefix}<span class="rounded bg-quibble-blurple/20 text-quibble-blurple px-0.5">@${mention}</span>`)
+  }
+
+  return next
 }
 
 function applyCustomEmoji (html: string) {

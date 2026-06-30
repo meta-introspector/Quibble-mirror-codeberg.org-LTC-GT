@@ -36,6 +36,7 @@ import { dispatchMessage } from './ws-dispatch.js'
 import { createBroadcaster } from './broadcast.js'
 import { handleFriendMessageEvent } from './friends/events.js'
 import { createNotificationsStore } from './notifications/store.js'
+import { createPreferencesStore } from './preferences/store.js'
 
 import type { SessionContext, PipelineContext } from './context.js'
 
@@ -146,6 +147,9 @@ const { setActiveCall, getActiveCall, clearActiveCallByRoomCallId, clearActiveCa
 // Notifications persistence
 const { loadNotifications, pushNotification, markNotificationRead, dismissNotification, markAllNotificationsRead } = createNotificationsStore(identity)
 
+// Notification preferences persistence
+const { loadPreferences, savePreferences, muteRoom, unmuteRoom, muteUser, unmuteUser, isRoomMuted, isUserMuted } = createPreferencesStore(identity)
+
 // Room watchers
 const { startWatching, stopWatching, cleanupConnection } = createRoomWatcher()
 
@@ -233,7 +237,14 @@ wss.on('connection', async (ws) => {
     hasFriend: (key) => hasFriend(loadFriends(), key),
     persistRoom,
     unpersistRoom,
-    startWatching: (room, keyHex) => startWatching(room, keyHex, ws),
+    startWatching: (room, keyHex) => startWatching(room, keyHex, ws, {
+      getSenderHex: () => pubKeyHex,
+      getMentionName: () => ctx.profile.username || ctx.profile.fullName || identity.name,
+      isRoomMuted,
+      isUserMuted,
+      loadNotifications,
+      pushNotification
+    }),
     stopWatching: (keyHex) => stopWatching(keyHex, ws),
     getActiveCall,
     setActiveCall,
@@ -245,7 +256,15 @@ wss.on('connection', async (ws) => {
     pushNotification,
     markNotificationRead,
     dismissNotification,
-    markAllNotificationsRead
+    markAllNotificationsRead,
+    loadPreferences,
+    savePreferences,
+    muteRoom,
+    unmuteRoom,
+    muteUser,
+    unmuteUser,
+    isRoomMuted,
+    isUserMuted
   }
 
   /**

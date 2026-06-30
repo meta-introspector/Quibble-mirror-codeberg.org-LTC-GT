@@ -201,6 +201,7 @@ function connect () {
     showApp()
     updateSecurityStatus()
     updateConnectionGate()
+    requestNotificationPreferences()
   }
   state.ws.onmessage = (e: MessageEvent<string>) => {
     if (token !== wsSessionToken) return
@@ -253,6 +254,7 @@ interface ServerEnvelope {
   rooms?: number
   writers?: Record<string, number>
   message?: string
+  notification?: { id: string; type: string; payload: Record<string, unknown>; timestamp: number; read: boolean }
   fromKey?: string
   fromName?: string
   timestamp?: number
@@ -262,6 +264,23 @@ interface ServerEnvelope {
   dmRoomLink?: string | null
   roomType?: string
   notifications?: { id: string; type: string; payload: Record<string, unknown>; timestamp: number; read: boolean }[]
+  preferences?: { mutedRooms: string[], mutedUsers: string[] }
+}
+
+function applyNotificationPreferences (preferences: { mutedRooms?: unknown, mutedUsers?: unknown } | undefined) {
+  const rooms = Array.isArray(preferences?.mutedRooms)
+    ? preferences!.mutedRooms.map((value) => String(value || '').trim()).filter(Boolean)
+    : []
+  const users = Array.isArray(preferences?.mutedUsers)
+    ? preferences!.mutedUsers.map((value) => String(value || '').trim()).filter(Boolean)
+    : []
+
+  state.mutedRooms = new Set(rooms)
+  state.mutedUsers = new Set(users)
+}
+
+function requestNotificationPreferences () {
+  send({ type: 'preferences-get' })
 }
 
 function send (msg: { type?: string; [key: string]: unknown }) {
@@ -353,6 +372,14 @@ function handleServerMessage (msg: ServerEnvelope) {
       }
       break
 
+    case 'preferences':
+    case 'preferences-updated':
+      applyNotificationPreferences(msg.preferences)
+      renderServerList()
+      renderFriendsHome()
+      if (typeof updateMemberList === 'function') updateMemberList()
+      break
+
     case 'room-created':
       if (!msg.roomKey || !msg.link) break
       addRoom(msg.roomKey, msg.link, { writable: msg.writable, type: 'room' })
@@ -429,6 +456,17 @@ function handleServerMessage (msg: ServerEnvelope) {
         }
       }
       if (changed) renderFriendsHome()
+      break
+    }
+
+    case 'notification': {
+      if (msg.notification?.type === 'mention') {
+        const roomKey = String(msg.notification.payload?.roomKey || '')
+        // In unmuted rooms the message event already plays tone; only ring here when room is muted.
+        if (roomKey && state.mutedRooms.has(roomKey)) {
+          playNotificationTone()
+        }
+      }
       break
     }
 
@@ -534,8 +572,10 @@ function handleServerMessage (msg: ServerEnvelope) {
       roomMsgs.push(msg.msg)
 
       const isReactionUpdate = msg.msg?.type === 'reaction' || (msg.msg?.type === 'system' && msg.msg.action === 'message-reaction')
+      const isMutedRoom = state.mutedRooms.has(String(msg.roomKey))
+      const isMutedUser = Boolean(msg.msg?.sender && state.mutedUsers.has(String(msg.msg.sender)))
 
-      if (msg.msg?.sender && msg.msg.sender !== state.identity?.publicKey && (msg.msg.type === 'text' || msg.msg.type === 'file')) {
+      if (!isMutedRoom && !isMutedUser && msg.msg?.sender && msg.msg.sender !== state.identity?.publicKey && (msg.msg.type === 'text' || msg.msg.type === 'file')) {
         playNotificationTone()
       }
 
@@ -613,7 +653,7 @@ function handleServerMessage (msg: ServerEnvelope) {
         if (!isReactionUpdate) scrollToBottom()
         ensureUsernameUniquenessForRoom(String(msg.roomKey))
       } else {
-        if (!isReactionUpdate) markUnread(String(msg.roomKey))
+        if (!isReactionUpdate && !isMutedRoom) markUnread(String(msg.roomKey))
       }
       break
     }

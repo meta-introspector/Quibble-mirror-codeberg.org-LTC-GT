@@ -41,6 +41,8 @@ const state: ClientState = {
   messageReactionsByRoom: new Map(),
   friends: new Map(), // pubKey -> { name }
   friendRequests: new Map(), // pubKey -> { name, roomKey }
+  mutedRooms: new Set<string>(),
+  mutedUsers: new Set<string>(),
   linkPreviewCache: new Map(),
 
   activeCall: null,
@@ -81,7 +83,9 @@ const state: ClientState = {
     cameraEnabled: true,
     micEnabled: true,
     presenceStatus: 'active',
-    noiseCancellation: true,
+    echoCancellation: true,
+    noiseSuppression: true,
+    autoGainControl: true,
     enableHD: true,
     recordSelfInCall: true,
     callBitrateMode: 'auto',
@@ -298,7 +302,9 @@ const dom = {
   btnChangeAvatar: $('#btnChangeAvatar'),
   settingsCamera: $('#settingsCamera'),
   settingsMic: $('#settingsMic'),
-  settingsNoiseCancel: $('#settingsNoiseCancel'),
+  settingsEchoCancel: $('#settingsEchoCancel'),
+  settingsNoiseSuppression: $('#settingsNoiseSuppression'),
+  settingsAutoGainControl: $('#settingsAutoGainControl'),
   settingsEnableHD: $('#settingsEnableHD'),
   settingsRecordSelf: $('#settingsRecordSelf'),
   settingsNotificationTone: $('#settingsNotificationTone'),

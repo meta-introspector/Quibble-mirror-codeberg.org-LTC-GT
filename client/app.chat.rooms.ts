@@ -218,17 +218,28 @@ function renderServerList () {
       ? `<img src="${room.iconImage}" class="w-10 h-10 rounded-[35%] object-cover" alt="${esc(room.name || 'Room icon')}">`
       : `<span class="text-xl leading-none">${esc(iconEmoji || initial)}</span>`
     const isActive = state.activeRoom === keyHex
+    const isMutedRoom = state.mutedRooms.has(keyHex)
+    const muteLabel = isMutedRoom ? 'Unmute room' : 'Mute room'
 
     const div = document.createElement('div')
     div.className = 'relative group'
     div.dataset.roomKey = keyHex
     div.innerHTML = `
       <div class="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 w-1 rounded-r-full server-pill transition-all ${isActive ? 'h-10 bg-white' : 'h-5 bg-white opacity-0 group-hover:opacity-100'}"></div>
-      <button class="server-icon w-12 h-12 ${isActive ? 'rounded-[35%] bg-quibble-blurple' : 'rounded-[50%] bg-quibble-bg hover:bg-quibble-blurple'} flex items-center justify-center transition-all text-white font-semibold overflow-hidden" title="${esc(room.name)}">${iconMarkup}</button>
+      <button class="server-icon relative z-0 w-12 h-12 ${isActive ? 'rounded-[35%] bg-quibble-blurple' : 'rounded-[50%] bg-quibble-bg hover:bg-quibble-blurple'} ${isMutedRoom ? 'opacity-70' : ''} flex items-center justify-center transition-all text-white font-semibold overflow-hidden" title="${esc(room.name)}">${iconMarkup}</button>
+      <button class="mute-room-btn absolute bottom-0 left-0 z-20 w-4 h-4 rounded-full border border-quibble-divider bg-quibble-serverbar text-[10px] leading-none text-quibble-text-s hover:text-quibble-text" title="${muteLabel}" aria-label="${muteLabel}">${isMutedRoom ? '🔕' : '🔔'}</button>
       <div class="unread-dot absolute top-0 right-0 w-2 h-2 bg-white rounded-full hidden"></div>
     `
 
-    div.querySelector('button')!.addEventListener('click', () => selectRoom(keyHex))
+    div.querySelector('.server-icon')?.addEventListener('click', () => selectRoom(keyHex))
+    div.querySelector('.mute-room-btn')?.addEventListener('click', (event) => {
+      event.stopPropagation()
+      if (state.mutedRooms.has(keyHex)) {
+        send({ type: 'preferences-unmute-room', roomKey: keyHex })
+      } else {
+        send({ type: 'preferences-mute-room', roomKey: keyHex })
+      }
+    })
     dom.serverList.appendChild(div)
   }
 }

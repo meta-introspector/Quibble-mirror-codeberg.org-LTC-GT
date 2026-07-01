@@ -154,13 +154,22 @@ function wireMediaConnection (mc: PeerJsMediaConnection): void {
  * PeerJS's own internal handlers.
  */
 function monitorPeerIce (remotePeerId: string, pc: RTCPeerConnection): void {
+  let restartCount = 0
+
   pc.addEventListener('iceconnectionstatechange', () => {
     if (pc.iceConnectionState === 'failed') {
-      try { pc.restartIce() } catch {}
+      if (restartCount < 3) {
+        restartCount++
+        try { pc.restartIce() } catch {}
+      } else {
+        removeParticipant(remotePeerId)
+      }
     } else if (pc.iceConnectionState === 'disconnected') {
       setTimeout(() => {
         if (pc.iceConnectionState === 'disconnected') { try { pc.restartIce() } catch {} }
       }, 3000)
+    } else if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+      restartCount = 0
     }
   })
 

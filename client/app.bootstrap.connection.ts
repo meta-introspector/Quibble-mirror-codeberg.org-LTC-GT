@@ -427,6 +427,7 @@ function handleServerMessage (msg: ServerEnvelope) {
 
       openDmWithFriend(savedKey)
       renderFriendsHome()
+      renderDmList()
       updateMemberList?.()
       break
     }

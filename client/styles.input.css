@@ -5,8 +5,8 @@
 body { font-family: 'Inter', 'Segoe UI', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #1e1f22; border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: #18191c; }
+::-webkit-scrollbar-thumb { background: #131318; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #0e0e12; }
 .server-pill { transition: height 0.2s, opacity 0.2s; }
 .server-icon { transition: border-radius 0.2s, background-color 0.2s; }
 .server-icon:hover, .server-icon.active { border-radius: 35%; }

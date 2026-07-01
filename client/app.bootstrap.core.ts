@@ -408,11 +408,20 @@ const dom = {
   adminBanList: $('#adminBanList'),
 
   // ── Friends panel ────────────────────────────────────────────────────────
-  friendRequestCount: $('#friendRequestCount'),
-  friendRequestList: $('#friendRequestList'),
-  friendList: $('#friendList'),
-  btnCopyFriendLink: $('#btnCopyFriendLink'),
-  btnPasteFriendLink: $('#btnPasteFriendLink'),
+  dmList: $('#dmList'),
+  friendRows: $('#friendRows'),
+  friendsTabAll: $('#friendsTabAll'),
+  friendsTabPending: $('#friendsTabPending'),
+  friendsPendingBadge: $('#friendsPendingBadge'),
+  btnAddFriend: $('#btnAddFriend'),
+  addFriendModal: $('#addFriendModal'),
+  addFriendMyLink: $('#addFriendMyLink'),
+  addFriendTheirLink: $('#addFriendTheirLink'),
+  btnCopyAddFriend: $('#btnCopyAddFriend'),
+  btnSendFriendRequest: $('#btnSendFriendRequest'),
+  btnCloseAddFriend: $('#btnCloseAddFriend'),
+  headerHashIcon: $('#headerHashIcon'),
+  headerPeopleIcon: $('#headerPeopleIcon'),
 
   // ── Username conflict modal ──────────────────────────────────────────────
   usernameConflictModal: $('#usernameConflictModal'),

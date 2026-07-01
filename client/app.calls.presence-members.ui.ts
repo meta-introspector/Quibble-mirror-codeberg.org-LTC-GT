@@ -543,7 +543,9 @@ dom.btnHome.addEventListener('click', () => {
   state.activeSearchChannelId = null
   dom.roomTitle.textContent = 'Friends'
   dom.chatHeaderTitle.textContent = 'Friends'
-  dom.chatHeaderDesc.textContent = 'Direct messages'
+  dom.chatHeaderDesc.classList.add('hidden')
+  dom.headerHashIcon?.classList.add('hidden')
+  dom.headerPeopleIcon?.classList.remove('hidden')
   dom.noRoomSelected.classList.remove('hidden')
   dom.channelItems.classList.add('hidden')
   dom.btnChannelInvite.classList.add('hidden')
@@ -560,6 +562,7 @@ dom.btnHome.addEventListener('click', () => {
   closeUsernameConflictModal()
   clearSearchResultsView?.({ clearInput: true })
   closeThreadPanel()
+  renderDmList()
   renderFriendsHome()
   renderServerList()
   updateHeaderActionVisibility?.()

@@ -305,7 +305,17 @@ async function toggleCallScreenShare (): Promise<void> {
     dom.btnCallScreenShare?.classList.add('bg-quibble-blurple')
     if (typeof refreshCallControlsMenu === 'function') refreshCallControlsMenu()
   } catch (err) {
-    console.error('Screen share failed', err)
+    const name = err instanceof Error ? err.name : ''
+    console.error('[screenshare] failed:', err instanceof Error ? `${err.name}: ${err.message}` : err)
+    if (name === 'NotAllowedError') {
+      const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
+      const hint = isSafari
+        ? ' On macOS, go to System Preferences → Privacy & Security → Screen Recording and enable Safari.'
+        : ' Make sure you allow the browser to share your screen when prompted.'
+      if (typeof appAlert === 'function') await appAlert('Screen share permission was denied.' + hint, { title: 'Screen share blocked' })
+    } else if (name === 'NotSupportedError' || name === 'TypeError') {
+      if (typeof appAlert === 'function') await appAlert('Screen sharing is not supported in this browser or context. Try Chrome or Firefox.', { title: 'Screen share unavailable' })
+    }
   }
 }
 

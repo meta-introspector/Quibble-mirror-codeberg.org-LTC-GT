@@ -117,19 +117,22 @@ export async function handleJoinCall (ctx: PipelineContext) {
   }, identity))
 }
 
-export async function handleCallSignal (ctx: PipelineContext) {
+
+export function handleCallSignal (ctx: PipelineContext) {
   const { quibble, identity, msg } = ctx
 
-  const room = quibble.rooms.get(String(msg.roomKey || ''))
-  if (!room || !msg.callId || !msg.signal) return
+  if (!msg.callId || !msg.signal || !msg.target) return
+  if (!quibble.rooms.has(String(msg.roomKey || ''))) return
 
-  await room.append(systemMsg('call-signal', {
-    callId: msg.callId,
-    target: msg.target || null,
+  quibble.sendCallSignal(String(msg.target), {
+    roomKey: String(msg.roomKey || ''),
+    callId: String(msg.callId),
+    channelId: String(msg.channelId || 'general'),
+    target: String(msg.target),
     signal: msg.signal,
-    channelId: msg.channelId || 'general',
-    dmKey: msg.dmKey ? String(msg.dmKey) : null
-  }, identity))
+    dmKey: msg.dmKey ? String(msg.dmKey) : null,
+    sender: b4a.toString(identity.publicKey, 'hex')
+  })
 }
 
 /** Ends a call and clears it from the active call tracker. */

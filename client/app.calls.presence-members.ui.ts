@@ -69,12 +69,22 @@ async function toggleGlobalCamera (): Promise<void> {
  */
 function sendMediaStateSignal (): void {
   if (!state.activeCall) return
-  sendCallSignal({
+  const signal = {
     kind: 'media-state',
     peerId: getLocalPeerId(),
     cameraActive: Boolean(state.localMedia?.cameraEnabled),
     screenShareActive: Boolean(state.localMedia?.screenShareActive)
-  })
+  }
+  for (const peerId of state.callParticipants.keys()) {
+    send({
+      type: 'call-signal',
+      roomKey: state.activeCall.roomKey,
+      channelId: state.activeCall.channelId,
+      callId: state.activeCall.id,
+      target: peerId,
+      signal
+    })
+  }
 }
 
 /**

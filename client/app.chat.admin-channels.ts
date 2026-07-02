@@ -125,10 +125,6 @@ function updateAdminControls () {
 function updateHeaderActionVisibility () {
   const inRoom = Boolean(state.activeRoom)
   const inDm = Boolean(state.activeRoom && isActiveDmRoom())
-  const inTextChannel = Boolean(inRoom && !inDm)
-  const activeTextChannelId = inRoom
-    ? (state.activeTextChannelByRoom.get(state.activeRoom!) || 'general')
-    : 'general'
   const canCallFromHeader = inDm
   const hasLiveCall = Boolean(state.activeCall && state.activeCall.roomKey === state.activeRoom)
   const isAdmin = inRoom && isCurrentUserAdmin()
@@ -190,11 +186,12 @@ function clearSearchResultsView ({ clearInput = false } = {}) {
   dom.searchResultsView?.classList.add('hidden')
   if (dom.searchResultsView) dom.searchResultsView.innerHTML = ''
   dom.messagesScroll?.classList.remove('hidden')
-  dom.messageComposer?.classList.remove('hidden')
-  // If we're on the home page (no active room), restore welcome state
+  // If we're on the home page (no active room), restore welcome state and keep composer hidden
   if (!state.activeRoom) {
     dom.welcomeState?.classList.remove('hidden')
     dom.chatArea?.classList.add('hidden')
+  } else {
+    dom.messageComposer?.classList.remove('hidden')
   }
 }
 

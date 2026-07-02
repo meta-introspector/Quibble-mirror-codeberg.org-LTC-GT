@@ -295,13 +295,19 @@ function buildCameraConstraintsFromSettings (): MediaTrackConstraintSet & { devi
  * Checks both `getSenders()` and `getTransceivers()` for compatibility.
  */
 function getPeerVideoSender (pc: RTCPeerConnection): RTCRtpSender | null {
-  const byTrack = pc.getSenders().find((sender: RTCRtpSender) => sender?.track?.kind === 'video')
+  const senders = pc.getSenders()
+  console.log('[screenshare] getSenders:', senders.map(s => ({ kind: s.track?.kind ?? 'null', enabled: s.track?.enabled, readyState: s.track?.readyState })))
+  const byTrack = senders.find((sender: RTCRtpSender) => sender?.track?.kind === 'video')
   if (byTrack) return byTrack
-  const transceiver = pc.getTransceivers().find((candidate: RTCRtpTransceiver) => {
+
+  const transceivers = pc.getTransceivers()
+  console.log('[screenshare] getTransceivers:', transceivers.map(t => ({ direction: t.direction, senderKind: t.sender?.track?.kind ?? 'null', receiverKind: t.receiver?.track?.kind ?? 'null' })))
+  const transceiver = transceivers.find((candidate: RTCRtpTransceiver) => {
     const senderKind = candidate?.sender?.track?.kind
     const receiverKind = candidate?.receiver?.track?.kind
     return senderKind === 'video' || receiverKind === 'video'
   })
+  console.log('[screenshare] resolved sender via transceiver:', transceiver?.direction ?? 'none')
   return transceiver?.sender || null
 }
 
@@ -337,18 +343,21 @@ async function ensureLocalCameraTrack (): Promise<MediaStreamTrack | null> {
  * `peerConnections` map). Passes `null` to disable video sending.
  */
 async function replaceVideoTrack (track: MediaStreamTrack | null): Promise<void> {
+  console.log('[screenshare] replaceVideoTrack called, participants:', state.callParticipants.size, 'track:', track?.label ?? 'null')
   for (const participant of state.callParticipants.values()) {
     const pc = participant.peerConnection
-    if (!pc) continue
+    if (!pc) { console.warn('[screenshare] participant has no peerConnection:', participant.peerId); continue }
+    console.log('[screenshare] pc state:', pc.connectionState, 'ice:', pc.iceConnectionState)
     try {
       const sender = getPeerVideoSender(pc)
       if (sender) {
         await sender.replaceTrack(track || null)
+        console.log('[screenshare] replaceTrack succeeded for', participant.peerId)
       } else {
-        console.warn('[call] replaceVideoTrack: no video sender on peer connection — dummy track may not have been added')
+        console.warn('[screenshare] no video sender found for', participant.peerId)
       }
     } catch (err) {
-      console.warn('replaceVideoTrack failed for peer connection:', err)
+      console.warn('[screenshare] replaceTrack failed for', participant.peerId, err instanceof Error ? `${err.name}: ${err.message}` : err)
     }
   }
 }

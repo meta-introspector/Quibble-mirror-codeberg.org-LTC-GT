@@ -5,6 +5,8 @@
   "permissions": [
     "core:default",
     "core:window:allow-set-badge-count",
+    "core:window:allow-set-overlay-icon",
+    "core:image:default",
     "shell:allow-open",
     "dialog:default",
     "notification:default"

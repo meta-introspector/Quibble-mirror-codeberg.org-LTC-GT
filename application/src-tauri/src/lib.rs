@@ -9,10 +9,16 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 /// Apply platform-specific workarounds before Tauri starts.
 fn apply_platform_workarounds() {
-    // On Linux, WebKitGTK's DMA-BUF renderer fails on many NVIDIA GPUs with
+    // On Linux/BSD, WebKitGTK's DMA-BUF renderer fails on many NVIDIA GPUs with
     // "Failed to create GBM buffer of size WxH: Invalid argument".
     // Setting this env var forces a software rendering fallback.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly"
+    ))]
     {
         if std::env::var("WEBKIT_DISABLE_DMABUF_RENDERER").is_err() {
             std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");

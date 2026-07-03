@@ -14,6 +14,7 @@ declare function handleRoomDisband (roomKey: string, msg: ClientMessage): void
 declare function selectRoom (keyHex: string): void
 declare function renderServerList (): void
 declare function markUnread (roomKey: string): void
+declare function notifyMessage (roomKey: string, msg: any): void
 
 // Message rendering
 declare function updateMessageEl (msgId: string): void

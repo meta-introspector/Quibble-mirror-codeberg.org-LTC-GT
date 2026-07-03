@@ -30,7 +30,7 @@
     "build:css": "tailwindcss -c tailwind.config.cjs -i ./client/styles.input.css -o ./client/styles.css",
     "watch:css": "tailwindcss -c tailwind.config.cjs -i ./client/styles.input.css -o ./client/styles.css --watch",
     "quibble": "pnpm run build:ts && node dist/bin/quibble.js",
-    "desktop:dev": "cd application/src-tauri && cargo tauri dev",
+    "desktop:dev": "pnpm run build:ts && cd application/src-tauri && cargo run",
     "desktop:build": "cd application && bash build.sh",
     "desktop:build:macos": "cd application && bash build.sh --macos",
     "desktop:build:linux": "cd application && bash build.sh --linux",

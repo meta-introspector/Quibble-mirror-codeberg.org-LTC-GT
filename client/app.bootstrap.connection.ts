@@ -465,6 +465,7 @@ function handleServerMessage (msg: ServerEnvelope) {
         // In unmuted rooms the message event already plays tone; only ring here when room is muted.
         if (roomKey && state.mutedRooms.has(roomKey)) {
           playNotificationTone()
+          notifyMessage(roomKey, { senderName: msg.notification.payload?.senderName, text: msg.notification.payload?.text, type: 'text' })
         }
       }
       break
@@ -577,6 +578,7 @@ function handleServerMessage (msg: ServerEnvelope) {
 
       if (!isMutedRoom && !isMutedUser && msg.msg?.sender && msg.msg.sender !== state.identity?.publicKey && (msg.msg.type === 'text' || msg.msg.type === 'file')) {
         playNotificationTone()
+        notifyMessage(String(msg.roomKey), msg.msg)
       }
 
       if (msg.msg?.type === 'system') {

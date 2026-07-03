@@ -3,6 +3,7 @@ const APP_PARTS = [
   "app.bootstrap.dialogs.js",
   "app.bootstrap.settings.js",
   "app.bootstrap.audio.js",
+  "app.notify.js",
   "app.bootstrap.connection.js",
   "app.bootstrap.connection.ui.js",
   "app.bootstrap.ui.js",

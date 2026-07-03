@@ -253,6 +253,14 @@ function isSenderBlockedForChannel (roomKey: string, channelId: string, sender: 
 function renderFriendsHome () {
   if (!dom.friendRequestList || !dom.friendList) return
 
+  const renderAvatarChip = (name: string, avatar?: string | null) => {
+    if (avatar) {
+      return `<img src="${esc(avatar)}" class="w-8 h-8 rounded-full object-cover flex-shrink-0" alt="${esc(name)}">`
+    }
+    const initial = (name || '?').charAt(0).toUpperCase()
+    return `<div class="w-8 h-8 rounded-full bg-quibble-blurple flex items-center justify-center text-xs font-bold text-white flex-shrink-0">${esc(initial)}</div>`
+  }
+
   dom.friendRequestList.innerHTML = ''
   const incomingRequests = [...state.friendRequests.entries()].filter(([, req]) => !req.outgoing)
   const outgoingRequests = [...state.friendRequests.entries()].filter(([, req]) => req.outgoing)
@@ -260,9 +268,9 @@ function renderFriendsHome () {
   for (const [key, req] of incomingRequests) {
     const row = document.createElement('div')
     row.className = 'bg-quibble-bg rounded px-2 py-2 flex items-center gap-2'
-    row.innerHTML = `<span class="flex-1 truncate">${esc(req.name)}</span><button class="decline px-2 py-0.5 rounded bg-quibble-bg border border-quibble-divider text-quibble-text-m text-xs">Decline</button><button class="accept px-2 py-0.5 rounded bg-quibble-green text-white text-xs">Accept</button>`
+    row.innerHTML = `${renderAvatarChip(req.name, req.avatar)}<span class="flex-1 truncate">${esc(req.name)}</span><button class="decline px-2 py-0.5 rounded bg-quibble-bg border border-quibble-divider text-quibble-text-m text-xs">Decline</button><button class="accept px-2 py-0.5 rounded bg-quibble-green text-white text-xs">Accept</button>`
     row.querySelector('.accept')?.addEventListener('click', () => {
-      send({ type: 'friend-accept', targetKey: key, targetName: req.name })
+      send({ type: 'friend-accept', targetKey: key, targetName: req.name, targetAvatar: req.avatar ?? null })
       state.friendRequests.delete(key)
       renderFriendsHome()
     })
@@ -277,7 +285,7 @@ function renderFriendsHome () {
   for (const [, req] of outgoingRequests) {
     const row = document.createElement('div')
     row.className = 'bg-quibble-bg rounded px-2 py-2 flex items-center gap-2'
-    row.innerHTML = `<span class="flex-1 truncate text-quibble-text-m">${esc(req.name)}</span><span class="text-[10px] text-quibble-text-s px-2 py-0.5 rounded bg-quibble-bg border border-quibble-divider">Pending</span>`
+    row.innerHTML = `${renderAvatarChip(req.name, req.avatar)}<span class="flex-1 truncate text-quibble-text-m">${esc(req.name)}</span><span class="text-[10px] text-quibble-text-s px-2 py-0.5 rounded bg-quibble-bg border border-quibble-divider">Pending</span>`
     dom.friendRequestList.appendChild(row)
   }
 
@@ -296,7 +304,7 @@ function renderFriendsHome () {
     const muteLabel = muted ? 'Unmute' : 'Mute'
     const row = document.createElement('div')
     row.className = 'bg-quibble-bg rounded px-2 py-2 flex items-center gap-2'
-    row.innerHTML = `<span class="flex-1 truncate ${muted ? 'opacity-70' : ''}">${esc(friend.name || key.slice(0, 8))}</span><button class="mute px-2 py-0.5 rounded bg-quibble-active text-quibble-text text-xs">${muteLabel}</button><button class="dm px-2 py-0.5 rounded bg-quibble-blurple text-white text-xs">DM</button>`
+    row.innerHTML = `${renderAvatarChip(friend.name || key.slice(0, 8), friend.avatar)}<span class="flex-1 truncate ${muted ? 'opacity-70' : ''}">${esc(friend.name || key.slice(0, 8))}</span><button class="mute px-2 py-0.5 rounded bg-quibble-active text-quibble-text text-xs">${muteLabel}</button><button class="dm px-2 py-0.5 rounded bg-quibble-blurple text-white text-xs">DM</button>`
     row.querySelector('.mute')?.addEventListener('click', () => {
       if (state.mutedUsers.has(key)) {
         send({ type: 'preferences-unmute-user', key })
@@ -618,7 +626,12 @@ dom.btnPasteFriendLink?.addEventListener('click', async () => {
   }
 
   send({ type: 'friend-request', roomKey: state.activeRoom, targetKey: friendKey, targetName: '' })
-  state.friendRequests.set(friendKey, { name: friendKey.slice(0, 8), roomKey: state.activeRoom ?? '', outgoing: true })
+  state.friendRequests.set(friendKey, {
+    name: friendKey.slice(0, 8),
+    roomKey: state.activeRoom ?? '',
+    outgoing: true,
+    avatar: state.profile.avatar || null
+  })
   renderFriendsHome()
   appAlert('Friend request sent!', { title: 'Request Sent' })
 })

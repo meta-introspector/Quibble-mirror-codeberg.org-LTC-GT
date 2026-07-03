@@ -24,12 +24,15 @@ function renderInvitePanelFriends (query: string) {
 
     const color = inviteAvatarColor(key)
     const initials = inviteInitials(name)
+    const avatar = friend.avatar ? String(friend.avatar) : null
+    const avatarMarkup = avatar
+      ? `<img src="${esc(avatar)}" class="w-8 h-8 rounded-full object-cover shrink-0" alt="${esc(name)}">`
+      : `<div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0" style="background-color:${color}">${esc(initials)}</div>`
 
     const row = document.createElement('div')
     row.className = 'flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-quibble-hover transition-colors'
     row.innerHTML = `
-      <div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
-           style="background-color:${color}">${esc(initials)}</div>
+      ${avatarMarkup}
       <span class="flex-1 truncate text-sm font-medium">${esc(name)}</span>
       <button class="invite-btn text-xs font-semibold px-3 py-1  border-quibble-blurple text-quibble-blurple
                      hover:bg-quibble-blurple hover:text-white transition-colors shrink-0">

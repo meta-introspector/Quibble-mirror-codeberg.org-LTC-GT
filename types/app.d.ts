@@ -309,8 +309,8 @@ interface ClientState {
   activeThreadRootId: string | null
   pinnedByRoomChannel: Map<string, Map<string, string>>
   messageReactionsByRoom: Map<string, Map<string, Map<string, Set<string>>>>
-  friends: Map<string, { name: string; dmRoomKey?: string }>
-  friendRequests: Map<string, { name: string; roomKey: string; outgoing?: boolean }>
+  friends: Map<string, { name: string; dmRoomKey?: string; avatar?: string | null }>
+  friendRequests: Map<string, { name: string; roomKey: string; outgoing?: boolean; avatar?: string | null }>
   mutedRooms: Set<string>
   mutedUsers: Set<string>
   linkPreviewCache: Map<string, Record<string, unknown>>

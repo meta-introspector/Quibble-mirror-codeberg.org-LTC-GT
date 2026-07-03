@@ -393,11 +393,12 @@ export class Quibble extends EventEmitter {
   }
 
   /** Sends a friend request to the target identity. */
-  sendFriendRequest (targetKeyHex: string, fromName: string) {
+  sendFriendRequest (targetKeyHex: string, fromName: string, fromAvatar?: string | null) {
     this.sendFriendMessage(targetKeyHex, {
       type: 'friend-request',
       fromKey: b4a.toString(this.identity.publicKey, 'hex'),
       fromName: String(fromName || ''),
+      fromAvatar: fromAvatar ? String(fromAvatar) : null,
       targetKey: targetKeyHex,
       timestamp: Date.now()
     })
@@ -435,7 +436,7 @@ export class Quibble extends EventEmitter {
   }
 
   /** Clears any pending outgoing friend request, signs the accept payload, and delivers it to the target. */
-  sendFriendAccept (targetKeyHex: string, fromName: string, dmRoomLink?: string) {
+  sendFriendAccept (targetKeyHex: string, fromName: string, dmRoomLink?: string, fromAvatar?: string | null) {
     this._pendingFriendMessages.delete(targetKeyHex)
     this.emit('friend-pending-changed', this._pendingFriendMessages)
     const fromKey = b4a.toString(this.identity.publicKey, 'hex')
@@ -447,6 +448,7 @@ export class Quibble extends EventEmitter {
       type: 'friend-accept',
       fromKey,
       fromName: String(fromName || ''),
+      fromAvatar: fromAvatar ? String(fromAvatar) : null,
       targetKey: targetKeyHex,
       dmRoomLink: dmRoomLink || null,
       timestamp,

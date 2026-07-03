@@ -46,9 +46,9 @@ export interface SessionContext {
   profile: Profile
   senderHex: string
   saveProfile: (data: Partial<Profile> | null) => Profile
-  saveFriend: (key: string, name: string, dmRoomKey?: string) => void
-  removeFriend: (key: string) => { key: string; name: string; dmRoomKey?: string } | null
-  getFriend: (key: string) => { key: string; name: string; dmRoomKey?: string } | null
+  saveFriend: (key: string, name: string, dmRoomKey?: string, avatar?: string | null) => void
+  removeFriend: (key: string) => { key: string; name: string; dmRoomKey?: string; avatar?: string | null } | null
+  getFriend: (key: string) => { key: string; name: string; dmRoomKey?: string; avatar?: string | null } | null
   hasFriend: (key: string) => boolean
   persistRoom: (roomKey: string, link: string, encryptionKey?: string | null, type?: 'room' | 'dm') => void
   unpersistRoom: (roomKey: string, link?: string | null) => void

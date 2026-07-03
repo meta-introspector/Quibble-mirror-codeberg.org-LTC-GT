@@ -91,7 +91,7 @@ function getVoiceChannelParticipants (channelId: string) {
 
     participants.set(msg.sender, {
       name: msg.senderName || msg.sender.slice(0, 8),
-      avatar: msg.senderAvatar || null,
+      avatar: msg.senderAvatar || state.friends.get(msg.sender)?.avatar || null,
       isSelf: isSelf
     })
   }

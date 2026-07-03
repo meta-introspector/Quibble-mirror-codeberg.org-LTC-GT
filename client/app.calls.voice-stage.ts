@@ -8,6 +8,10 @@ function getVoiceChannelName (): string {
 }
 
 function getVoicePeerInfo (peerId: string): { name: string; avatar: string | null } {
+  const knownFriend = state.friends.get(peerId)
+  if (knownFriend) {
+    return { name: knownFriend.name || peerId.slice(0, 8), avatar: knownFriend.avatar || null }
+  }
   const msgs = state.messagesByRoom.get(state.activeCall?.roomKey || '') || []
   for (const m of msgs) {
     if ((m as any).sender === peerId && (m as any).senderName) {

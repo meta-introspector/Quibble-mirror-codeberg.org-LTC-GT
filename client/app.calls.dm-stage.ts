@@ -2,6 +2,7 @@
 function getRemoteDmAvatar(): string | null {
   const friend = getActiveDmRoomFriend();
   if (!friend || !state.activeRoom) return null;
+  if (friend.avatar) return friend.avatar;
   const msgs = state.messagesByRoom.get(state.activeRoom) || [];
   for (const m of msgs) {
     if (m.sender && m.sender === friend.key && m.senderAvatar) {

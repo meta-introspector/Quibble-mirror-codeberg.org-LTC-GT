@@ -162,6 +162,14 @@ dom.avatarInput.addEventListener('change', async (e: Event) => {
   if (dom.settingsAvatarPreview) {
     dom.settingsAvatarPreview.innerHTML = `<img src="${state.profile.avatar}" class="w-full h-full object-cover">`
   }
+
+  // In post-setup settings flow, changing avatar should propagate immediately.
+  const fullName = String(state.profile.fullName || '').trim()
+  const username = sanitizeUsername(String(state.profile.username || '').trim())
+  if (state.profile.setupDone && fullName && username) {
+    send({ type: 'set-profile', fullName, username, avatar: state.profile.avatar ?? null })
+  }
+
   updateUserPanel()
 })
 

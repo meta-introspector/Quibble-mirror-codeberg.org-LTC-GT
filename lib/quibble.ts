@@ -312,7 +312,7 @@ export class Quibble extends EventEmitter {
     if (!msg) return
 
     if (msg.targetKey !== ownKey) return
-    if (msg.type !== 'friend-request' && msg.type !== 'friend-accept' && msg.type !== 'friend-decline') return
+    if (msg.type !== 'friend-request' && msg.type !== 'friend-accept' && msg.type !== 'friend-decline' && msg.type !== 'friend-profile-update') return
     const fromKey = String(msg.fromKey || '')
     if (!HEX_KEY_RE.test(fromKey)) return
 
@@ -396,6 +396,18 @@ export class Quibble extends EventEmitter {
   sendFriendRequest (targetKeyHex: string, fromName: string, fromAvatar?: string | null) {
     this.sendFriendMessage(targetKeyHex, {
       type: 'friend-request',
+      fromKey: b4a.toString(this.identity.publicKey, 'hex'),
+      fromName: String(fromName || ''),
+      fromAvatar: fromAvatar ? String(fromAvatar) : null,
+      targetKey: targetKeyHex,
+      timestamp: Date.now()
+    })
+  }
+
+  /** Sends a profile update to an existing friend so name/avatar changes propagate after handshake. */
+  sendFriendProfileUpdate (targetKeyHex: string, fromName: string, fromAvatar?: string | null) {
+    this.sendFriendMessage(targetKeyHex, {
+      type: 'friend-profile-update',
       fromKey: b4a.toString(this.identity.publicKey, 'hex'),
       fromName: String(fromName || ''),
       fromAvatar: fromAvatar ? String(fromAvatar) : null,

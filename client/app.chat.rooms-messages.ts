@@ -320,7 +320,10 @@ function createMessageEl (msg: ClientMessage, lastSender: string | null, lastTim
 function getSenderAvatarMarkup (msg: ClientMessage) {
   const isSelf = msg.sender === state.identity?.publicKey
   const friendAvatar = !isSelf && msg.sender ? (state.friends.get(msg.sender)?.avatar || null) : null
-  const avatar = msg.senderAvatar || friendAvatar || (isSelf ? state.profile.avatar : null)
+  // Prefer live profile data over embedded message avatar to avoid stale avatars in older history.
+  const avatar = isSelf
+    ? (state.profile.avatar || msg.senderAvatar || null)
+    : (friendAvatar || msg.senderAvatar || null)
   return avatar
     ? `<img src="${avatar}" class="w-full h-full object-cover">`
     : getDefaultAvatar(msg.senderName)

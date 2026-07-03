@@ -261,7 +261,6 @@ interface ServerEnvelope {
   timestamp?: number
   friends?: { key: string; name: string; dmRoomKey?: string; avatar?: string | null }[]
   key?: string
-  avatar?: string | null
   dmRoomKey?: string | null
   dmRoomLink?: string | null
   roomType?: string
@@ -369,6 +368,8 @@ function handleServerMessage (msg: ServerEnvelope) {
       updateUserPanel()
       hydrateSetupModal()
       hydrateSettingsModal()
+      renderMessages?.()
+      updateMemberList?.()
       if (state.profile.setupDone) {
         dom.setupModal.classList.add('hidden')
       }
@@ -449,6 +450,30 @@ function handleServerMessage (msg: ServerEnvelope) {
       })
       renderFriendsHome()
       break
+
+    case 'friend-profile-updated': {
+      if (!msg.key) break
+      const key = String(msg.key)
+      const existing = state.friends.get(key)
+      if (!existing) break
+      const nextName = String(msg.name || existing.name || key)
+      const nextAvatar = msg.avatar === undefined ? (existing.avatar ?? null) : (msg.avatar ? String(msg.avatar) : null)
+      state.friends.set(key, { ...existing, name: nextName, avatar: nextAvatar })
+
+      const pending = state.friendRequests.get(key)
+      if (pending) {
+        state.friendRequests.set(key, { ...pending, name: nextName, avatar: nextAvatar })
+      }
+
+      renderFriendsHome()
+      updateMemberList?.()
+      renderMessages?.()
+      const activeDmFriend = getActiveDmRoomFriend?.()
+      if (state.activeRoom && (activeDmFriend?.key === key || (existing.dmRoomKey && state.activeRoom === existing.dmRoomKey))) {
+        selectRoom(state.activeRoom)
+      }
+      break
+    }
 
     case 'friend-request-declined':
       if (!msg.fromKey) break

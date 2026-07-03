@@ -231,6 +231,7 @@ wss.on('connection', async (ws) => {
       ctx.profile = updated
       return updated
     },
+    loadFriends,
     saveFriend,
     removeFriend,
     getFriend: (key) => getFriend(loadFriends(), key),

@@ -9,9 +9,11 @@ import { normalizePresenceStatus } from './utils.js'
 
 /** Updates the local user profile - name, avatar, presence - and sends a seed phrase backup on first setup. */
 export async function handleSetProfile (ctx: PipelineContext) {
-  const { ws, identity, profile, saveProfile, msg } = ctx
+  const { ws, identity, profile, saveProfile, loadFriends, quibble, msg } = ctx
 
   const setupWasDone = Boolean(profile.setupDone)
+  const previousName = String(profile.username || profile.fullName || identity.name || '')
+  const previousAvatar = profile.avatar ?? null
   const fullName = String(msg.fullName || '').trim()
   const username = String(msg.username || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)
 
@@ -31,6 +33,18 @@ export async function handleSetProfile (ctx: PipelineContext) {
   identity.avatar = updated.avatar || null
   identity.status = normalizePresenceStatus(updated.presenceStatus)
   ws.send(JSON.stringify({ type: 'profile-updated', ...updated }))
+
+  const nextName = String(updated.username || updated.fullName || identity.name || '')
+  const nextAvatar = updated.avatar ?? null
+  const profileChanged = previousName !== nextName || previousAvatar !== nextAvatar
+
+  if (profileChanged) {
+    for (const friend of loadFriends()) {
+      const targetKey = String(friend?.key || '').trim()
+      if (!targetKey) continue
+      quibble.sendFriendProfileUpdate(targetKey, nextName, nextAvatar)
+    }
+  }
 
   if (!setupWasDone && updated.setupDone) {
     try {

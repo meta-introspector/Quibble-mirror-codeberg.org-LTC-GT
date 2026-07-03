@@ -26,6 +26,16 @@ export async function handleFriendMessageEvent (
     return
   }
 
+  if (msg.type === 'friend-profile-update') {
+    const key = String(msg.fromKey || '')
+    if (!key) return
+    const name = String(msg.fromName || '')
+    const avatar = msg.fromAvatar ? String(msg.fromAvatar) : null
+    saveFriend(key, name, undefined, avatar)
+    broadcast({ type: 'friend-profile-updated', key, name: name || key.slice(0, 8), avatar })
+    return
+  }
+
   if (msg.type === 'friend-accept') {
     const key = String(msg.fromKey)
     const name = String(msg.fromName || '')

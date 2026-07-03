@@ -462,6 +462,7 @@ dom.btnResetLocalDB?.addEventListener('click', async () => {
 
 dom.btnChangeAvatar?.addEventListener('click', (e) => {
   e.preventDefault()
+  if (dom.avatarInput) dom.avatarInput.value = ''
   dom.avatarInput.click()
 })
 

@@ -49,6 +49,8 @@ fn spawn_server(project_root: &str) -> std::io::Result<Child> {
         Command::new("node")
             .arg("dist/server/server.js")
             .current_dir(project_root)
+            // AppImage AppRun points LD_LIBRARY_PATH at bundled libs; system node must not load them
+            .env_remove("LD_LIBRARY_PATH")
             .env("PORT", "3000")
             .env("HOST", "127.0.0.1")
             .spawn()
@@ -118,19 +120,29 @@ pub fn run() {
                         .unwrap_or(std::path::Path::new("."))
                         .to_path_buf();
                 } else {
-                    // In production, the binary is in the app bundle.
-                    // We expect the project files to be bundled as resources
-                    // or the server to be run as a sidecar.
-                    // For now, try walking up to find package.json
-                    for _ in 0..10 {
-                        if path.join("package.json").exists() {
-                            break;
-                        }
-                        path = path
-                            .parent()
-                            .unwrap_or(std::path::Path::new("."))
-                            .to_path_buf();
+                    // In production, walk up from candidate dirs to find package.json.
+                    // The exe dir is useless inside an AppImage (squashfs mount in /tmp),
+                    // so also try the launch dir ($OWD, set by the AppImage runtime) and cwd.
+                    // ponytail: dev-machine assumption — the repo must exist on disk;
+                    // bundle the server as a sidecar if this ever ships standalone.
+                    fn find_root(start: std::path::PathBuf) -> Option<std::path::PathBuf> {
+                        start
+                            .ancestors()
+                            .take(10)
+                            .find(|p| p.join("package.json").exists())
+                            .map(|p| p.to_path_buf())
                     }
+
+                    let candidates = [
+                        Some(path.clone()),
+                        std::env::var("OWD").ok().map(std::path::PathBuf::from),
+                        std::env::current_dir().ok(),
+                    ];
+                    path = candidates
+                        .into_iter()
+                        .flatten()
+                        .find_map(find_root)
+                        .unwrap_or(path);
                 }
                 path.to_string_lossy().to_string()
             };

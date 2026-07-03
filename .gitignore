@@ -4,6 +4,8 @@ node_modules/
 # Build outputs
 dist/
 /hyperdrive/
+# copied from node_modules by scripts/copy-vendor.mjs at build time
+client/vendor/
 
 # Logs
 *.log

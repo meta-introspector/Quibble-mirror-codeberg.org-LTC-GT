@@ -2,6 +2,12 @@
 @config "../tailwind.config.cjs";
 @import "tailwindcss";
 
+/* The app is dark-only; without this, engines with a light OS theme
+   (e.g. WebKitGTK in the desktop app) paint native form controls —
+   select fields, dropdown popups, checkboxes — light-on-light. */
+:root { color-scheme: dark; }
+select option { background-color: #1e1f22; color: #f2f3f5; }
+
 body { font-family: 'Inter', 'Segoe UI', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }

@@ -29,6 +29,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TAURI_DIR="$SCRIPT_DIR/src-tauri"
 
+# linuxdeploy's bundled strip can't handle .relr.dyn sections in modern glibc
+# distro libs (Fedora 40+, Ubuntu 24.04+); skip stripping in the AppImage.
+export NO_STRIP=true
+
 # Colors (ASCII-safe)
 info()  { echo "[*] $*"; }
 ok()    { echo "[✓] $*"; }

@@ -19,6 +19,7 @@ const APP_PARTS = [
   "app.calls.calling.ui.js",
   "app.calls.presence-members.js",
   "app.calls.presence-members.ui.js",
+  "app.friends.js",
   "app.calls.home-utils.js",
   "ui.desktop.js",
   "ui.mobile.js",

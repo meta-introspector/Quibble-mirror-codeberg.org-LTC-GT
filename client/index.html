@@ -481,67 +481,10 @@
         <!-- Channels -->
         <div class="flex-1 overflow-y-auto px-2 pt-4">
           <div id="channelList">
-            <!-- Empty state -->
-            <div id="noRoomSelected" class="px-2 pt-2 pb-4">
-              <button
-                class="w-full flex items-center gap-2 px-2 py-2 rounded bg-quibble-active text-quibble-text text-sm font-medium"
-              >
-                <svg
-                  class="w-4 h-4 text-quibble-text-m"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M17 20h5V4H2v16h5m10 0v-2a3 3 0 00-3-3H10a3 3 0 00-3 3v2m10 0H7m10-9a3 3 0 11-6 0 3 3 0 016 0z"
-                  />
-                </svg>
-                Friends
-              </button>
-
-              <div class="mt-4 bg-quibble-serverbar rounded p-3">
-                <div class="flex items-center justify-between mb-2">
-                  <h4
-                    class="text-xs font-bold uppercase text-quibble-text-m tracking-wide"
-                  >
-                    Friend Requests
-                  </h4>
-                  <span
-                    id="friendRequestCount"
-                    class="text-xs text-quibble-text-m"
-                    >0</span
-                  >
-                </div>
-                <div id="friendRequestList" class="space-y-2 text-sm"></div>
-                <div class="mt-2 flex gap-1.5">
-                  <button
-                    id="btnCopyFriendLink"
-                    class="flex-1 text-[11px] px-2 py-1 rounded bg-quibble-blurple/20 text-quibble-blurple hover:bg-quibble-blurple/30 transition-colors"
-                    title="Copy your friend link to clipboard"
-                  >
-                    Copy My Friend Link
-                  </button>
-                  <button
-                    id="btnPasteFriendLink"
-                    class="flex-1 text-[11px] px-2 py-1 rounded bg-quibble-green/20 text-quibble-green hover:bg-quibble-green/30 transition-colors"
-                    title="Add a friend from a shared link"
-                  >
-                    Paste Friend Link
-                  </button>
-                </div>
-              </div>
-
-              <div class="mt-3 bg-quibble-serverbar rounded p-3">
-                <h4
-                  class="text-xs font-bold uppercase text-quibble-text-m tracking-wide mb-2"
-                >
-                  Friends / DMs
-                </h4>
-                <div id="friendList" class="space-y-2 text-sm"></div>
-              </div>
+            <!-- DM list (shown when no room selected) -->
+            <div id="noRoomSelected" class="px-2 pt-3 pb-4">
+              <p class="text-xs font-bold uppercase text-quibble-text-m tracking-wide px-1 mb-2">Direct Messages</p>
+              <div id="dmList" class="space-y-0.5"></div>
             </div>
             <div id="channelItems" class="hidden">
               <div class="flex items-center justify-between px-1 mb-1">
@@ -751,6 +694,7 @@
             </svg>
           </button>
           <svg
+            id="headerHashIcon"
             class="w-6 h-6 text-quibble-text-m mr-2"
             fill="currentColor"
             viewBox="0 0 24 24"
@@ -758,6 +702,16 @@
             <path
               d="M5.88 21l1.54-5.12H3.2l.36-1.18h4.22l1.26-4.2H4.8l.36-1.18h4.22L10.92 4h1.4l-1.54 5.32h4.22L16.54 4h1.4l-1.54 5.32H20.6l-.36 1.18h-4.2l-1.28 4.2h4.24l-.36 1.18h-4.22L13.08 21h-1.4l1.54-5.12H8.98L7.44 21H5.88zm4.3-6.3h4.22l1.26-4.2H11.44l-1.26 4.2z"
             />
+          </svg>
+          <svg
+            id="headerPeopleIcon"
+            class="hidden w-5 h-5 text-quibble-text-m mr-2"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M17 20h5v-2a4 4 0 00-5-3.87M17 20H7m10 0v-2c0-.65-.13-1.27-.36-1.84M7 20H2v-2a4 4 0 015-3.87M7 20v-2c0-.65.13-1.27.36-1.84m0 0a5 5 0 019.28 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM8 10a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z"/>
           </svg>
           <h3 class="font-semibold text-[15px]" id="chatHeaderTitle">
             Friends
@@ -1131,20 +1085,30 @@
           </div>
         </div>
 
-      <!-- Welcome / No room state -->
-      <div id="welcomeState" class="flex-1 flex flex-col items-center justify-center text-center px-8">
-        <div class="w-16 h-16 rounded-full bg-quibble-blurple/20 flex items-center justify-center mb-4">
-          <img src="mascot_icon.webp" alt="Quibble mascot" class="w-10 h-10 object-contain">
+      <!-- Friends panel (shown when no room selected) -->
+      <div id="welcomeState" class="flex-1 flex flex-col min-h-0 hidden">
+        <!-- Tab bar -->
+        <div class="flex items-center gap-1 px-4 border-b border-quibble-divider flex-shrink-0" style="height:48px">
+          <button id="friendsTabAll"
+            class="px-3 py-1 text-sm font-medium text-quibble-text bg-quibble-active rounded">
+            All
+          </button>
+          <button id="friendsTabPending"
+            class="relative px-3 py-1 text-sm font-medium text-quibble-text-m hover:text-quibble-text hover:bg-quibble-hover rounded transition-colors">
+            Pending
+            <span id="friendsPendingBadge"
+              class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-quibble-red text-white text-[10px] font-bold flex items-center justify-center leading-none">
+              0
+            </span>
+          </button>
+          <button id="btnAddFriend"
+            class="ml-auto px-3 py-1.5 rounded text-sm font-medium bg-quibble-green hover:opacity-90 transition-opacity text-white">
+            Add Friend
+          </button>
         </div>
-        <h3 class="text-xl font-bold mb-1">Welcome to Quibble</h3>
-        <p class="text-quibble-text-s text-sm max-w-sm">Select a room from the sidebar or create a new one to start chatting peer-to-peer. Everything is encrypted & decentralized.</p>
 
-        <div id="friendsHome" class="mt-8 w-full max-w-3xl text-center">
-          <div class="bg-quibble-sidebar rounded p-6">
-            <p class="text-quibble-text text-base font-semibold">No friends yet</p>
-            <p class="text-quibble-text-s text-sm mt-2">Join a room and send friend requests from the member list to start a DM.</p>
-          </div>
-        </div>
+        <!-- Friend rows rendered by app.friends.ts -->
+        <div id="friendRows" class="flex-1 overflow-y-auto"></div>
       </div>
 
       <!-- Call stage - DM voice/video and channel video -->
@@ -2333,6 +2297,69 @@
             </button>
           </div>
           <p class="text-[11px] text-quibble-text-s mt-2">Your invite link never expires.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════ -->
+    <!--  ADD FRIEND MODAL                               -->
+    <!-- ═══════════════════════════════════════════════ -->
+    <div
+      id="addFriendModal"
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-quibble-overlay p-4"
+      style="display:none"
+    >
+      <div class="bg-quibble-modal border border-quibble-divider rounded-xl w-full max-w-md p-6 relative fade-in">
+        <button
+          id="btnCloseAddFriend"
+          class="absolute top-4 right-4 w-7 h-7 flex items-center justify-center rounded text-quibble-text-m hover:bg-quibble-active hover:text-quibble-text transition-colors"
+          aria-label="Close"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 6l12 12M18 6l-12 12"/>
+          </svg>
+        </button>
+
+        <h2 class="text-lg font-semibold mb-1">Add friend</h2>
+        <p class="text-xs text-quibble-text-s leading-relaxed mb-5">
+          Quibble is peer-to-peer — there's no directory to search. Trade friend keys directly, over any channel you trust.
+        </p>
+
+        <label class="text-xs font-medium text-quibble-text-m uppercase tracking-wide block mb-2">Your friend key</label>
+        <div class="flex gap-2 mb-5">
+          <input
+            id="addFriendMyLink"
+            readonly
+            class="flex-1 min-w-0 bg-quibble-input border border-quibble-divider rounded px-3 py-2 text-xs font-mono text-quibble-text-m focus:outline-none focus:border-quibble-blurple"
+          />
+          <button
+            id="btnCopyAddFriend"
+            class="bg-quibble-blurple hover:bg-quibble-blurple-h text-white text-xs font-medium px-4 py-2 rounded shrink-0 transition-colors"
+          >
+            Copy
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3 mb-5">
+          <div class="flex-1 h-px bg-quibble-divider"></div>
+          <span class="text-xs text-quibble-text-s">then</span>
+          <div class="flex-1 h-px bg-quibble-divider"></div>
+        </div>
+
+        <label class="text-xs font-medium text-quibble-text-m uppercase tracking-wide block mb-2">Paste a friend key you received</label>
+        <div class="flex gap-2">
+          <input
+            id="addFriendTheirLink"
+            type="text"
+            placeholder="64-character hex key"
+            class="flex-1 min-w-0 bg-quibble-input border border-quibble-divider rounded px-3 py-2 text-xs font-mono focus:outline-none focus:border-quibble-blurple placeholder-quibble-text-s"
+          />
+          <button
+            id="btnSendFriendRequest"
+            class="bg-quibble-green hover:opacity-90 text-white text-xs font-medium px-4 py-2 rounded shrink-0 transition-opacity"
+          >
+            Send request
+          </button>
         </div>
       </div>
     </div>

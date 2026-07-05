@@ -257,8 +257,9 @@ interface ServerEnvelope {
   notification?: { id: string; type: string; payload: Record<string, unknown>; timestamp: number; read: boolean }
   fromKey?: string
   fromName?: string
+  fromAvatar?: string | null
   timestamp?: number
-  friends?: { key: string; name: string; dmRoomKey?: string }[]
+  friends?: { key: string; name: string; dmRoomKey?: string; avatar?: string | null }[]
   key?: string
   dmRoomKey?: string | null
   dmRoomLink?: string | null
@@ -367,6 +368,8 @@ function handleServerMessage (msg: ServerEnvelope) {
       updateUserPanel()
       hydrateSetupModal()
       hydrateSettingsModal()
+      renderMessages?.()
+      updateMemberList?.()
       if (state.profile.setupDone) {
         dom.setupModal.classList.add('hidden')
       }
@@ -401,7 +404,8 @@ function handleServerMessage (msg: ServerEnvelope) {
         if (f?.key && f?.name) {
           state.friends.set(String(f.key), {
             name: String(f.name),
-            ...(f.dmRoomKey ? { dmRoomKey: String(f.dmRoomKey) } : {})
+            ...(f.dmRoomKey ? { dmRoomKey: String(f.dmRoomKey) } : {}),
+            ...(f.avatar !== undefined ? { avatar: f.avatar ? String(f.avatar) : null } : {})
           })
         }
       }
@@ -412,11 +416,17 @@ function handleServerMessage (msg: ServerEnvelope) {
       if (!msg.key) break
       const savedKey = String(msg.key)
       const savedName = String(msg.name || msg.key)
+      const savedAvatar = msg.avatar === undefined ? undefined : (msg.avatar ? String(msg.avatar) : null)
       const savedDmRoomKey = msg.dmRoomKey ? String(msg.dmRoomKey) : undefined
       const savedDmRoomLink = msg.dmRoomLink ? String(msg.dmRoomLink) : undefined
+      const existingFriend = state.friends.get(savedKey)
 
       // Update friends state BEFORE addRoom so renderServerList filters out the DM room immediately
-      state.friends.set(savedKey, { name: savedName, ...(savedDmRoomKey ? { dmRoomKey: savedDmRoomKey } : {}) })
+      state.friends.set(savedKey, {
+        name: savedName,
+        ...(savedDmRoomKey ? { dmRoomKey: savedDmRoomKey } : {}),
+        ...(savedAvatar !== undefined ? { avatar: savedAvatar } : (existingFriend?.avatar !== undefined ? { avatar: existingFriend.avatar } : {}))
+      })
       state.friendRequests.delete(savedKey)
 
       if (savedDmRoomKey && savedDmRoomLink) {
@@ -434,9 +444,37 @@ function handleServerMessage (msg: ServerEnvelope) {
 
     case 'friend-request-received':
       if (!msg.fromKey) break
-      state.friendRequests.set(String(msg.fromKey), { name: String(msg.fromName || msg.fromKey), roomKey: '' })
+      state.friendRequests.set(String(msg.fromKey), {
+        name: String(msg.fromName || msg.fromKey),
+        roomKey: '',
+        avatar: msg.fromAvatar === undefined ? undefined : (msg.fromAvatar ? String(msg.fromAvatar) : null)
+      })
       renderFriendsHome()
       break
+
+    case 'friend-profile-updated': {
+      if (!msg.key) break
+      const key = String(msg.key)
+      const existing = state.friends.get(key)
+      if (!existing) break
+      const nextName = String(msg.name || existing.name || key)
+      const nextAvatar = msg.avatar === undefined ? (existing.avatar ?? null) : (msg.avatar ? String(msg.avatar) : null)
+      state.friends.set(key, { ...existing, name: nextName, avatar: nextAvatar })
+
+      const pending = state.friendRequests.get(key)
+      if (pending) {
+        state.friendRequests.set(key, { ...pending, name: nextName, avatar: nextAvatar })
+      }
+
+      renderFriendsHome()
+      updateMemberList?.()
+      renderMessages?.()
+      const activeDmFriend = getActiveDmRoomFriend?.()
+      if (state.activeRoom && (activeDmFriend?.key === key || (existing.dmRoomKey && state.activeRoom === existing.dmRoomKey))) {
+        selectRoom(state.activeRoom)
+      }
+      break
+    }
 
     case 'friend-request-declined':
       if (!msg.fromKey) break
@@ -451,7 +489,8 @@ function handleServerMessage (msg: ServerEnvelope) {
         if (n.type === 'friend-request' && n.payload?.fromKey) {
           state.friendRequests.set(String(n.payload.fromKey), {
             name: String(n.payload.fromName || n.payload.fromKey),
-            roomKey: ''
+            roomKey: '',
+            avatar: n.payload.fromAvatar ? String(n.payload.fromAvatar) : null
           })
           changed = true
         }

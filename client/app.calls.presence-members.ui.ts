@@ -466,7 +466,10 @@ function updateMemberList (): void {
     const msgs = state.messagesByRoom.get(state.activeRoom) || []
     for (const m of msgs) {
       if (m.sender && m.sender !== state.identity?.publicKey && m.senderName) {
-        peers.set(m.sender, { name: m.senderName, avatar: m.senderAvatar || null })
+        peers.set(m.sender, {
+          name: m.senderName,
+          avatar: m.senderAvatar || state.friends.get(m.sender)?.avatar || null
+        })
       }
 
       if (m?.sender && m.sender !== state.identity?.publicKey) {

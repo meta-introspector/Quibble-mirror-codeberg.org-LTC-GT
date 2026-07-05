@@ -26,6 +26,13 @@ function avatarBg (key: string): string {
   return AVATAR_COLORS[n]
 }
 
+function friendAvatar (name: string, avatar: string | null | undefined, bg: string, size = 'w-9 h-9'): string {
+  if (avatar) {
+    return `<img src="${esc(avatar)}" class="${size} rounded-full object-cover select-none" alt="${esc(name)}">`
+  }
+  return avatarCircle((name || '?').charAt(0).toUpperCase(), bg, size)
+}
+
 // ─── Tab rendering ────────────────────────────────────────────────────────────
 
 function renderFriendsHome () {
@@ -103,16 +110,15 @@ function renderPendingTab (container: HTMLElement) {
 
 // ─── Row builders ─────────────────────────────────────────────────────────────
 
-function buildFriendRow (key: string, friend: { name?: string; dmRoomKey?: string }): HTMLElement {
+function buildFriendRow (key: string, friend: { name?: string; dmRoomKey?: string; avatar?: string | null }): HTMLElement {
   const name    = friend.name || key.slice(0, 8)
-  const initial = name.charAt(0).toUpperCase()
   const hasDm   = Boolean(friend.dmRoomKey && state.rooms.has(friend.dmRoomKey))
 
   const row = document.createElement('div')
   row.className = 'group flex items-center gap-3 px-4 py-3 border-b border-quibble-divider hover:bg-quibble-hover transition-colors'
   row.innerHTML = `
     <div class="shrink-0">
-      ${avatarCircle(initial, avatarBg(key))}
+      ${friendAvatar(name, friend.avatar, avatarBg(key))}
     </div>
     <div class="flex-1 min-w-0">
       <p class="text-sm font-medium text-quibble-text truncate">${esc(name)}</p>
@@ -125,15 +131,14 @@ function buildFriendRow (key: string, friend: { name?: string; dmRoomKey?: strin
   return row
 }
 
-function buildIncomingRow (key: string, req: { name: string }): HTMLElement {
+function buildIncomingRow (key: string, req: { name: string; avatar?: string | null }): HTMLElement {
   const name    = req.name || key.slice(0, 8)
-  const initial = name.charAt(0).toUpperCase()
 
   const row = document.createElement('div')
   row.className = 'flex items-center gap-3 px-4 py-3 border-b border-quibble-divider'
   row.innerHTML = `
     <div class="relative shrink-0">
-      ${avatarCircle(initial, avatarBg(key))}
+      ${friendAvatar(name, req.avatar, avatarBg(key))}
     </div>
     <div class="flex-1 min-w-0">
       <p class="text-sm font-medium text-quibble-text truncate">${esc(name)}</p>
@@ -145,7 +150,7 @@ function buildIncomingRow (key: string, req: { name: string }): HTMLElement {
     </div>
   `
   row.querySelector('.accept')?.addEventListener('click', () => {
-    send({ type: 'friend-accept', targetKey: key, targetName: req.name })
+    send({ type: 'friend-accept', targetKey: key, targetName: req.name, targetAvatar: req.avatar ?? null })
     state.friendRequests.delete(key)
     renderFriendsHome()
   })
@@ -157,15 +162,14 @@ function buildIncomingRow (key: string, req: { name: string }): HTMLElement {
   return row
 }
 
-function buildOutgoingRow (req: { name: string }): HTMLElement {
+function buildOutgoingRow (req: { name: string; avatar?: string | null }): HTMLElement {
   const name    = req.name || 'Unknown'
-  const initial = name.charAt(0).toUpperCase()
 
   const row = document.createElement('div')
   row.className = 'flex items-center gap-3 px-4 py-3 border-b border-quibble-divider'
   row.innerHTML = `
     <div class="relative shrink-0">
-      ${avatarCircle(initial, 'bg-quibble-active')}
+      ${friendAvatar(name, req.avatar, 'bg-quibble-active')}
     </div>
     <div class="flex-1 min-w-0">
       <p class="text-sm font-medium text-quibble-text-m truncate">${esc(name)}</p>
@@ -234,14 +238,13 @@ function renderDmList () {
     const friendKey   = friendEntry?.[0]
     const friend      = friendEntry?.[1]
     const name        = friend?.name || roomKey.slice(0, 8)
-    const initial     = name.charAt(0).toUpperCase()
     const isActive    = state.activeRoom === roomKey
     const bg          = friendKey ? avatarBg(friendKey) : 'bg-quibble-active'
 
     const btn = document.createElement('button')
     btn.className = `w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition-colors ${isActive ? 'bg-quibble-active text-quibble-text' : 'text-quibble-text-m hover:bg-quibble-hover hover:text-quibble-text'}`
     btn.innerHTML = `
-      <div class="w-7 h-7 rounded-full ${bg} flex items-center justify-center text-xs font-semibold text-white select-none shrink-0">${esc(initial)}</div>
+      ${friend?.avatar ? `<img src="${esc(friend.avatar)}" class="w-7 h-7 rounded-full object-cover select-none shrink-0" alt="${esc(name)}">` : `<div class="w-7 h-7 rounded-full ${bg} flex items-center justify-center text-xs font-semibold text-white select-none shrink-0">${esc(name.charAt(0).toUpperCase())}</div>`}
       <span class="flex-1 text-sm truncate">${esc(name)}</span>
     `
     btn.addEventListener('click', () => selectRoom(roomKey))
@@ -337,7 +340,12 @@ dom.btnSendFriendRequest?.addEventListener('click', async () => {
   }
 
   send({ type: 'friend-request', roomKey: state.activeRoom, targetKey: friendKey, targetName: '' })
-  state.friendRequests.set(friendKey, { name: friendKey.slice(0, 8), roomKey: state.activeRoom ?? '', outgoing: true })
+  state.friendRequests.set(friendKey, {
+    name: friendKey.slice(0, 8),
+    roomKey: state.activeRoom ?? '',
+    outgoing: true,
+    avatar: state.profile.avatar || null
+  })
   closeAddFriendModal()
   friendsActiveTab = 'pending'
   renderFriendsHome()

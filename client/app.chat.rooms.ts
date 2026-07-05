@@ -148,7 +148,13 @@ function selectRoom (keyHex: string) {
     dom.chatHeaderDesc.textContent = 'Direct Message'
     dom.messageInput.placeholder = `Message @${displayName}`
 
-    if (dom.dmWelcomeAvatar) dom.dmWelcomeAvatar.textContent = initial
+    if (dom.dmWelcomeAvatar) {
+      if (dmFriend.avatar) {
+        dom.dmWelcomeAvatar.innerHTML = `<img src="${esc(dmFriend.avatar)}" class="w-full h-full object-cover rounded-full" alt="${esc(displayName)}">`
+      } else {
+        dom.dmWelcomeAvatar.textContent = initial
+      }
+    }
     if (dom.dmWelcomeName) dom.dmWelcomeName.textContent = `@${displayName}`
     if (dom.dmWelcomeDesc) dom.dmWelcomeDesc.textContent = `This is the beginning of your direct message history with @${displayName}.`
   } else {
@@ -201,10 +207,10 @@ function isActiveDmRoom (): boolean {
 }
 
 /** Return the friend record associated with the current DM room, or null if not a DM. */
-function getActiveDmRoomFriend (): { key: string; name: string } | null {
+function getActiveDmRoomFriend (): { key: string; name: string; avatar?: string | null } | null {
   if (!state.activeRoom) return null
   for (const [key, friend] of state.friends) {
-    if (friend.dmRoomKey === state.activeRoom) return { key, name: friend.name }
+    if (friend.dmRoomKey === state.activeRoom) return { key, name: friend.name, avatar: friend.avatar ?? null }
   }
   return null
 }

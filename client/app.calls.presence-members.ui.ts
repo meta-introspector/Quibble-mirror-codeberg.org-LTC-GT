@@ -576,6 +576,7 @@ dom.btnHome.addEventListener('click', () => {
   dom.welcomeState.classList.remove('hidden')
   dom.chatArea.classList.add('hidden')
   dom.dmArea.classList.add('hidden')
+  closeThreadPanel()
   dom.messageComposer.classList.add('hidden')
   dom.membersSidebar.classList.add('hidden')
   dom.emojiPicker.classList.add('hidden')

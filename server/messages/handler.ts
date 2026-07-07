@@ -53,6 +53,7 @@ export async function handleSendMessage (ctx: PipelineContext) {
 
   const chatMsg: TextMessage & { channelId?: string; threadRootId?: string } = { ...textMsg(String(msg.text || ''), identity), channelId }
   if (msg.threadRootId) chatMsg.threadRootId = String(msg.threadRootId)
+  if (msg.replyToId) chatMsg.replyToId = String(msg.replyToId)
   await room.append(chatMsg)
 }
 

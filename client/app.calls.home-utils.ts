@@ -50,60 +50,6 @@ dom.btnClearPinView?.addEventListener('click', () => {
   dom.pinnedBar?.classList.add('hidden')
 })
 
-function openThreadPanel (rootId: string) {
-  state.activeThreadRootId = rootId
-  renderThreadPanel()
-}
-
-function closeThreadPanel () {
-  state.activeThreadRootId = null
-  dom.threadPanel?.classList.add('hidden')
-  if (dom.threadMessages) dom.threadMessages.innerHTML = ''
-}
-
-function renderThreadPanel () {
-  if (!state.activeRoom || !dom.threadPanel) return
-  if (!state.activeThreadRootId) {
-    dom.threadPanel.classList.add('hidden')
-    return
-  }
-
-  const roomMsgs = state.messagesByRoom.get(state.activeRoom) || []
-  const root = roomMsgs.find((m) => m.id === state.activeThreadRootId)
-  if (!root) {
-    closeThreadPanel()
-    return
-  }
-
-  dom.threadPanel.classList.remove('hidden')
-  dom.threadRoot.textContent = `${root.senderName || 'Unknown'}: ${(root.text || root.filename || '').slice(0, 120)}`
-  dom.threadMessages.innerHTML = ''
-
-  const replies = roomMsgs.filter((m) => m.threadRootId === state.activeThreadRootId)
-  for (const msg of replies) {
-    const row = document.createElement('div')
-    row.className = 'bg-quibble-serverbar rounded p-2 text-xs'
-    row.innerHTML = `<p class="text-quibble-text">${esc(msg.senderName || 'Unknown')}</p><p class="text-quibble-text-s mt-1">${formatContent(msg.text || msg.filename || '')}</p>`
-    dom.threadMessages.appendChild(row)
-  }
-}
-
-dom.btnCloseThread?.addEventListener('click', () => closeThreadPanel())
-dom.btnSendThread?.addEventListener('click', () => {
-  if (!state.activeThreadRootId) return
-  const text = (dom.threadInput?.value || '').trim()
-  if (!text || !state.activeRoom) return
-
-  send({
-    type: 'send-message',
-    roomKey: state.activeRoom,
-    channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general',
-    text,
-    threadRootId: state.activeThreadRootId
-  })
-  dom.threadInput.value = ''
-})
-
 function addCallEventCard (msg: ClientMessage, opts: { persist?: boolean } = {}) {
   if (!state.activeRoom || !msg?.data) return
   if (!callMatchesCurrentView(msg.data, state.activeRoom)) return

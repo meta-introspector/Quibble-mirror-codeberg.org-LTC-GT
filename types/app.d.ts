@@ -30,6 +30,7 @@ interface BaseMessage {
 interface TextMessage extends BaseMessage {
   type: 'text'
   text: string
+  replyToId?: string
 }
 
 interface SystemMessage extends BaseMessage {
@@ -261,6 +262,7 @@ interface ClientMessage {
   coreKey?: string
   channelId?: string | null
   threadRootId?: string
+  replyToId?: string
   dmKey?: string
   dmParticipants?: string[]
   targetId?: string

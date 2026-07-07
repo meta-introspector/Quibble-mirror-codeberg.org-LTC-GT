@@ -5,6 +5,8 @@ import { msgId, textMsg, systemMsg, fileMsg, reactionMsg, voiceMsg, videoMsg } f
 const mockIdentity: Identity = {
   publicKey: Buffer.alloc(32, 0x42),
   secretKey: Buffer.alloc(64, 0x01),
+  dmPublicKey: Buffer.alloc(32, 0x43),
+  dmSecretKey: Buffer.alloc(32, 0x02),
   name: 'tester'
 }
 

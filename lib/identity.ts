@@ -25,6 +25,7 @@ import {
 const require = createRequire(import.meta.url)
 const Autobase = require('autobase')
 const crypto = require('hypercore-crypto')
+const sodium = require('sodium-universal')
 
 const QUIBBLE_DIR = path.join(os.homedir(), '.quibble')
 const LEGACY_IDENTITY_DIR = path.join(os.homedir(), '.neet')
@@ -73,13 +74,32 @@ function entropyToSeedPhrase (entropy: Buffer) {
   return entropyToMnemonic(b4a.toString(entropy, 'hex'), wordlists.english)
 }
 
+/**
+ * Derive a dedicated X25519 keypair for DM room encryption from the same seed
+ * entropy as the identity keypair, but under a distinct domain tag - so it is
+ * mathematically unrelated to (and recoverable independently of) the Ed25519
+ * signing key. Only the public half is ever transmitted to a peer.
+ */
+function dmKeypairFromEntropy (entropy: Buffer) {
+  const seed = b4a.allocUnsafe(sodium.crypto_box_SEEDBYTES)
+  sodium.crypto_generichash(seed, b4a.concat([b4a.from('quibble-dm-kx-v1'), entropy]))
+
+  const publicKey = b4a.allocUnsafe(sodium.crypto_box_PUBLICKEYBYTES)
+  const secretKey = b4a.allocUnsafe(sodium.crypto_box_SECRETKEYBYTES)
+  sodium.crypto_box_seed_keypair(publicKey, secretKey, seed)
+  return { publicKey, secretKey }
+}
+
 function keypairFromSeedPhrase (seedPhrase: string) {
   const { phrase, entropy } = seedPhraseToEntropy(seedPhrase)
   const kp = crypto.keyPair(entropy)
+  const dmKp = dmKeypairFromEntropy(entropy)
   return {
     seedPhrase: phrase,
     publicKey: kp.publicKey,
-    secretKey: kp.secretKey
+    secretKey: kp.secretKey,
+    dmPublicKey: dmKp.publicKey,
+    dmSecretKey: dmKp.secretKey
   }
 }
 
@@ -199,6 +219,8 @@ export async function loadIdentity (opts: { name?: string; dir?: string } = {}):
   return {
     publicKey: kp.publicKey,
     secretKey: kp.secretKey,
+    dmPublicKey: kp.dmPublicKey,
+    dmSecretKey: kp.dmSecretKey,
     seedPhrase: kp.seedPhrase,
     name: state.name || name,
     dir

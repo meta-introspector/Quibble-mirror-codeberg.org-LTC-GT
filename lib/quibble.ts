@@ -284,6 +284,7 @@ export class Quibble extends EventEmitter {
           fromKey,
           String(msg.targetKey),
           msg.dmRoomLink ? String(msg.dmRoomLink) : null,
+          msg.dmKey ? String(msg.dmKey) : null,
           Number(msg.timestamp)
         )
         const ok = sodium.crypto_sign_verify_detached(
@@ -297,9 +298,10 @@ export class Quibble extends EventEmitter {
       this._pendingFriendMessages.delete(fromKey)
       this.emit('friend-pending-changed', this._pendingFriendMessages)
 
-      // Derive the DM encryption key via ECDH - never transmitted over the wire
-      const derivedEncKey = msg.dmRoomLink
-        ? deriveDmEncryptionKey(this.identity.secretKey, fromKey)
+      // Derive the DM room key via ECDH on the dedicated DM keypairs - the
+      // shared secret itself is never transmitted, only each side's DM public key
+      const derivedEncKey = (msg.dmRoomLink && msg.dmKey)
+        ? deriveDmEncryptionKey(this.identity.dmSecretKey, String(msg.dmKey))
         : null
       this.emit('friend-message', { ...msg, _derivedEncKey: derivedEncKey ? b4a.toString(derivedEncKey, 'hex') : null })
       return
@@ -352,6 +354,7 @@ export class Quibble extends EventEmitter {
       fromKey: b4a.toString(this.identity.publicKey, 'hex'),
       fromName: String(fromName || ''),
       targetKey: targetKeyHex,
+      dmKey: b4a.toString(this.identity.dmPublicKey, 'hex'),
       timestamp: Date.now()
     })
   }
@@ -390,8 +393,9 @@ export class Quibble extends EventEmitter {
     this._pendingFriendMessages.delete(targetKeyHex)
     this.emit('friend-pending-changed', this._pendingFriendMessages)
     const fromKey = b4a.toString(this.identity.publicKey, 'hex')
+    const dmKey = b4a.toString(this.identity.dmPublicKey, 'hex')
     const timestamp = Date.now()
-    const sigData = friendAcceptSigData(fromKey, targetKeyHex, dmRoomLink ?? null, timestamp)
+    const sigData = friendAcceptSigData(fromKey, targetKeyHex, dmRoomLink ?? null, dmKey, timestamp)
     const sig = b4a.allocUnsafe(sodium.crypto_sign_BYTES)
     sodium.crypto_sign_detached(sig, sigData, this.identity.secretKey)
     this.sendFriendMessage(targetKeyHex, {
@@ -400,6 +404,7 @@ export class Quibble extends EventEmitter {
       fromName: String(fromName || ''),
       targetKey: targetKeyHex,
       dmRoomLink: dmRoomLink || null,
+      dmKey,
       timestamp,
       signature: b4a.toString(sig, 'hex')
     })

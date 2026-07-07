@@ -55,6 +55,7 @@ export async function handleFriendMessageEvent (
       pushNotification('friend-request', {
         fromKey: msg.fromKey,
         fromName: msg.fromName,
+        dmKey: msg.dmKey,
         timestamp: msg.timestamp
       })
     }
@@ -62,6 +63,7 @@ export async function handleFriendMessageEvent (
       type: 'friend-request-received',
       fromKey: msg.fromKey,
       fromName: msg.fromName,
+      dmKey: msg.dmKey,
       timestamp: msg.timestamp
     })
   }

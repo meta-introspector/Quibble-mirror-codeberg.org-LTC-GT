@@ -4,6 +4,8 @@
 interface Identity {
   publicKey: Buffer
   secretKey: Buffer
+  dmPublicKey: Buffer
+  dmSecretKey: Buffer
   seedPhrase?: string
   name: string
   dir?: string
@@ -310,7 +312,7 @@ interface ClientState {
   pinnedByRoomChannel: Map<string, Map<string, string>>
   messageReactionsByRoom: Map<string, Map<string, Map<string, Set<string>>>>
   friends: Map<string, { name: string; dmRoomKey?: string }>
-  friendRequests: Map<string, { name: string; roomKey: string; outgoing?: boolean }>
+  friendRequests: Map<string, { name: string; roomKey: string; outgoing?: boolean; dmKey?: string }>
   mutedRooms: Set<string>
   mutedUsers: Set<string>
   linkPreviewCache: Map<string, Record<string, unknown>>

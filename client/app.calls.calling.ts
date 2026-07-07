@@ -39,11 +39,13 @@ function getRtcConfig (): RTCConfiguration {
  * @param payload - Signal body (e.g. `{ kind: 'peerjs', ... }`).
  */
 function sendCallSignal (payload: Record<string, unknown>) {
+  const target = typeof payload.to === 'string' ? payload.to : null
   send({
     type: 'call-signal',
     roomKey: state.activeCall?.roomKey,
     channelId: state.activeCall?.channelId,
     callId: state.activeCall?.id,
+    target,
     signal: payload
   })
 }
@@ -152,13 +154,22 @@ function wireMediaConnection (mc: PeerJsMediaConnection): void {
  * PeerJS's own internal handlers.
  */
 function monitorPeerIce (remotePeerId: string, pc: RTCPeerConnection): void {
+  let restartCount = 0
+
   pc.addEventListener('iceconnectionstatechange', () => {
     if (pc.iceConnectionState === 'failed') {
-      try { pc.restartIce() } catch {}
+      if (restartCount < 3) {
+        restartCount++
+        try { pc.restartIce() } catch {}
+      } else {
+        removeParticipant(remotePeerId)
+      }
     } else if (pc.iceConnectionState === 'disconnected') {
       setTimeout(() => {
         if (pc.iceConnectionState === 'disconnected') { try { pc.restartIce() } catch {} }
       }, 3000)
+    } else if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+      restartCount = 0
     }
   })
 

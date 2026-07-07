@@ -231,6 +231,7 @@ wss.on('connection', async (ws) => {
       ctx.profile = updated
       return updated
     },
+    loadFriends,
     saveFriend,
     removeFriend,
     getFriend: (key) => getFriend(loadFriends(), key),
@@ -335,6 +336,15 @@ quibble.swarm.on('connection', (socket: { on: (event: string, cb: () => void) =>
 // Friend message events
 quibble.on('friend-message', (msg: Record<string, unknown>) => {
   handleFriendMessageEvent(msg, { quibble, persistRoom, saveFriend, broadcast, pushNotification, loadNotifications })
+})
+
+// WebRTC signaling — delivered directly over Protomux, never stored in Autobase
+quibble.on('call-signal', (payload: Record<string, unknown>) => {
+  broadcast({
+    type: 'message',
+    roomKey: payload.roomKey,
+    msg: { type: 'system', action: 'call-signal', data: payload }
+  })
 })
 
 // shutdown on SIGTERM  and SIGINT (Ctrl+C)

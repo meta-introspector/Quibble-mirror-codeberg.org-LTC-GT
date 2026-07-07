@@ -5,7 +5,7 @@ declare function send (msg: any): void
 
 // Room / identity helpers
 declare function isActiveDmRoom (): boolean
-declare function getActiveDmRoomFriend (): { key: string; name: string } | null
+declare function getActiveDmRoomFriend (): { key: string; name: string; avatar?: string | null } | null
 declare function getDefaultAvatar (name: string): string
 declare function pickDefaultRoomEmoji (seed?: string): string
 declare function addRoom (keyHex: string, link: string, opts?: { writable?: boolean; type?: 'room' | 'dm' }): void

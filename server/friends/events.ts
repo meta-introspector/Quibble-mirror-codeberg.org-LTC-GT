@@ -13,7 +13,7 @@ export async function handleFriendMessageEvent (
   opts: {
     quibble: Quibble
     persistRoom: (roomKey: string, link: string, encryptionKey?: string | null, type?: 'room' | 'dm') => void
-    saveFriend: (key: string, name: string, dmRoomKey?: string) => void
+    saveFriend: (key: string, name: string, dmRoomKey?: string, avatar?: string | null) => void
     broadcast: (msg: Record<string, unknown>) => void
     pushNotification: (type: NotificationEntry['type'], payload: Record<string, unknown>) => NotificationEntry
     loadNotifications: () => NotificationEntry[]
@@ -26,9 +26,20 @@ export async function handleFriendMessageEvent (
     return
   }
 
+  if (msg.type === 'friend-profile-update') {
+    const key = String(msg.fromKey || '')
+    if (!key) return
+    const name = String(msg.fromName || '')
+    const avatar = msg.fromAvatar ? String(msg.fromAvatar) : null
+    saveFriend(key, name, undefined, avatar)
+    broadcast({ type: 'friend-profile-updated', key, name: name || key.slice(0, 8), avatar })
+    return
+  }
+
   if (msg.type === 'friend-accept') {
     const key = String(msg.fromKey)
     const name = String(msg.fromName || '')
+    const avatar = msg.fromAvatar ? String(msg.fromAvatar) : null
     const dmRoomLink = msg.dmRoomLink ? String(msg.dmRoomLink) : null
     const dmEncryptionKey = msg._derivedEncKey ? String(msg._derivedEncKey) : null
 
@@ -45,8 +56,8 @@ export async function handleFriendMessageEvent (
       }
     }
 
-    saveFriend(key, name, dmRoomKey)
-    broadcast({ type: 'friend-saved', key, name: name || key.slice(0, 8), dmRoomKey: dmRoomKey ?? null, dmRoomLink: dmRoomLink ?? null })
+    saveFriend(key, name, dmRoomKey, avatar)
+    broadcast({ type: 'friend-saved', key, name: name || key.slice(0, 8), avatar, dmRoomKey: dmRoomKey ?? null, dmRoomLink: dmRoomLink ?? null })
   } else {
     const alreadyQueued = loadNotifications().some(
       n => n.type === 'friend-request' && n.payload.fromKey === msg.fromKey
@@ -56,6 +67,7 @@ export async function handleFriendMessageEvent (
         fromKey: msg.fromKey,
         fromName: msg.fromName,
         dmKey: msg.dmKey,
+        fromAvatar: msg.fromAvatar,
         timestamp: msg.timestamp
       })
     }
@@ -64,6 +76,7 @@ export async function handleFriendMessageEvent (
       fromKey: msg.fromKey,
       fromName: msg.fromName,
       dmKey: msg.dmKey,
+      fromAvatar: msg.fromAvatar,
       timestamp: msg.timestamp
     })
   }

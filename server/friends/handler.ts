@@ -27,10 +27,10 @@ export async function handleRemoveFriend (ctx: PipelineContext) {
 
 /** Sends a friend request to the target identity key over the P2P network. */
 export function handleFriendRequest (ctx: PipelineContext) {
-  const { quibble, identity, msg } = ctx
+  const { quibble, identity, profile, msg } = ctx
   const targetKey = String(msg.targetKey || '').trim()
   if (!targetKey) return
-  quibble.sendFriendRequest(targetKey, identity.name)
+  quibble.sendFriendRequest(targetKey, identity.name, profile.avatar ?? null)
 }
 
 
@@ -53,6 +53,7 @@ export async function handleFriendAccept (ctx: PipelineContext) {
   const targetName = String(msg.targetName || '')
   const targetDmKey = String(msg.targetDmKey || '').trim()
   if (!targetKey || !targetDmKey) return
+  const targetAvatarFromMessage = msg.targetAvatar === undefined ? undefined : (msg.targetAvatar ? String(msg.targetAvatar) : null)
 
   const encryptionKey = deriveDmEncryptionKey(identity.dmSecretKey, targetDmKey)
   const dmEncryptionKey = b4a.toString(encryptionKey, 'hex')
@@ -63,19 +64,26 @@ export async function handleFriendAccept (ctx: PipelineContext) {
 
   quibble.registerDmRoom(dmRoomKey, targetKey)
   persistRoom(dmRoomKey, dmRoomLink, dmEncryptionKey, 'dm')
-  saveFriend(targetKey, targetName, dmRoomKey)
+  let targetAvatar = targetAvatarFromMessage
 
   const friendNotification = loadNotifications().find(
     n => n.type === 'friend-request' && n.payload.fromKey === targetKey
   )
+  if (targetAvatar === undefined) {
+    const fromAvatar = friendNotification?.payload?.fromAvatar
+    targetAvatar = fromAvatar === undefined ? undefined : (fromAvatar ? String(fromAvatar) : null)
+  }
+
+  saveFriend(targetKey, targetName, dmRoomKey, targetAvatar)
   if (friendNotification) dismissNotification(friendNotification.id)
 
   ws.send(JSON.stringify({
     type: 'friend-saved',
     key: targetKey,
     name: targetName || targetKey.slice(0, 8),
+    avatar: targetAvatar ?? null,
     dmRoomKey,
     dmRoomLink
   }))
-  quibble.sendFriendAccept(targetKey, identity.name, dmRoomLink)
+  quibble.sendFriendAccept(targetKey, identity.name, dmRoomLink, ctx.profile.avatar ?? null)
 }

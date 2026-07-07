@@ -10,7 +10,7 @@
  *   reaction  – emoji reaction on a prior message
  *
  * All messages carry:
- *   type, timestamp, sender (hex pubkey), senderName, senderAvatar,
+ *   type, timestamp, sender (hex pubkey), senderName,
  *   senderStatus, id (unique msg id)
  */
 
@@ -43,7 +43,7 @@ export function textMsg (text: string, identity: Identity): TextMessage {
     text,
     sender: b4a.toString(identity.publicKey, 'hex'),
     senderName: identity.name,
-    senderAvatar: identity.avatar || null,
+    senderAvatar: null,
     senderStatus: resolveSenderStatus(identity),
     timestamp: Date.now()
   }
@@ -58,7 +58,7 @@ export function systemMsg (action: string, data: Record<string, unknown>, identi
     data, // action-specific payload
     sender: b4a.toString(identity.publicKey, 'hex'),
     senderName: identity.name,
-    senderAvatar: identity.avatar || null,
+    senderAvatar: null,
     senderStatus: resolveSenderStatus(identity),
     timestamp: Date.now()
   }
@@ -76,7 +76,7 @@ export function fileMsg (filename: string, size: number, mimeType: string, coreK
     channelId,
     sender: b4a.toString(identity.publicKey, 'hex'),
     senderName: identity.name,
-    senderAvatar: identity.avatar || null,
+    senderAvatar: null,
     senderStatus: resolveSenderStatus(identity),
     timestamp: Date.now()
   }
@@ -91,7 +91,7 @@ export function reactionMsg (targetId: string, emoji: string, identity: Identity
     emoji,
     sender: b4a.toString(identity.publicKey, 'hex'),
     senderName: identity.name,
-    senderAvatar: identity.avatar || null,
+    senderAvatar: null,
     senderStatus: resolveSenderStatus(identity),
     timestamp: Date.now()
   }
@@ -106,7 +106,7 @@ export function voiceMsg (action: string, sessionId: string, identity: Identity)
     sessionId,
     sender: b4a.toString(identity.publicKey, 'hex'),
     senderName: identity.name,
-    senderAvatar: identity.avatar || null,
+    senderAvatar: null,
     senderStatus: resolveSenderStatus(identity),
     timestamp: Date.now()
   }
@@ -121,7 +121,7 @@ export function videoMsg (action: string, sessionId: string, identity: Identity)
     sessionId,
     sender: b4a.toString(identity.publicKey, 'hex'),
     senderName: identity.name,
-    senderAvatar: identity.avatar || null,
+    senderAvatar: null,
     senderStatus: resolveSenderStatus(identity),
     timestamp: Date.now()
   }
@@ -138,7 +138,7 @@ export function addWriterMsg (writerKey: Buffer | string, identity: Identity): S
     data: { key: typeof writerKey === 'string' ? writerKey : b4a.toString(writerKey, 'hex') },
     sender: b4a.toString(identity.publicKey, 'hex'),
     senderName: identity.name,
-    senderAvatar: identity.avatar || null,
+    senderAvatar: null,
     senderStatus: resolveSenderStatus(identity),
     timestamp: Date.now()
   }

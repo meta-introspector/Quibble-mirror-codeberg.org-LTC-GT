@@ -335,7 +335,7 @@ quibble.swarm.on('connection', (socket: { on: (event: string, cb: () => void) =>
 
 // Friend message events
 quibble.on('friend-message', (msg: Record<string, unknown>) => {
-  handleFriendMessageEvent(msg, { quibble, persistRoom, saveFriend, broadcast, pushNotification, loadNotifications })
+  handleFriendMessageEvent(msg, { quibble, persistRoom, saveFriend, loadFriends, broadcast, pushNotification, loadNotifications })
 })
 
 // WebRTC signaling — delivered directly over Protomux, never stored in Autobase

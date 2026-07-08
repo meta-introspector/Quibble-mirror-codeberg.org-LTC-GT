@@ -6,6 +6,8 @@
 import b4a from 'b4a'
 import type { Quibble } from '../../lib/quibble.js'
 import type { NotificationEntry } from '../context.js'
+import type { FriendEntry } from './store.js'
+import { hasFriend } from './utils.js'
 
 /** Handles incoming P2P friend events - joins the DM room on accept, or broadcasts the request to the UI. */
 export async function handleFriendMessageEvent (
@@ -14,12 +16,13 @@ export async function handleFriendMessageEvent (
     quibble: Quibble
     persistRoom: (roomKey: string, link: string, encryptionKey?: string | null, type?: 'room' | 'dm') => void
     saveFriend: (key: string, name: string, dmRoomKey?: string, avatar?: string | null) => void
+    loadFriends: () => FriendEntry[]
     broadcast: (msg: Record<string, unknown>) => void
     pushNotification: (type: NotificationEntry['type'], payload: Record<string, unknown>) => NotificationEntry
     loadNotifications: () => NotificationEntry[]
   }
 ) {
-  const { quibble, persistRoom, saveFriend, broadcast, pushNotification, loadNotifications } = opts
+  const { quibble, persistRoom, saveFriend, loadFriends, broadcast, pushNotification, loadNotifications } = opts
 
   if (msg.type === 'friend-decline') {
     broadcast({ type: 'friend-request-declined', fromKey: msg.fromKey })
@@ -29,6 +32,10 @@ export async function handleFriendMessageEvent (
   if (msg.type === 'friend-profile-update') {
     const key = String(msg.fromKey || '')
     if (!key) return
+    // A profile update may only mutate an existing friend. Without this guard
+    // saveFriend() inserts unknown keys as brand-new friends, letting any stranger
+    // add themselves to the friends list by sending an unsolicited update.
+    if (!hasFriend(loadFriends(), key)) return
     const name = String(msg.fromName || '')
     const avatar = msg.fromAvatar ? String(msg.fromAvatar) : null
     saveFriend(key, name, undefined, avatar)

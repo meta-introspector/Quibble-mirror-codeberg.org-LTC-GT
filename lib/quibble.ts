@@ -342,6 +342,13 @@ export class Quibble extends EventEmitter {
         if (!ok) return
       } catch { return }
 
+      // Only honour an accept for a request we actually sent. A valid signature
+      // proves the sender signed their own accept, not that we invited them - so
+      // without this gate a stranger can force a friendship and make us join a
+      // DM room they control. Pending entries persist across restarts and are
+      // cleared on accept/decline, so this also drops replayed duplicate accepts.
+      if (!this._pendingFriendMessages.has(fromKey)) return
+
       this._pendingFriendMessages.delete(fromKey)
       this.emit('friend-pending-changed', this._pendingFriendMessages)
 

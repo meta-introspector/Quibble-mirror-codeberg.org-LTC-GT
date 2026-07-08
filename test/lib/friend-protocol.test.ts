@@ -97,6 +97,24 @@ test('deriveDmEncryptionKey differs for different peer keys', () => {
   assert.notEqual(b4a.toString(key1, 'hex'), b4a.toString(key2, 'hex'))
 })
 
+// A friend-accept's dmKey is attacker-controlled (the signature only proves the
+// sender signed their own message), so _onFriendMessage must reject any dmKey that
+// fails HEX_KEY_RE before calling deriveDmEncryptionKey - otherwise the malformed
+// key throws synchronously and crashes the handler. These two tests pin the
+// contract that guard depends on.
+test('deriveDmEncryptionKey throws on a peer key that is not 32 bytes', () => {
+  const a = boxKeypair()
+  for (const bad of ['', 'abcd', 'zz'.repeat(32), 'a'.repeat(62)]) {
+    assert.throws(() => deriveDmEncryptionKey(a.sk, bad))
+  }
+})
+
+test('HEX_KEY_RE rejects the malformed keys deriveDmEncryptionKey would throw on', () => {
+  for (const bad of ['', 'abcd', 'not-a-valid-hex-key', 'a'.repeat(62), 'z'.repeat(64)]) {
+    assert.ok(!HEX_KEY_RE.test(bad))
+  }
+})
+
 test('friendAcceptSigData is canonical and null-safe', () => {
   const ts = 1720000000000
   const withAll = friendAcceptSigData('aa', 'bb', 'link', 'dmkey', ts)

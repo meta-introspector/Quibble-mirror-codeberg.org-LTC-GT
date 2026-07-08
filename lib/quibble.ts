@@ -346,10 +346,18 @@ export class Quibble extends EventEmitter {
       this.emit('friend-pending-changed', this._pendingFriendMessages)
 
       // Derive the DM room key via ECDH on the dedicated DM keypairs - the
-      // shared secret itself is never transmitted, only each side's DM public key
-      const derivedEncKey = (msg.dmRoomLink && msg.dmKey)
-        ? deriveDmEncryptionKey(this.identity.dmSecretKey, String(msg.dmKey))
-        : null
+      // shared secret itself is never transmitted, only each side's DM public key.
+      // dmKey is attacker-controlled (the signature only proves the sender signed
+      // their own accept), so validate it is a well-formed key before scalarmult -
+      // a malformed value would throw synchronously and crash this handler.
+      let derivedEncKey: Buffer | null = null
+      if (msg.dmRoomLink && msg.dmKey) {
+        const dmKey = String(msg.dmKey)
+        if (!HEX_KEY_RE.test(dmKey)) return
+        try {
+          derivedEncKey = deriveDmEncryptionKey(this.identity.dmSecretKey, dmKey)
+        } catch { return }
+      }
       this.emit('friend-message', { ...msg, _derivedEncKey: derivedEncKey ? b4a.toString(derivedEncKey, 'hex') : null })
       return
     }

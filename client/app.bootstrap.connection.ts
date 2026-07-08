@@ -257,6 +257,7 @@ interface ServerEnvelope {
   notification?: { id: string; type: string; payload: Record<string, unknown>; timestamp: number; read: boolean }
   fromKey?: string
   fromName?: string
+  dmKey?: string
   fromAvatar?: string | null
   timestamp?: number
   friends?: { key: string; name: string; dmRoomKey?: string; avatar?: string | null }[]
@@ -447,6 +448,7 @@ function handleServerMessage (msg: ServerEnvelope) {
       state.friendRequests.set(String(msg.fromKey), {
         name: String(msg.fromName || msg.fromKey),
         roomKey: '',
+        dmKey: msg.dmKey ? String(msg.dmKey) : undefined,
         avatar: msg.fromAvatar === undefined ? undefined : (msg.fromAvatar ? String(msg.fromAvatar) : null)
       })
       renderFriendsHome()
@@ -490,6 +492,7 @@ function handleServerMessage (msg: ServerEnvelope) {
           state.friendRequests.set(String(n.payload.fromKey), {
             name: String(n.payload.fromName || n.payload.fromKey),
             roomKey: '',
+            dmKey: n.payload.dmKey ? String(n.payload.dmKey) : undefined,
             avatar: n.payload.fromAvatar ? String(n.payload.fromAvatar) : null
           })
           changed = true

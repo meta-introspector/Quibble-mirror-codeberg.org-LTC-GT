@@ -166,7 +166,7 @@ function renderChannelLists () {
     )
     const participants = getVoiceChannelParticipants(channel.id)
     const blockedVoice = isCurrentUserBannedFromRoom(state.activeRoom) || isCurrentUserKickedFromChannel(state.activeRoom, channel.id)
-    row.className = `w-full rounded text-left text-sm ${isActive ? 'bg-quibble-active text-quibble-text' : 'text-quibble-text-s hover:text-quibble-text hover:bg-quibble-hover'}`
+    row.className = `w-full rounded text-left text-sm ${isConnectedHere ? 'bg-quibble-active text-quibble-text' : 'text-quibble-text-s hover:text-quibble-text hover:bg-quibble-hover'}`
     const participantsHtml = participants.length
       ? `<div class="px-2 pb-1.5 space-y-1">${participants.map((participant) => {
           const avatar = participant.avatar

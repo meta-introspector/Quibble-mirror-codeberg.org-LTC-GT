@@ -21,8 +21,10 @@ function makeChannel (onSend: (buf: Buffer) => void = () => {}) {
 const mockIdentity: Identity = {
   publicKey: Buffer.alloc(32, 0xab),
   secretKey: Buffer.alloc(64, 0x01),
-  name: 'alice'
-}
+  dmPublicKey: Buffer.alloc(32, 0x43),
+  dmSecretKey: Buffer.alloc(32, 0x02),
+  name: "alice",
+};
 
 const SENDER_HEX = b4a.toString(mockIdentity.publicKey, 'hex')
 

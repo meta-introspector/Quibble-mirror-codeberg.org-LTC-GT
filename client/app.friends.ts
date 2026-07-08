@@ -1,5 +1,4 @@
 // ─── Friends view ─────────────────────────────────────────────────────────────
-// Main-panel Friends view (Online / All / Pending tabs) and sidebar DM list.
 
 let friendsActiveTab: 'all' | 'pending' = 'all'
 
@@ -131,7 +130,7 @@ function buildFriendRow (key: string, friend: { name?: string; dmRoomKey?: strin
   return row
 }
 
-function buildIncomingRow (key: string, req: { name: string; avatar?: string | null }): HTMLElement {
+function buildIncomingRow (key: string, req: { name: string; dmKey?: string; avatar?: string | null }): HTMLElement {
   const name    = req.name || key.slice(0, 8)
 
   const row = document.createElement('div')
@@ -150,7 +149,8 @@ function buildIncomingRow (key: string, req: { name: string; avatar?: string | n
     </div>
   `
   row.querySelector('.accept')?.addEventListener('click', () => {
-    send({ type: 'friend-accept', targetKey: key, targetName: req.name, targetAvatar: req.avatar ?? null })
+
+    send({ type: 'friend-accept', targetKey: key, targetName: req.name, targetAvatar: req.avatar ?? null, targetDmKey: req.dmKey })
     state.friendRequests.delete(key)
     renderFriendsHome()
   })

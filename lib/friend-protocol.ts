@@ -14,21 +14,14 @@ const sodium = require('sodium-universal')
 export const HEX_KEY_RE = /^[a-f0-9]{64}$/i
 
 /**
- * Derive a shared DM encryption key via X25519 ECDH.
- * Both parties compute DH(myX25519Secret, theirX25519Public) independently and
- * arrive at the same result - no key material is ever transmitted over the wire.
+ * Derive a shared DM room encryption key via X25519 ECDH between each peer's
+ * dedicated DM keypair 
  */
-export function deriveDmEncryptionKey (mySecretKey: Buffer, theirPublicKeyHex: string): Buffer {
-  const theirPk = b4a.from(theirPublicKeyHex, 'hex')
-
-  const myX25519Sk = b4a.allocUnsafe(sodium.crypto_box_SECRETKEYBYTES)
-  sodium.crypto_sign_ed25519_sk_to_curve25519(myX25519Sk, mySecretKey)
-
-  const theirX25519Pk = b4a.allocUnsafe(sodium.crypto_box_PUBLICKEYBYTES)
-  sodium.crypto_sign_ed25519_pk_to_curve25519(theirX25519Pk, theirPk)
+export function deriveDmEncryptionKey (myDmSecretKey: Buffer, theirDmPublicKeyHex: string): Buffer {
+  const theirPk = b4a.from(theirDmPublicKeyHex, 'hex')
 
   const shared = b4a.allocUnsafe(sodium.crypto_scalarmult_BYTES)
-  sodium.crypto_scalarmult(shared, myX25519Sk, theirX25519Pk)
+  sodium.crypto_scalarmult(shared, myDmSecretKey, theirPk)
 
   const key = b4a.allocUnsafe(sodium.crypto_secretbox_KEYBYTES)
   sodium.crypto_generichash(key, b4a.concat([b4a.from('quibble-dm-v1'), shared]))
@@ -36,8 +29,8 @@ export function deriveDmEncryptionKey (mySecretKey: Buffer, theirPublicKeyHex: s
 }
 
 /** Builds the canonical byte string that is signed/verified for a friend-accept message. */
-export function friendAcceptSigData (fromKey: string, targetKey: string, dmRoomLink: string | null, timestamp: number): Buffer {
-  return b4a.from(`friend-accept|${fromKey}|${targetKey}|${dmRoomLink ?? ''}|${timestamp}`)
+export function friendAcceptSigData (fromKey: string, targetKey: string, dmRoomLink: string | null, dmKey: string | null, timestamp: number): Buffer {
+  return b4a.from(`friend-accept|${fromKey}|${targetKey}|${dmRoomLink ?? ''}|${dmKey ?? ''}|${timestamp}`)
 }
 
 /**
@@ -87,7 +80,9 @@ export function encryptFriendMessage (
  * Decrypt an incoming friend protocol message.
  * Fast-rejects without decrypting if the envelope format is wrong, the "to" field
  * doesn't match our key, or the "from" field is not a valid hex key.
- * Returns null if decryption fails (wrong key, tampered ciphertext, bad nonce).
+ * Returns null if decryption fails (wrong key, tampered ciphertext, bad nonce),
+ * or if the payload's claimed fromKey differs from the envelope's authenticated
+ * "from" key - a mismatch means the sender is impersonating another identity.
  */
 export function decryptFriendMessage (
   buf: Buffer,
@@ -116,6 +111,11 @@ export function decryptFriendMessage (
     const ok = sodium.crypto_box_open_easy(plaintext, ciphertext, nonce, senderX25519Pk, receiverX25519Sk)
     if (!ok) return null
 
-    return JSON.parse(b4a.toString(plaintext))
+    const payload = JSON.parse(b4a.toString(plaintext))
+    // crypto_box only authenticates the envelope's "from" key; the payload's
+    // fromKey is self-declared, so a mismatch is an impersonation attempt.
+    if (String(payload?.fromKey || '') !== String(envelope.from)) return null
+
+    return payload
   } catch { return null }
 }

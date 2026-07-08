@@ -416,10 +416,7 @@ async function startCall (mode: string, options: { inlineChannelUi?: boolean; ch
   if (!scope) return
 
   const isDm = state.rooms.get(scope.roomKey)?.type === 'dm'
-  if (!isDm && scope.scope === 'text') {
-    await appAlert('Calls in rooms must be joined via persistent voice channels.', { title: 'Call blocked' })
-    return
-  }
+  if (!isDm && scope.scope === 'text') return
 
   if (state.activeCall) await endCall(true)
 

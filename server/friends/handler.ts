@@ -51,10 +51,11 @@ export async function handleFriendAccept (ctx: PipelineContext) {
   const { ws, quibble, identity, saveFriend, persistRoom, loadNotifications, dismissNotification, msg } = ctx
   const targetKey = String(msg.targetKey || '').trim()
   const targetName = String(msg.targetName || '')
+  const targetDmKey = String(msg.targetDmKey || '').trim()
+  if (!targetKey || !targetDmKey) return
   const targetAvatarFromMessage = msg.targetAvatar === undefined ? undefined : (msg.targetAvatar ? String(msg.targetAvatar) : null)
-  if (!targetKey) return
 
-  const encryptionKey = deriveDmEncryptionKey(identity.secretKey, targetKey)
+  const encryptionKey = deriveDmEncryptionKey(identity.dmSecretKey, targetDmKey)
   const dmEncryptionKey = b4a.toString(encryptionKey, 'hex')
 
   const dmRoom = await quibble.createRoom({ encryptionKey })

@@ -1,5 +1,7 @@
 const voiceSpeakerIntervals = new Map<string, { stop: () => void }>()
 
+let voiceStageRoomKey: string | null = null
+
 function getVoiceChannelName (): string {
   if (!state.activeCall) return 'Voice Channel'
   const channels = state.channelsByRoom.get(state.activeCall.roomKey || '')
@@ -197,6 +199,8 @@ function showVoiceChannelPreview (channelId: string, participants: Array<{ key: 
   }
   hide(dom.voiceConnectedBadge)
   show(dom.voiceChannelStage)
+  voiceStageRoomKey = state.activeRoom
+  if (voiceStageRoomKey) state.activeViewByRoom.set(voiceStageRoomKey, 'voice')
 
   if (participants.length === 0) {
     hide(dom.voiceParticipants)
@@ -233,25 +237,32 @@ function showVoiceChannelStage (): void {
   hide(dom.voiceJoinBar)
   show(dom.voiceParticipants)
   show(dom.voiceChannelStage)
+  voiceStageRoomKey = state.activeCall?.roomKey || state.activeRoom
+  if (voiceStageRoomKey) state.activeViewByRoom.set(voiceStageRoomKey, 'voice')
 
   renderVoiceStageParticipants()
 }
 
 function hideVoiceChannelStage (): void {
   dom.voiceChannelStage?.classList.add('hidden')
+  if (voiceStageRoomKey) state.activeViewByRoom.set(voiceStageRoomKey, 'text')
+  voiceStageRoomKey = null
   stopVoiceSpeakingMonitors()
 }
 
+/**
+ * Hide the voice stage (preview or connected) when the user has navigated
+ * away from the room it was opened in. */
 function syncVoiceStageVisibility (): void {
-  if (!state.activeCall || state.activeCall.scope !== 'voice') return
+  if (dom.voiceChannelStage?.classList.contains('hidden')) return
+  if (state.activeRoom && state.activeViewByRoom.get(state.activeRoom) === 'voice') return
 
-  const inCallRoom = state.activeRoom === state.activeCall.roomKey
-  if (!inCallRoom) {
-    hideVoiceChannelStage()
-    dom.callStage?.classList.add('hidden')
-    dom.callStage?.classList.remove('flex-1', 'min-h-0')
-    dom.callStage?.classList.add('flex-shrink-0', 'border-b', 'border-quibble-divider')
-    dom.chatArea?.classList.remove('hidden')
+  hideVoiceChannelStage()
+  dom.callStage?.classList.add('hidden')
+  dom.callStage?.classList.remove('flex-1', 'min-h-0')
+  dom.callStage?.classList.add('flex-shrink-0', 'border-b', 'border-quibble-divider')
+  if (state.activeRoom) {
     dom.messageComposer?.classList.remove('hidden')
+    if (!isActiveDmRoom()) dom.chatArea?.classList.remove('hidden')
   }
 }

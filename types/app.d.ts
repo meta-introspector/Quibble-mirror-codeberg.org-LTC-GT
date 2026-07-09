@@ -305,6 +305,7 @@ interface ClientState {
   channelsByRoom: Map<string, { text: ChannelEntry[]; voice: ChannelEntry[] }>
   activeTextChannelByRoom: Map<string, string>
   activeVoiceChannelByRoom: Map<string, string>
+  activeViewByRoom: Map<string, 'text' | 'voice'>
   channelSearchQuery: string
   activeSearchChannelId: string | null
   searchResultsActive: boolean

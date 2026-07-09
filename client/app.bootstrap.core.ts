@@ -33,6 +33,7 @@ const state: ClientState = {
   channelsByRoom: new Map(),
   activeTextChannelByRoom: new Map(),
   activeVoiceChannelByRoom: new Map(),
+  activeViewByRoom: new Map(),
   channelSearchQuery: '',
   activeSearchChannelId: null,
   searchResultsActive: false,

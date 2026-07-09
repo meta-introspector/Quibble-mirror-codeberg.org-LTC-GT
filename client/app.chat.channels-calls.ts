@@ -115,11 +115,12 @@ function renderChannelLists () {
   const channels = state.channelsByRoom.get(state.activeRoom) || { text: [], voice: [] }
   const activeText = state.activeTextChannelByRoom.get(state.activeRoom) || 'general'
   const activeVoice = state.activeVoiceChannelByRoom.get(state.activeRoom) || 'voice-general'
+  const activeView = state.activeViewByRoom.get(state.activeRoom) || 'text'
 
   dom.textChannelList.innerHTML = ''
   for (const channel of channels.text) {
     const btn = document.createElement('button')
-    const isActive = channel.id === activeText
+    const isActive = activeView === 'text' && channel.id === activeText
     btn.className = `w-full flex items-center gap-1.5 px-2 py-1.5 rounded text-left text-sm ${isActive ? 'bg-quibble-active text-quibble-text' : 'text-quibble-text-s hover:text-quibble-text hover:bg-quibble-hover'}`
     btn.innerHTML = `<span class="text-quibble-text-m">#</span><span>${esc(channel.name)}</span>${channel.modOnly ? '<span class="ml-auto text-[10px]">🔒</span>' : ''}`
 
@@ -166,7 +167,8 @@ function renderChannelLists () {
     )
     const participants = getVoiceChannelParticipants(channel.id)
     const blockedVoice = isCurrentUserBannedFromRoom(state.activeRoom) || isCurrentUserKickedFromChannel(state.activeRoom, channel.id)
-    row.className = `w-full rounded text-left text-sm ${isConnectedHere ? 'bg-quibble-active text-quibble-text' : 'text-quibble-text-s hover:text-quibble-text hover:bg-quibble-hover'}`
+    const isViewingHere = activeView === 'voice' && isActive
+    row.className = `w-full rounded text-left text-sm ${isConnectedHere || isViewingHere ? 'bg-quibble-active text-quibble-text' : 'text-quibble-text-s hover:text-quibble-text hover:bg-quibble-hover'}`
     const participantsHtml = participants.length
       ? `<div class="px-2 pb-1.5 space-y-1">${participants.map((participant) => {
           const avatar = participant.avatar
@@ -197,13 +199,13 @@ function renderChannelLists () {
     selectBtn?.addEventListener('click', () => {
       if (!state.activeRoom) return
       state.activeVoiceChannelByRoom.set(state.activeRoom, channel.id)
-      renderChannelLists()
       dom.callStage?.classList.remove('hidden')
       if (state.activeCall?.scope === 'voice' && state.activeCall.channelId === channel.id) {
         showVoiceChannelStage()
       } else {
         showVoiceChannelPreview(channel.id, getVoiceChannelParticipants(channel.id))
       }
+      renderChannelLists()
     })
 
     // Inline join (sidebar button) — stay in chat, show voice controls at bottom
@@ -229,8 +231,8 @@ function renderChannelLists () {
       } else {
         await startCall('voice')
       }
-      renderChannelLists()
       showVoiceChannelStage()
+      renderChannelLists()
     }
 
     joinBtn?.addEventListener('click', async () => { if (!isConnectedHere) await doJoinInline() })

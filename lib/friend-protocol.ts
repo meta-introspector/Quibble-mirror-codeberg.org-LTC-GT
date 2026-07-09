@@ -80,7 +80,9 @@ export function encryptFriendMessage (
  * Decrypt an incoming friend protocol message.
  * Fast-rejects without decrypting if the envelope format is wrong, the "to" field
  * doesn't match our key, or the "from" field is not a valid hex key.
- * Returns null if decryption fails (wrong key, tampered ciphertext, bad nonce).
+ * Returns null if decryption fails (wrong key, tampered ciphertext, bad nonce),
+ * or if the payload's claimed fromKey differs from the envelope's authenticated
+ * "from" key - a mismatch means the sender is impersonating another identity.
  */
 export function decryptFriendMessage (
   buf: Buffer,
@@ -109,6 +111,11 @@ export function decryptFriendMessage (
     const ok = sodium.crypto_box_open_easy(plaintext, ciphertext, nonce, senderX25519Pk, receiverX25519Sk)
     if (!ok) return null
 
-    return JSON.parse(b4a.toString(plaintext))
+    const payload = JSON.parse(b4a.toString(plaintext))
+    // crypto_box only authenticates the envelope's "from" key; the payload's
+    // fromKey is self-declared, so a mismatch is an impersonation attempt.
+    if (String(payload?.fromKey || '') !== String(envelope.from)) return null
+
+    return payload
   } catch { return null }
 }

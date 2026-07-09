@@ -347,11 +347,44 @@ function getPreviousGroupableMessage (messages: ClientMessage[], startIndex: num
 
 /** Dispatch to the correct typed element builder based on `msg.type`. */
 function createMessageEl (msg: ClientMessage, lastSender: string | null, lastTime: number) {
+  if (msg._deleted) return createDeletedMessageEl(msg, lastSender, lastTime)
   if (msg.type === 'system') return createSystemMessageEl(msg)
   if (msg.type === 'file') return createFileMessageEl(msg, lastSender, lastTime)
   if (msg.type === 'voice') return createVoiceMessageEl(msg)
   if (msg.type === 'text') return createTextMessageEl(msg, lastSender, lastTime)
   return null
+}
+
+/**
+ * Build a tombstone row shown in place of a deleted message.
+ * Keeps the avatar + sender header when the message starts a group so
+ * following grouped messages don't lose their anchor.
+ */
+function createDeletedMessageEl (msg: ClientMessage, lastSender: string | null, lastTime: number) {
+  const grouped = msg.sender === lastSender && (msg.timestamp - lastTime) < 420000
+  const div = document.createElement('div')
+  div.dataset.msgId = msg.id || ''
+  const tombstone = '<div class="text-sm italic text-quibble-text-m leading-relaxed">This message was deleted</div>'
+
+  if (grouped) {
+    div.className = 'flex pl-[72px] pr-4 py-0.5'
+    div.innerHTML = `<div class="min-w-0 flex-1">${tombstone}</div>`
+    return div
+  }
+
+  const avatar = getSenderAvatarMarkup(msg)
+  div.className = 'flex gap-4 px-4 pt-4 pb-0.5'
+  div.innerHTML = `
+    <div class="w-10 h-10 rounded-full bg-quibble-blurple flex items-center justify-center text-sm font-bold flex-shrink-0 overflow-hidden mt-0.5">${avatar}</div>
+    <div class="min-w-0 flex-1">
+      <div class="flex items-baseline gap-2">
+        <span class="font-medium text-sm" style="color:${getNameColor(msg.sender)}">${esc(msg.senderName || 'Unknown')}</span>
+        <span class="text-[11px] text-quibble-text-m">${formatDate(msg.timestamp)}</span>
+      </div>
+      ${tombstone}
+    </div>
+  `
+  return div
 }
 
 /** Return avatar `<img>` or initials fallback HTML for the message sender. */
@@ -432,6 +465,8 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
   const wrapper = document.createElement('div')
   wrapper.dataset.msgId = msg.id || ''
   const reactionBar = renderReactionBar(msg)
+  const admins = state.roomAdmins.get(state.activeRoom || '') || new Set()
+  const canDelete = msg.sender === state.identity?.publicKey || (!!state.identity?.publicKey && admins.has(state.identity.publicKey))
 
   const fileCard = `
     <div class="bg-quibble-serverbar rounded-md px-3 py-2 mt-1 max-w-full">
@@ -446,6 +481,7 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
         <button class="pin-btn px-2 py-1 rounded bg-quibble-active text-quibble-text text-xs" data-id="${esc(msg.id || '')}">Pin</button>
         <button class="thread-btn px-2 py-1 rounded bg-quibble-active text-quibble-text text-xs" data-id="${esc(msg.id || '')}">Thread</button>
         <button class="reaction-add-btn px-2 py-1 rounded bg-quibble-active text-quibble-text text-xs" data-id="${esc(msg.id || '')}">React</button>
+        ${canDelete ? `<button class="delete-btn px-2 py-1 rounded bg-quibble-active text-quibble-text text-xs" data-id="${esc(msg.id || '')}">Delete</button>` : ''}
       </div>
       ${reactionBar}
       ${renderThreadLink(msg)}
@@ -488,6 +524,12 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
     send({ type: 'pin-message', roomKey: state.activeRoom, channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general', messageId: id })
   })
 
+  wrapper.querySelector('.delete-btn')?.addEventListener('click', (ev) => {
+    const id = (ev.currentTarget as HTMLElement).dataset.id
+    if (!id || !state.activeRoom) return
+    send({ type: 'delete-message', roomKey: state.activeRoom, messageId: id })
+  })
+
   wrapper.querySelector('.thread-btn')?.addEventListener('click', (ev) => {
     const id = (ev.currentTarget as HTMLElement).dataset.id
     if (!id) return
@@ -520,6 +562,8 @@ function createTextMessageEl (msg: ClientMessage, lastSender: string | null, las
   const replyPreview = renderReplyPreview(msg)
   const previews = renderUrlPreviews(msg)
   const canEdit = msg.sender === state.identity?.publicKey
+  const admins = state.roomAdmins.get(state.activeRoom || '') || new Set()
+  const canDelete = canEdit || (!!state.identity?.publicKey && admins.has(state.identity.publicKey))
   const isEditing = canEdit && msg.id && msg.id === inlineEditMessageId
   const editedBadge = msg.editedAt ? '<span class="ml-1 text-[11px] text-quibble-text-m">(edited)</span>' : ''
   const editValue = esc(inlineEditDraft || msg.text || '')
@@ -553,12 +597,17 @@ function createTextMessageEl (msg: ClientMessage, lastSender: string | null, las
       <div class="${isEditing ? 'hidden' : 'hidden group-hover:flex'} absolute -top-3 right-4 gap-0.5 bg-quibble-sidebar border border-quibble-divider rounded-lg p-0.5 shadow-md z-10">
         <button type="button" class="reply-btn msg-action-btn">Reply</button>
         ${canEdit ? '<button type="button" class="edit-btn msg-action-btn">Edit</button>' : ''}
+        ${canDelete ? '<button type="button" class="delete-btn msg-action-btn">Delete</button>' : ''}
         <button type="button" class="pin-btn msg-action-btn">Pin</button>
         <button type="button" class="thread-btn msg-action-btn">Thread</button>
         <button type="button" class="reaction-add-btn msg-action-btn">React</button>
       </div>
     `
     div.querySelector('.edit-btn')?.addEventListener('click', () => beginInlineEdit(msg))
+    div.querySelector('.delete-btn')?.addEventListener('click', () => {
+      if (!msg.id || !state.activeRoom) return
+      send({ type: 'delete-message', roomKey: state.activeRoom, messageId: msg.id })
+    })
     wireInlineEditEvents(div, msg)
     div.querySelector('.pin-btn')?.addEventListener('click', () => {
       if (!msg.id || !state.activeRoom) return
@@ -590,6 +639,7 @@ function createTextMessageEl (msg: ClientMessage, lastSender: string | null, las
     <div class="${isEditing ? 'hidden' : 'hidden group-hover:flex'} absolute -top-3 right-4 gap-0.5 bg-quibble-sidebar border border-quibble-divider rounded-lg p-0.5 shadow-md z-10">
       <button type="button" class="reply-btn msg-action-btn">Reply</button>
       ${canEdit ? '<button type="button" class="edit-btn msg-action-btn">Edit</button>' : ''}
+      ${canDelete ? '<button type="button" class="delete-btn msg-action-btn">Delete</button>' : ''}
       <button type="button" class="pin-btn msg-action-btn">Pin</button>
       <button type="button" class="thread-btn msg-action-btn">Thread</button>
       <button type="button" class="reaction-add-btn msg-action-btn">React</button>
@@ -597,6 +647,10 @@ function createTextMessageEl (msg: ClientMessage, lastSender: string | null, las
   `
 
   div.querySelector('.edit-btn')?.addEventListener('click', () => beginInlineEdit(msg))
+  div.querySelector('.delete-btn')?.addEventListener('click', () => {
+    if (!msg.id || !state.activeRoom) return
+    send({ type: 'delete-message', roomKey: state.activeRoom, messageId: msg.id })
+  })
   wireInlineEditEvents(div, msg)
   div.querySelector('.pin-btn')?.addEventListener('click', () => {
     if (!msg.id || !state.activeRoom) return

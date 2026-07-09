@@ -576,6 +576,7 @@ function handleServerMessage (msg: ServerEnvelope) {
 
       roomMsgs.sort((a, b) => a.timestamp - b.timestamp)
       applyMessageEdits(msg.roomKey)
+      deleteMessageByID(msg.roomKey)
       rebuildMessageReactions(msg.roomKey)
       rebuildChannels(msg.roomKey)
       rebuildRoomAdmins(msg.roomKey)
@@ -632,6 +633,7 @@ function handleServerMessage (msg: ServerEnvelope) {
         if (action === 'custom-emoji-add' || action === 'custom-emoji-remove') rebuildRoomEmojiMap(msg.roomKey)
         if (action === 'message-pin' || action === 'message-unpin') rebuildPinnedMap(msg.roomKey)
         if (action === 'message-edit') applyMessageEdits(msg.roomKey)
+        if (action === "message-delete") deleteMessageByID(msg.roomKey)
         if (action === 'message-reaction') rebuildMessageReactions(msg.roomKey)
         if (action === 'room-ban' || action === 'room-unban' || action === 'room-kick' || action === 'room-unkick' || action === 'channel-kick' || action === 'channel-unkick') rebuildModerationState(msg.roomKey)
         if (action === 'presence-set' && state.activeRoom === msg.roomKey) updateMemberList()
@@ -687,7 +689,7 @@ function handleServerMessage (msg: ServerEnvelope) {
         renderAdminPanel()
         renderThreadPanel()
         renderFriendsHome()
-        if (msg.msg?.type === 'system' && msg.msg.action === 'message-edit') {
+        if (msg.msg?.type === 'system' && (msg.msg.action === 'message-edit' || msg.msg.action === 'message-delete')) {
           const targetId = String(msg.msg?.data?.messageId || '')
           if (targetId) updateMessageEl(targetId)
           else renderMessages()
@@ -787,6 +789,27 @@ function applyMessageEdits (roomKey: string) {
 
     target.text = String(entry.data.text || target.text || '')
     target.editedAt = Number(entry.timestamp) || Date.now()
+  }
+}
+
+function deleteMessageByID(roomKey: string) {
+  const roomMsgs = state.messagesByRoom.get(roomKey) || [];
+  const byId = new Map();
+
+  for (const entry of roomMsgs) {
+    if (entry?.id) byId.set(String(entry.id), entry);
+    if (
+      entry?.type !== "system" ||
+      entry?.action !== "message-delete" ||
+      !entry?.data?.messageId
+    )
+      continue;
+
+    const target = byId.get(String(entry.data.messageId));
+    if (!target || (target.type !== "text" && target.type !== "file")) continue;
+
+    target._deleted = true;
+    target.text = "";
   }
 }
 

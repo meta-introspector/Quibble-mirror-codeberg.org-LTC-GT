@@ -97,7 +97,7 @@ export async function handleDeleteMessage(ctx: PipelineContext) {
   if (!room || !msg.messageId) return;
 
   const target = await findMessageById(room, String(msg.messageId));
-  if (!target || target.type !== "text" || 'file') {
+  if (!target || target.type !== "text" && target.type !== 'file') {
     ws.send(
       JSON.stringify({
         type: "error",

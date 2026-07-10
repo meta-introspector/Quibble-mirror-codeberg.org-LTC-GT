@@ -77,6 +77,9 @@ export async function handleFriendMessageEvent (
     }
 
     saveFriend(key, name, avatar)
+    // Acknowledge the accept so the accepter can drop it from their pending
+    // queue (otherwise their buffered accept lingers, re-sent on every connect).
+    quibble.sendFriendAck(key)
     broadcast({ type: 'friend-saved', key, name: name || key.slice(0, 8), avatar, dmRoomKey: dmRoomKey ?? null, dmRoomLink: dmRoomLink ?? null })
   } else {
     const alreadyQueued = loadNotifications().some(

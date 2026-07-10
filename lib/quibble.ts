@@ -312,14 +312,17 @@ export class Quibble extends EventEmitter {
     if (!msg) return
 
     if (msg.targetKey !== ownKey) return
-    if (msg.type !== 'friend-request' && msg.type !== 'friend-accept' && msg.type !== 'friend-decline' && msg.type !== 'friend-profile-update' && msg.type !== 'friend-removed') return
+    if (msg.type !== 'friend-request' && msg.type !== 'friend-accept' && msg.type !== 'friend-decline' && msg.type !== 'friend-profile-update' && msg.type !== 'friend-removed' && msg.type !== 'friend-ack') return
     const fromKey = String(msg.fromKey || '')
     if (!HEX_KEY_RE.test(fromKey)) return
 
-    if (msg.type === 'friend-decline' || msg.type === 'friend-removed') {
+    // friend-ack acknowledges that the requester received our accept, so we can
+    // drop the buffered accept. decline/removed are terminal and clear likewise.
+    if (msg.type === 'friend-decline' || msg.type === 'friend-removed' || msg.type === 'friend-ack') {
       this._pendingFriendMessages.delete(fromKey)
       this.emit('friend-pending-changed', this._pendingFriendMessages)
-      this.emit('friend-message', msg)
+      // friend-ack is a pure queue-clear signal; nothing downstream reacts to it.
+      if (msg.type !== 'friend-ack') this.emit('friend-message', msg)
       return
     }
 
@@ -462,6 +465,24 @@ export class Quibble extends EventEmitter {
       targetKey: targetKeyHex,
       timestamp: Date.now()
     })
+  }
+
+  /**
+   * Acknowledges a received friend-accept so the accepter can drop its buffered
+   * accept from the pending queue. Fire-and-forget (not buffered): we only send
+   * this on receiving an accept, so a friend channel is already open. If it ever
+   * races, the accepter re-flushes its accept on the next connect and we re-ack —
+   * self-healing, and it avoids the ack itself accumulating in our own queue.
+   */
+  sendFriendAck (targetKeyHex: string) {
+    const fromKey = b4a.toString(this.identity.publicKey, 'hex')
+    const buf = encryptFriendMessage(
+      { type: 'friend-ack', fromKey, targetKey: targetKeyHex },
+      this.identity.secretKey, fromKey, targetKeyHex
+    )
+    for (const channel of this._friendChannelsBySocket.values()) {
+      try { channel.messages[0].send(buf) } catch {}
+    }
   }
 
   /** Clears any pending outgoing friend request, signs the accept payload, and delivers it to the target. */

@@ -52,12 +52,8 @@ export class Quibble extends EventEmitter {
   _dmRoomFriends: Map<string, string>
   _friendChannelsBySocket: Map<unknown, { messages: { send(buf: Buffer): void }[]; open(): void; close(): void }>
   _pendingFriendMessages: Map<string, Buffer[]>
-  // Maps discoveryKey(targetIdentityKey) hex → targetIdentityKey hex.
-  // Populated when we join a target's inbox topic so the connection handler
-  // can reverse-map an incoming topic back to the identity it belongs to.
+  _outgoingFriendRequests: Set<string>
   _inboxTopicToIdentity: Map<string, string>
-  // Maps socket → identityKey hex for sockets we have positively identified
-  // as belonging to a specific friend identity via inbox topic matching.
   _socketToFriendIdentity: Map<unknown, string>
   _callSignalChannelsBySocket: Map<unknown, { messages: { send(buf: Buffer): void }[]; open(): void; close(): void }>
 
@@ -83,6 +79,7 @@ export class Quibble extends EventEmitter {
     this._dmRoomFriends = new Map()
     this._friendChannelsBySocket = new Map()
     this._pendingFriendMessages = new Map()
+    this._outgoingFriendRequests = new Set()
     this._inboxTopicToIdentity = new Map()
     this._socketToFriendIdentity = new Map()
     this._callSignalChannelsBySocket = new Map()
@@ -321,12 +318,15 @@ export class Quibble extends EventEmitter {
     if (msg.type === 'friend-decline' || msg.type === 'friend-removed' || msg.type === 'friend-ack') {
       this._pendingFriendMessages.delete(fromKey)
       this.emit('friend-pending-changed', this._pendingFriendMessages)
-      // friend-ack is a pure queue-clear signal; nothing downstream reacts to it.
+      this._clearOutgoingFriendRequest(fromKey)
       if (msg.type !== 'friend-ack') this.emit('friend-message', msg)
       return
     }
 
     if (msg.type === 'friend-accept') {
+      // Authorization: only honor accepts for requests we actually sent.
+      if (!this._outgoingFriendRequests.has(fromKey)) return
+
       const signature = String(msg.signature || '')
       if (!signature) return
       try {
@@ -347,6 +347,7 @@ export class Quibble extends EventEmitter {
 
       this._pendingFriendMessages.delete(fromKey)
       this.emit('friend-pending-changed', this._pendingFriendMessages)
+      this._clearOutgoingFriendRequest(fromKey)
 
       // Derive the DM room key via ECDH on the dedicated DM keypairs - the
       // shared secret itself is never transmitted, only each side's DM public key
@@ -399,6 +400,9 @@ export class Quibble extends EventEmitter {
 
   /** Sends a friend request to the target identity. */
   sendFriendRequest (targetKeyHex: string, fromName: string, fromAvatar?: string | null) {
+    // Record the outgoing request so the eventual friend-accept is authorized.
+    this._outgoingFriendRequests.add(targetKeyHex)
+    this.emit('friend-outgoing-changed', this._outgoingFriendRequests)
     this.sendFriendMessage(targetKeyHex, {
       type: 'friend-request',
       fromKey: b4a.toString(this.identity.publicKey, 'hex'),
@@ -408,6 +412,19 @@ export class Quibble extends EventEmitter {
       dmKey: b4a.toString(this.identity.dmPublicKey, 'hex'),
       timestamp: Date.now()
     })
+  }
+
+  /** Drops a key from the outgoing-request set once the exchange is resolved. */
+  _clearOutgoingFriendRequest (keyHex: string) {
+    if (!this._outgoingFriendRequests.delete(keyHex)) return
+    this.emit('friend-outgoing-changed', this._outgoingFriendRequests)
+  }
+
+  /** Restores the persisted outgoing friend-request set on startup. */
+  restoreOutgoingFriendRequests (keys: string[]) {
+    for (const key of keys) {
+      if (HEX_KEY_RE.test(String(key || ''))) this._outgoingFriendRequests.add(String(key))
+    }
   }
 
   /** Sends a profile update to an existing friend so name/avatar changes propagate after handshake. */
@@ -459,6 +476,8 @@ export class Quibble extends EventEmitter {
    * offline now. The shared DM room is untouched — only the relationship syncs.
    */
   sendFriendRemoved (targetKeyHex: string) {
+    // Ending the relationship also revokes any standing accept authorization.
+    this._clearOutgoingFriendRequest(targetKeyHex)
     this.sendFriendMessage(targetKeyHex, {
       type: 'friend-removed',
       fromKey: b4a.toString(this.identity.publicKey, 'hex'),
@@ -489,6 +508,7 @@ export class Quibble extends EventEmitter {
   sendFriendAccept (targetKeyHex: string, fromName: string, dmRoomLink?: string, fromAvatar?: string | null) {
     this._pendingFriendMessages.delete(targetKeyHex)
     this.emit('friend-pending-changed', this._pendingFriendMessages)
+    this._clearOutgoingFriendRequest(targetKeyHex)
     const fromKey = b4a.toString(this.identity.publicKey, 'hex')
     const dmKey = b4a.toString(this.identity.dmPublicKey, 'hex')
     const timestamp = Date.now()
@@ -626,6 +646,7 @@ export class Quibble extends EventEmitter {
     }
     this._friendChannelsBySocket.clear()
     this._pendingFriendMessages.clear()
+    this._outgoingFriendRequests.clear()
     this._inboxTopicToIdentity.clear()
     this._socketToFriendIdentity.clear()
     this._sockets.clear()

@@ -135,7 +135,7 @@ const { quibble, storageDir } = await initQuibble(identity)
 const { profilePath, loadProfile, saveProfile } = createProfileStore(identity)
 
 // Friends persistence
-const { loadFriends, saveFriend, removeFriend, loadPendingFriendMessages, savePendingFriendMessages } = createFriendsStore(identity)
+const { loadFriends, saveFriend, removeFriend, loadPendingFriendMessages, savePendingFriendMessages, loadOutgoingFriendRequests, saveOutgoingFriendRequests } = createFriendsStore(identity)
 
 // Room persistence
 const roomsPath = join(identity.dir!, 'rooms.json')
@@ -163,6 +163,9 @@ for (const entry of loadPersistedRooms()) {
 
 quibble.restorePendingFriendMessages(loadPendingFriendMessages());
 quibble.on('friend-pending-changed', (data: Map<string, Buffer[]>) => savePendingFriendMessages(data))
+
+quibble.restoreOutgoingFriendRequests(loadOutgoingFriendRequests())
+quibble.on('friend-outgoing-changed', (keys: Set<string>) => saveOutgoingFriendRequests(keys))
 
 
 _resolveP2PReady!()

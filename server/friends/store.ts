@@ -51,6 +51,23 @@ export function createFriendsStore (identity: Identity) {
     return removed
   }
 
+  const outgoingPath = join(identity.dir!, 'outgoing-friend-requests.json')
+
+  /** Keys we have sent a friend-request to; authorizes inbound friend-accepts. */
+  function loadOutgoingFriendRequests (): string[] {
+    try {
+      if (existsSync(outgoingPath)) {
+        const parsed = JSON.parse(readFileSync(outgoingPath, 'utf-8'))
+        if (Array.isArray(parsed)) return parsed.filter(k => typeof k === 'string')
+      }
+    } catch {}
+    return []
+  }
+
+  function saveOutgoingFriendRequests (keys: Iterable<string>) {
+    writeFileSync(outgoingPath, JSON.stringify([...keys], null, 2))
+  }
+
   const pendingPath = join(identity.dir!, 'pending-friend-messages.json')
 
   function loadPendingFriendMessages (): Map<string, Buffer[]> {
@@ -77,5 +94,5 @@ export function createFriendsStore (identity: Identity) {
     writeFileSync(pendingPath, JSON.stringify(obj, null, 2))
   }
 
-  return { friendsPath, loadFriends, saveFriend, removeFriend, loadPendingFriendMessages, savePendingFriendMessages }
+  return { friendsPath, loadFriends, saveFriend, removeFriend, loadPendingFriendMessages, savePendingFriendMessages, loadOutgoingFriendRequests, saveOutgoingFriendRequests }
 }

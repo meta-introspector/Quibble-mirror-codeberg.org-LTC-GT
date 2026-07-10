@@ -260,11 +260,14 @@ interface ServerEnvelope {
   dmKey?: string
   fromAvatar?: string | null
   timestamp?: number
-  friends?: { key: string; name: string; dmRoomKey?: string; avatar?: string | null }[]
+  friends?: { key: string; name: string; avatar?: string | null }[]
   key?: string
   dmRoomKey?: string | null
   dmRoomLink?: string | null
   roomType?: string
+  friendKey?: string | null
+  peerName?: string | null
+  peerAvatar?: string | null
   notifications?: { id: string; type: string; payload: Record<string, unknown>; timestamp: number; read: boolean }[]
   preferences?: { mutedRooms: string[], mutedUsers: string[] }
 }
@@ -405,7 +408,6 @@ function handleServerMessage (msg: ServerEnvelope) {
         if (f?.key && f?.name) {
           state.friends.set(String(f.key), {
             name: String(f.name),
-            ...(f.dmRoomKey ? { dmRoomKey: String(f.dmRoomKey) } : {}),
             ...(f.avatar !== undefined ? { avatar: f.avatar ? String(f.avatar) : null } : {})
           })
         }
@@ -425,13 +427,12 @@ function handleServerMessage (msg: ServerEnvelope) {
       // Update friends state BEFORE addRoom so renderServerList filters out the DM room immediately
       state.friends.set(savedKey, {
         name: savedName,
-        ...(savedDmRoomKey ? { dmRoomKey: savedDmRoomKey } : {}),
         ...(savedAvatar !== undefined ? { avatar: savedAvatar } : (existingFriend?.avatar !== undefined ? { avatar: existingFriend.avatar } : {}))
       })
       state.friendRequests.delete(savedKey)
 
       if (savedDmRoomKey && savedDmRoomLink) {
-        addRoom(savedDmRoomKey, savedDmRoomLink, { writable: true, type: 'dm' })
+        addRoom(savedDmRoomKey, savedDmRoomLink, { writable: true, type: 'dm', friendKey: savedKey, peerName: savedName, peerAvatar: savedAvatar ?? null })
         send({ type: 'watch-room', roomKey: savedDmRoomKey })
         requestRoomHistory(savedDmRoomKey, { count: 100 })
       }
@@ -463,6 +464,15 @@ function handleServerMessage (msg: ServerEnvelope) {
       const nextAvatar = msg.avatar === undefined ? (existing.avatar ?? null) : (msg.avatar ? String(msg.avatar) : null)
       state.friends.set(key, { ...existing, name: nextName, avatar: nextAvatar })
 
+      // Keep the DM room's cached peer name/avatar in sync (the room record
+      // owns the peer link and must render correctly after an unfriend).
+      for (const room of state.rooms.values()) {
+        if (room.type === 'dm' && room.friendKey === key) {
+          room.peerName = nextName
+          room.peerAvatar = nextAvatar
+        }
+      }
+
       const pending = state.friendRequests.get(key)
       if (pending) {
         state.friendRequests.set(key, { ...pending, name: nextName, avatar: nextAvatar })
@@ -472,7 +482,7 @@ function handleServerMessage (msg: ServerEnvelope) {
       updateMemberList?.()
       renderMessages?.()
       const activeDmFriend = getActiveDmRoomFriend?.()
-      if (state.activeRoom && (activeDmFriend?.key === key || (existing.dmRoomKey && state.activeRoom === existing.dmRoomKey))) {
+      if (state.activeRoom && activeDmFriend?.key === key) {
         selectRoom(state.activeRoom)
       }
       break
@@ -515,20 +525,24 @@ function handleServerMessage (msg: ServerEnvelope) {
 
     case 'friend-removed': {
       if (!msg.key) break
-      const removedKey = String(msg.key)
-      const removedFriend = state.friends.get(removedKey)
-      state.friends.delete(removedKey)
-      if (removedFriend?.dmRoomKey) {
-        removeRoomLocal(removedFriend.dmRoomKey, { navigateHome: state.activeRoom === removedFriend.dmRoomKey })
-      }
+      // The DM room and its history are kept 
+      state.friends.delete(String(msg.key))
       renderFriendsHome()
+      renderDmList()
+      if (isActiveDmRoom()) updateComposerAccess()
       updateMemberList?.()
       break
     }
 
     case 'room-info':
       if (!msg.roomKey || !msg.link) break
-      addRoom(msg.roomKey, msg.link, { writable: msg.writable, type: msg.roomType === 'dm' ? 'dm' : 'room' })
+      addRoom(msg.roomKey, msg.link, {
+        writable: msg.writable,
+        type: msg.roomType === 'dm' ? 'dm' : 'room',
+        friendKey: msg.friendKey ? String(msg.friendKey) : null,
+        peerName: msg.peerName ? String(msg.peerName) : null,
+        peerAvatar: msg.peerAvatar ? String(msg.peerAvatar) : null
+      })
       send({ type: 'watch-room', roomKey: msg.roomKey })
       requestRoomHistory(msg.roomKey, { count: 100 })
       break

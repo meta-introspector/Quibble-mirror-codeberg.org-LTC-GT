@@ -41,7 +41,7 @@ function renderInvitePanelFriends (query: string) {
 
     const btn = row.querySelector('.invite-btn') as HTMLButtonElement
     btn.addEventListener('click', () => {
-      const dmRoomKey = state.friends.get(key)?.dmRoomKey
+      const dmRoomKey = getDmRoomKeyForFriend(key)
       if (dmRoomKey) {
         send({ type: 'send-message', roomKey: dmRoomKey, channelId: 'general', text: dom.invitePanelLink.value })
         btn.textContent = '✓ Sent'

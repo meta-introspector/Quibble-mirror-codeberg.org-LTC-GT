@@ -14,7 +14,7 @@ function pickDefaultRoomEmoji (seed = '') {
  * Register a room in local state and refresh the server list.
  * If the room already exists, only its mutable fields (link, writable, type) are updated.
  */
-function addRoom (keyHex: string, link: string, opts: { writable?: boolean; type?: 'room' | 'dm' } = {}) {
+function addRoom (keyHex: string, link: string, opts: { writable?: boolean; type?: 'room' | 'dm'; friendKey?: string | null; peerName?: string | null; peerAvatar?: string | null } = {}) {
   const writable = typeof opts.writable === 'boolean' ? opts.writable : true
 
   if (state.rooms.has(keyHex)) {
@@ -22,6 +22,9 @@ function addRoom (keyHex: string, link: string, opts: { writable?: boolean; type
     if (link) room!.link = link
     if (typeof opts.writable === 'boolean') room!.writable = opts.writable
     if (opts.type) room!.type = opts.type
+    if (opts.friendKey) room!.friendKey = opts.friendKey
+    if (opts.peerName) room!.peerName = opts.peerName
+    if (opts.peerAvatar !== undefined) room!.peerAvatar = opts.peerAvatar
     renderServerList()
     if (state.activeRoom === keyHex) updateComposerAccess()
     return
@@ -34,7 +37,10 @@ function addRoom (keyHex: string, link: string, opts: { writable?: boolean; type
     iconEmoji: pickDefaultRoomEmoji(keyHex),
     iconImage: null,
     writable,
-    type: opts.type ?? 'room'
+    type: opts.type ?? 'room',
+    friendKey: opts.friendKey ?? null,
+    peerName: opts.peerName ?? null,
+    peerAvatar: opts.peerAvatar ?? null
   })
   state.messagesByRoom.set(keyHex, state.messagesByRoom.get(keyHex) || [])
   state.seenSeqByRoom.set(keyHex, state.seenSeqByRoom.get(keyHex) || new Set())
@@ -206,13 +212,31 @@ function isActiveDmRoom (): boolean {
   return state.rooms.get(state.activeRoom)?.type === 'dm'
 }
 
-/** Return the friend record associated with the current DM room, or null if not a DM. */
-function getActiveDmRoomFriend (): { key: string; name: string; avatar?: string | null } | null {
-  if (!state.activeRoom) return null
-  for (const [key, friend] of state.friends) {
-    if (friend.dmRoomKey === state.activeRoom) return { key, name: friend.name, avatar: friend.avatar ?? null }
+/** Return the key of the DM room shared with a friend, or null if none exists. */
+function getDmRoomKeyForFriend (friendKey: string): string | null {
+  if (!friendKey) return null
+  for (const [roomKey, room] of state.rooms) {
+    if (room.type === 'dm' && room.friendKey === friendKey) return roomKey
   }
   return null
+}
+
+/**
+ * Return the peer of the current DM room, or null if not a DM.
+ * Read from the room record (which owns the peer link and survives
+ * unfriending); `removed` is derived from the friends map, not stored.
+ */
+function getActiveDmRoomFriend (): { key: string; name: string; avatar?: string | null; removed?: boolean } | null {
+  if (!state.activeRoom) return null
+  const room = state.rooms.get(state.activeRoom)
+  if (room?.type !== 'dm' || !room.friendKey) return null
+  const friend = state.friends.get(room.friendKey)
+  return {
+    key: room.friendKey,
+    name: friend?.name || room.peerName || room.friendKey.slice(0, 8),
+    avatar: friend?.avatar ?? room.peerAvatar ?? null,
+    removed: !friend
+  }
 }
 
 /** Rebuild the server icon sidebar from `state.rooms`. DM rooms are excluded. */

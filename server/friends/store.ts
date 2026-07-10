@@ -5,7 +5,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export type FriendEntry = { key: string; name: string; dmRoomKey?: string; avatar?: string | null }
+// The DM room link lives on the room record (rooms.json `friendKey`), not
+// here: the room outlives the friendship, so removal can be a real delete.
+export type FriendEntry = { key: string; name: string; avatar?: string | null }
 
 export function createFriendsStore (identity: Identity) {
   const friendsPath = join(identity.dir!, 'friends.json')
@@ -20,7 +22,7 @@ export function createFriendsStore (identity: Identity) {
     return []
   }
 
-  function saveFriend (key: string, name: string, dmRoomKey?: string, avatar?: string | null) {
+  function saveFriend (key: string, name: string, avatar?: string | null) {
     const friends = loadFriends()
     const idx = friends.findIndex(f => f.key === key)
     if (idx >= 0) {
@@ -28,14 +30,12 @@ export function createFriendsStore (identity: Identity) {
         ...friends[idx],
         key,
         name: name || friends[idx].name,
-        ...(dmRoomKey ? { dmRoomKey } : {}),
         ...(avatar !== undefined ? { avatar: avatar || null } : {})
       }
     } else {
       friends.push({
         key,
         name: name || key.slice(0, 8),
-        ...(dmRoomKey ? { dmRoomKey } : {}),
         ...(avatar !== undefined ? { avatar: avatar || null } : {})
       })
     }

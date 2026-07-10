@@ -139,7 +139,7 @@ const { loadFriends, saveFriend, removeFriend, loadPendingFriendMessages, savePe
 
 // Room persistence
 const roomsPath = join(identity.dir!, 'rooms.json')
-const { persistRoom, unpersistRoom, restorePersistedRooms, getRoomType } = createRoomStore(roomsPath, quibble)
+const { persistRoom, unpersistRoom, restorePersistedRooms, getRoomType, loadPersistedRooms, getDmRoomForFriend, updateDmPeerProfile } = createRoomStore(roomsPath, quibble)
 
 // Active calls
 const { setActiveCall, getActiveCall, clearActiveCallByRoomCallId, clearActiveCallsForRoom } = createCallTracker()
@@ -155,8 +155,10 @@ const { startWatching, stopWatching, cleanupConnection } = createRoomWatcher()
 
 await restorePersistedRooms()
 
-for (const { key, dmRoomKey } of loadFriends()) {
-  if (dmRoomKey) quibble.registerDmRoom(dmRoomKey, key)
+// DM rooms own their peer link (the room outlives the friendship), so the
+// writer-grant restriction is registered from the room store, not the friends list.
+for (const entry of loadPersistedRooms()) {
+  if (entry.type === 'dm' && entry.friendKey) quibble.registerDmRoom(entry.roomKey, entry.friendKey)
 }
 
 quibble.restorePendingFriendMessages(loadPendingFriendMessages());
@@ -196,13 +198,18 @@ wss.on('connection', async (ws) => {
 
   ws.send(JSON.stringify({ type: 'friends-list', friends: loadFriends() }))
 
+  const persistedRooms = loadPersistedRooms()
   for (const [keyHex, room] of quibble.rooms) {
+    const persisted = persistedRooms.find((e) => e.roomKey === keyHex)
     ws.send(JSON.stringify({
       type: 'room-info',
       roomKey: keyHex,
       link: room.inviteLink,
       writable: room.writable,
-      roomType: getRoomType(keyHex)
+      roomType: getRoomType(keyHex),
+      friendKey: persisted?.friendKey ?? null,
+      peerName: persisted?.peerName ?? null,
+      peerAvatar: persisted?.peerAvatar ?? null
     }))
   }
 
@@ -238,6 +245,8 @@ wss.on('connection', async (ws) => {
     hasFriend: (key) => hasFriend(loadFriends(), key),
     persistRoom,
     unpersistRoom,
+    getDmRoomForFriend,
+    updateDmPeerProfile,
     startWatching: (room, keyHex) => startWatching(room, keyHex, ws, {
       getSenderHex: () => pubKeyHex,
       getMentionName: () => ctx.profile.username || ctx.profile.fullName || identity.name,
@@ -335,7 +344,7 @@ quibble.swarm.on('connection', (socket: { on: (event: string, cb: () => void) =>
 
 // Friend message events
 quibble.on('friend-message', (msg: Record<string, unknown>) => {
-  handleFriendMessageEvent(msg, { quibble, persistRoom, saveFriend, broadcast, pushNotification, loadNotifications })
+  handleFriendMessageEvent(msg, { quibble, persistRoom, saveFriend, removeFriend, updateDmPeerProfile, broadcast, pushNotification, loadNotifications })
 })
 
 // WebRTC signaling — delivered directly over Protomux, never stored in Autobase

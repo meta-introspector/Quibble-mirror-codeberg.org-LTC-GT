@@ -7,20 +7,23 @@ import b4a from 'b4a'
 import { deriveDmEncryptionKey } from '../../lib/friend-protocol.js'
 import type { PipelineContext } from '../context.js'
 
-/** Removes a friend, leaves their DM room, and unpersists the DM room key. */
+/**
+ * Removes a friend. The shared DM room is intentionally kept:
+ * both sides retain the conversation history; the client gates its composer
+ * instead. The `_dmRoomFriends` registration is also kept so writer grants
+ * for the room stay restricted to that peer.
+ */
 export async function handleRemoveFriend (ctx: PipelineContext) {
-  const { ws, quibble, removeFriend, unpersistRoom, msg } = ctx
+  const { ws, quibble, removeFriend, msg } = ctx
   const targetKey = String(msg.targetKey || '').trim()
   if (!targetKey) return
 
   const removed = removeFriend(targetKey)
   if (!removed) return
 
-  if (removed.dmRoomKey) {
-    quibble._dmRoomFriends.delete(removed.dmRoomKey)
-    unpersistRoom(removed.dmRoomKey)
-    await quibble.leaveRoom(removed.dmRoomKey).catch(() => {})
-  }
+  // Sync the removal to the peer so their client drops the friendship too
+  // (the shared DM room stays on both sides; only the relationship syncs).
+  quibble.sendFriendRemoved(targetKey)
 
   ws.send(JSON.stringify({ type: 'friend-removed', key: targetKey }))
 }
@@ -46,9 +49,10 @@ export function handleDeclineFriendRequest (ctx: PipelineContext) {
   quibble.sendFriendDecline(fromKey)
 }
 
-/** Accepts a friend request, creates an encrypted DM room, and sends the accept over P2P. */
+/** Accepts a friend request, creating an encrypted DM room (or resuming the
+ * previous one when re-friending) and sending the accept over P2P. */
 export async function handleFriendAccept (ctx: PipelineContext) {
-  const { ws, quibble, identity, saveFriend, persistRoom, loadNotifications, dismissNotification, msg } = ctx
+  const { ws, quibble, identity, saveFriend, getDmRoomForFriend, persistRoom, loadNotifications, dismissNotification, msg } = ctx
   const targetKey = String(msg.targetKey || '').trim()
   const targetName = String(msg.targetName || '')
   const targetDmKey = String(msg.targetDmKey || '').trim()
@@ -58,12 +62,19 @@ export async function handleFriendAccept (ctx: PipelineContext) {
   const encryptionKey = deriveDmEncryptionKey(identity.dmSecretKey, targetDmKey)
   const dmEncryptionKey = b4a.toString(encryptionKey, 'hex')
 
-  const dmRoom = await quibble.createRoom({ encryptionKey })
+  // Re-friending resumes the DM room kept from the previous friendship, found
+  // via the room record's friendKey. The key comparison is an invariant guard
+  // in case the derivation scheme ever changes.
+  const previousEntry = getDmRoomForFriend(targetKey)
+  const previousRoom = previousEntry ? quibble.rooms.get(previousEntry.roomKey) : null
+  const reusableRoom = previousRoom?.encryptionKey && b4a.equals(previousRoom.encryptionKey, encryptionKey)
+    ? previousRoom
+    : null
+
+  const dmRoom = reusableRoom || await quibble.createRoom({ encryptionKey })
   const dmRoomKey = b4a.toString(dmRoom.key!, 'hex')
   const dmRoomLink = dmRoom.inviteLink!
 
-  quibble.registerDmRoom(dmRoomKey, targetKey)
-  persistRoom(dmRoomKey, dmRoomLink, dmEncryptionKey, 'dm')
   let targetAvatar = targetAvatarFromMessage
 
   const friendNotification = loadNotifications().find(
@@ -74,7 +85,14 @@ export async function handleFriendAccept (ctx: PipelineContext) {
     targetAvatar = fromAvatar === undefined ? undefined : (fromAvatar ? String(fromAvatar) : null)
   }
 
-  saveFriend(targetKey, targetName, dmRoomKey, targetAvatar)
+  quibble.registerDmRoom(dmRoomKey, targetKey)
+  persistRoom(dmRoomKey, dmRoomLink, dmEncryptionKey, 'dm', {
+    friendKey: targetKey,
+    peerName: targetName || targetKey.slice(0, 8),
+    peerAvatar: targetAvatar ?? null
+  })
+
+  saveFriend(targetKey, targetName, targetAvatar)
   if (friendNotification) dismissNotification(friendNotification.id)
 
   ws.send(JSON.stringify({

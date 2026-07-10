@@ -5,10 +5,11 @@ declare function send (msg: any): void
 
 // Room / identity helpers
 declare function isActiveDmRoom (): boolean
-declare function getActiveDmRoomFriend (): { key: string; name: string; avatar?: string | null } | null
+declare function getActiveDmRoomFriend (): { key: string; name: string; avatar?: string | null; removed?: boolean } | null
+declare function getDmRoomKeyForFriend (friendKey: string): string | null
 declare function getDefaultAvatar (name: string): string
 declare function pickDefaultRoomEmoji (seed?: string): string
-declare function addRoom (keyHex: string, link: string, opts?: { writable?: boolean; type?: 'room' | 'dm' }): void
+declare function addRoom (keyHex: string, link: string, opts?: { writable?: boolean; type?: 'room' | 'dm'; friendKey?: string | null; peerName?: string | null; peerAvatar?: string | null }): void
 declare function removeRoomLocal (roomKey: string, opts?: { navigateHome?: boolean }): void
 declare function handleRoomDisband (roomKey: string, msg: ClientMessage): void
 declare function selectRoom (keyHex: string): void

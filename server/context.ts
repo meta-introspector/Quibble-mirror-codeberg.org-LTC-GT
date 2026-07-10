@@ -12,6 +12,8 @@
 import type { WebSocket } from 'ws'
 import type { Room } from '../lib/room.js'
 import type { Quibble } from '../lib/quibble.js'
+import type { FriendEntry } from './friends/store.js'
+import type { DmPeer, PersistedRoom } from './room/store.js'
 
 /** A queued notification, persisted until the browser drains it. */
 export type NotificationEntry = {
@@ -46,13 +48,15 @@ export interface SessionContext {
   profile: Profile
   senderHex: string
   saveProfile: (data: Partial<Profile> | null) => Profile
-  loadFriends: () => { key: string; name: string; dmRoomKey?: string; avatar?: string | null }[]
-  saveFriend: (key: string, name: string, dmRoomKey?: string, avatar?: string | null) => void
-  removeFriend: (key: string) => { key: string; name: string; dmRoomKey?: string; avatar?: string | null } | null
-  getFriend: (key: string) => { key: string; name: string; dmRoomKey?: string; avatar?: string | null } | null
+  loadFriends: () => FriendEntry[]
+  saveFriend: (key: string, name: string, avatar?: string | null) => void
+  removeFriend: (key: string) => FriendEntry | null
+  getFriend: (key: string) => FriendEntry | null
   hasFriend: (key: string) => boolean
-  persistRoom: (roomKey: string, link: string, encryptionKey?: string | null, type?: 'room' | 'dm') => void
+  persistRoom: (roomKey: string, link: string, encryptionKey?: string | null, type?: 'room' | 'dm', dmPeer?: DmPeer) => void
   unpersistRoom: (roomKey: string, link?: string | null) => void
+  getDmRoomForFriend: (friendKey: string) => PersistedRoom | null
+  updateDmPeerProfile: (friendKey: string, peerName?: string | null, peerAvatar?: string | null) => void
   startWatching: (room: Room, keyHex: string) => void
   stopWatching: (keyHex: string) => void
   getActiveCall: (roomKey: string, scope?: string | null, channelId?: string | null, dmKey?: string | null) => { callId: string; startedBy: string; startedAt: number } | null

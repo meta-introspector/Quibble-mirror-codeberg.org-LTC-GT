@@ -2,14 +2,11 @@
 
 let friendsActiveTab: 'all' | 'pending' = 'all'
 
-// ─── SVGs ─────────────────────────────────────────────────────────────────────
-
 const SVG_MESSAGE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`
 const SVG_CHECK  = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-11"/></svg>`
 const SVG_X      = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6l-12 12"/></svg>`
 const SVG_PEOPLE = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M19 8v6M16 11h6"/></svg>`
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function actionCircle (cls: string, title: string, svg: string, colorCls = 'text-quibble-text-m hover:text-quibble-text'): string {
   return `<button class="${cls} w-8 h-8 rounded-full bg-quibble-bg flex items-center justify-center ${colorCls} hover:bg-quibble-serverbar transition-colors" title="${title}">${svg}</button>`
@@ -32,8 +29,6 @@ function friendAvatar (name: string, avatar: string | null | undefined, bg: stri
   return avatarCircle((name || '?').charAt(0).toUpperCase(), bg, size)
 }
 
-// ─── Tab rendering ────────────────────────────────────────────────────────────
-
 function renderFriendsHome () {
   const container = dom.friendRows
   if (!container) return
@@ -55,22 +50,24 @@ function renderFriendsHome () {
 }
 
 function renderAllTab (container: HTMLElement) {
-  if (state.friends.size === 0 && state.rooms.size === 0) {
+  const friends = [...state.friends.entries()]
+
+  if (friends.length === 0 && state.rooms.size === 0) {
     renderFirstTimeEmpty(container)
     return
   }
 
-  if (state.friends.size === 0) {
+  if (friends.length === 0) {
     renderEmpty(container, 'No friends yet', 'Join a room to meet people, or add someone with their key.')
     return
   }
 
   const label = document.createElement('p')
   label.className = 'px-5 pt-4 pb-1 text-xs font-medium text-quibble-text-s uppercase tracking-wide'
-  label.textContent = `All friends — ${state.friends.size}`
+  label.textContent = `All friends — ${friends.length}`
   container.appendChild(label)
 
-  for (const [key, friend] of state.friends) {
+  for (const [key, friend] of friends) {
     container.appendChild(buildFriendRow(key, friend))
   }
 }
@@ -107,11 +104,9 @@ function renderPendingTab (container: HTMLElement) {
   }
 }
 
-// ─── Row builders ─────────────────────────────────────────────────────────────
-
-function buildFriendRow (key: string, friend: { name?: string; dmRoomKey?: string; avatar?: string | null }): HTMLElement {
+function buildFriendRow (key: string, friend: { name?: string; avatar?: string | null }): HTMLElement {
   const name    = friend.name || key.slice(0, 8)
-  const hasDm   = Boolean(friend.dmRoomKey && state.rooms.has(friend.dmRoomKey))
+  const hasDm   = Boolean(getDmRoomKeyForFriend(key))
 
   const row = document.createElement('div')
   row.className = 'group flex items-center gap-3 px-4 py-3 border-b border-quibble-divider hover:bg-quibble-hover transition-colors'
@@ -124,9 +119,18 @@ function buildFriendRow (key: string, friend: { name?: string; dmRoomKey?: strin
     </div>
     <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
       ${hasDm ? actionCircle('dm-btn', 'Message', SVG_MESSAGE) : ''}
+      ${actionCircle('remove-friend-btn', 'Remove Friend', SVG_X, 'text-quibble-red hover:text-quibble-text')}
     </div>
   `
   row.querySelector('.dm-btn')?.addEventListener('click', () => openDmWithFriend(key))
+  row.querySelector('.remove-friend-btn')?.addEventListener('click', async () => {
+    const confirmed = await appConfirm(
+      `Remove ${name} from your friends? Your conversation history will be kept.`,
+      { title: 'Remove Friend', confirmText: 'Remove' }
+    )
+    if (!confirmed) return
+    send({ type: 'remove-friend', targetKey: key })
+  })
   return row
 }
 
@@ -233,18 +237,17 @@ function renderDmList () {
     return
   }
 
-  for (const [roomKey] of dmRooms) {
-    const friendEntry = [...state.friends.entries()].find(([, f]) => f.dmRoomKey === roomKey)
-    const friendKey   = friendEntry?.[0]
-    const friend      = friendEntry?.[1]
-    const name        = friend?.name || roomKey.slice(0, 8)
+  for (const [roomKey, dmRoom] of dmRooms) {
+    const friendKey   = dmRoom.friendKey || undefined
+    const friend      = friendKey ? state.friends.get(friendKey) : undefined
+    const name        = friend?.name || dmRoom.peerName || roomKey.slice(0, 8)
     const isActive    = state.activeRoom === roomKey
     const bg          = friendKey ? avatarBg(friendKey) : 'bg-quibble-active'
 
     const btn = document.createElement('button')
     btn.className = `w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition-colors ${isActive ? 'bg-quibble-active text-quibble-text' : 'text-quibble-text-m hover:bg-quibble-hover hover:text-quibble-text'}`
     btn.innerHTML = `
-      ${friend?.avatar ? `<img src="${esc(friend.avatar)}" class="w-7 h-7 rounded-full object-cover select-none shrink-0" alt="${esc(name)}">` : `<div class="w-7 h-7 rounded-full ${bg} flex items-center justify-center text-xs font-semibold text-white select-none shrink-0">${esc(name.charAt(0).toUpperCase())}</div>`}
+      ${(friend?.avatar || dmRoom.peerAvatar) ? `<img src="${esc(friend?.avatar || dmRoom.peerAvatar)}" class="w-7 h-7 rounded-full object-cover select-none shrink-0" alt="${esc(name)}">` : `<div class="w-7 h-7 rounded-full ${bg} flex items-center justify-center text-xs font-semibold text-white select-none shrink-0">${esc(name.charAt(0).toUpperCase())}</div>`}
       <span class="flex-1 text-sm truncate">${esc(name)}</span>
     `
     btn.addEventListener('click', () => selectRoom(roomKey))
@@ -255,11 +258,8 @@ function renderDmList () {
 // ─── Navigation helper ────────────────────────────────────────────────────────
 
 function openDmWithFriend (friendKey: string) {
-  const friend = state.friends.get(friendKey)
-  const dmRoomKey = friend?.dmRoomKey
-  if (dmRoomKey && state.rooms.has(dmRoomKey)) {
-    selectRoom(dmRoomKey)
-  }
+  const dmRoomKey = getDmRoomKeyForFriend(friendKey)
+  if (dmRoomKey) selectRoom(dmRoomKey)
 }
 
 // ─── Add Friend modal ─────────────────────────────────────────────────────────

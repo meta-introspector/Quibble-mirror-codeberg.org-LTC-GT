@@ -312,11 +312,11 @@ export class Quibble extends EventEmitter {
     if (!msg) return
 
     if (msg.targetKey !== ownKey) return
-    if (msg.type !== 'friend-request' && msg.type !== 'friend-accept' && msg.type !== 'friend-decline' && msg.type !== 'friend-profile-update') return
+    if (msg.type !== 'friend-request' && msg.type !== 'friend-accept' && msg.type !== 'friend-decline' && msg.type !== 'friend-profile-update' && msg.type !== 'friend-removed') return
     const fromKey = String(msg.fromKey || '')
     if (!HEX_KEY_RE.test(fromKey)) return
 
-    if (msg.type === 'friend-decline') {
+    if (msg.type === 'friend-decline' || msg.type === 'friend-removed') {
       this._pendingFriendMessages.delete(fromKey)
       this.emit('friend-pending-changed', this._pendingFriendMessages)
       this.emit('friend-message', msg)
@@ -448,6 +448,20 @@ export class Quibble extends EventEmitter {
     for (const channel of this._friendChannelsBySocket.values()) {
       try { channel.messages[0].send(buf) } catch {}
     }
+  }
+
+  /**
+   * Notifies a peer that we removed them as a friend, so their client can drop
+   * the friendship too. Buffered like a request so it lands even if they are
+   * offline now. The shared DM room is untouched — only the relationship syncs.
+   */
+  sendFriendRemoved (targetKeyHex: string) {
+    this.sendFriendMessage(targetKeyHex, {
+      type: 'friend-removed',
+      fromKey: b4a.toString(this.identity.publicKey, 'hex'),
+      targetKey: targetKeyHex,
+      timestamp: Date.now()
+    })
   }
 
   /** Clears any pending outgoing friend request, signs the accept payload, and delivers it to the target. */

@@ -11,7 +11,7 @@ import { downloadSeedPhrase, importSeedPhraseHandler, resetLocalDb } from './ide
 import { handleCreateRoom, handleSetRoomProfile, handleSetRoomName, handleJoinRoom, handleKickUserChannel, handleBanUser, handleUnbanUser, handleSetRoomAdmins, handleSetRoomOwner, handleDisbandRoom, handleWatchRoom, handleLeaveRoom } from './room/handler.js'
 import { handleSendMessage, handleEditMessage, handleToggleMessageReaction, handleAddChannel, handleUploadFile, handlePinMessage, handleUnpinMessage, handleGetHistory, handleDownloadFile, handleAddCustomEmoji, handleRemoveCustomEmoji } from './messages/handler.js'
 import { handleStartCall, handleJoinCall, handleCallSignal, handleEndCall, handleLeaveCall } from './calls/handler.js'
-import { handleFriendRequest, handleFriendAccept, handleRemoveFriend, handleDeclineFriendRequest } from './friends/handler.js'
+import { handleFriendRequest, handleFriendAccept, handleRemoveFriend, handleDeclineFriendRequest, handleCancelFriendRequest } from './friends/handler.js'
 import { handleMarkNotificationRead, handleDismissNotification, handleMarkAllNotificationsRead } from './notifications/handler.js'
 import { handleGetPreferences, handleMuteRoom, handleUnmuteRoom, handleMuteUser, handleUnmuteUser } from './preferences/handler.js'
 
@@ -30,9 +30,10 @@ export async function dispatchMessage (pctx: PipelineContext): Promise<void> {
     case 'upload-file':               await handleUploadFile(pctx); break
     case 'pin-message':               await handlePinMessage(pctx); break
     case 'unpin-message':             await handleUnpinMessage(pctx); break
-    case 'friend-request':            handleFriendRequest(pctx); break
+    case 'friend-request':            await handleFriendRequest(pctx); break
     case 'friend-accept':             await handleFriendAccept(pctx); break
     case 'decline-friend-request':    handleDeclineFriendRequest(pctx); break
+    case 'cancel-friend-request':     handleCancelFriendRequest(pctx); break
     case 'remove-friend':             await handleRemoveFriend(pctx); break
     case 'kick-user-channel':         await handleKickUserChannel(pctx); break
     case 'ban-user':                  await handleBanUser(pctx); break

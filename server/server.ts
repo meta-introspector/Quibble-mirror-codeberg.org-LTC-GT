@@ -24,7 +24,6 @@ import { loadIdentity } from '../lib/identity.js'
 import { createProfileStore } from './profile/store.js'
 import { normalizePresenceStatus } from './profile/utils.js'
 import { createFriendsStore } from './friends/store.js'
-import { getFriend, hasFriend } from './friends/utils.js'
 import { createRoomStore } from './room/store.js'
 import { initQuibble } from './quibble-init.js'
 import { createCallTracker } from './calls/tracker.js'
@@ -134,8 +133,9 @@ const { quibble, storageDir } = await initQuibble(identity)
 // Profile persistence
 const { profilePath, loadProfile, saveProfile } = createProfileStore(identity)
 
-// Friends persistence
-const { loadFriends, saveFriend, removeFriend, loadPendingFriendMessages, savePendingFriendMessages, loadOutgoingFriendRequests, saveOutgoingFriendRequests } = createFriendsStore(identity)
+// Friends lifecycle store (state machine) + transport persistence
+const friends = createFriendsStore(identity)
+const { loadPendingFriendMessages, savePendingFriendMessages, loadFriendMessageTimestamps, saveFriendMessageTimestamps } = friends
 
 // Room persistence
 const roomsPath = join(identity.dir!, 'rooms.json')
@@ -164,8 +164,8 @@ for (const entry of loadPersistedRooms()) {
 quibble.restorePendingFriendMessages(loadPendingFriendMessages());
 quibble.on('friend-pending-changed', (data: Map<string, Buffer[]>) => savePendingFriendMessages(data))
 
-quibble.restoreOutgoingFriendRequests(loadOutgoingFriendRequests())
-quibble.on('friend-outgoing-changed', (keys: Set<string>) => saveOutgoingFriendRequests(keys))
+quibble.restoreFriendMessageTimestamps(loadFriendMessageTimestamps())
+quibble.on('friend-timestamps-changed', (data: Map<string, number>) => saveFriendMessageTimestamps(data))
 
 
 _resolveP2PReady!()
@@ -199,7 +199,7 @@ wss.on('connection', async (ws) => {
     setupDone: profile.setupDone
   }))
 
-  ws.send(JSON.stringify({ type: 'friends-list', friends: loadFriends() }))
+  ws.send(JSON.stringify({ type: 'friends-list', friends: friends.list() }))
 
   const persistedRooms = loadPersistedRooms()
   for (const [keyHex, room] of quibble.rooms) {
@@ -241,11 +241,7 @@ wss.on('connection', async (ws) => {
       ctx.profile = updated
       return updated
     },
-    loadFriends,
-    saveFriend,
-    removeFriend,
-    getFriend: (key) => getFriend(loadFriends(), key),
-    hasFriend: (key) => hasFriend(loadFriends(), key),
+    friends,
     persistRoom,
     unpersistRoom,
     getDmRoomForFriend,
@@ -347,7 +343,7 @@ quibble.swarm.on('connection', (socket: { on: (event: string, cb: () => void) =>
 
 // Friend message events
 quibble.on('friend-message', (msg: Record<string, unknown>) => {
-  handleFriendMessageEvent(msg, { quibble, persistRoom, saveFriend, removeFriend, updateDmPeerProfile, broadcast, pushNotification, loadNotifications })
+  handleFriendMessageEvent(msg, { quibble, identity, friends, getDmRoomForFriend, persistRoom, updateDmPeerProfile, loadProfile, broadcast })
 })
 
 // WebRTC signaling — delivered directly over Protomux, never stored in Autobase

@@ -257,7 +257,7 @@ function resolveDmPeer (room: ClientRoomMeta | undefined): { key: string; name: 
     key: friendKey,
     name: friend?.name || lastMsgName || room.peerName || friendKey.slice(0, 8),
     avatar: friend?.avatar ?? lastMsgAvatar ?? room.peerAvatar ?? null,
-    removed: !friend
+    removed: friend?.status !== 'friend'
   }
 }
 

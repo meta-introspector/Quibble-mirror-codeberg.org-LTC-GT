@@ -518,7 +518,7 @@ function createMemberEl ({ key, name, avatar, isOnline, isAway = false, isSelf, 
   const div = document.createElement('div')
   div.className = 'flex items-center gap-3 px-2 py-1.5 rounded hover:bg-quibble-hover cursor-pointer group'
   const av = avatar ? `<img src="${avatar}" class="w-full h-full object-cover">` : getDefaultAvatar(name)
-  const isFriend = key ? state.friends.has(key) : false
+  const isFriend = key ? state.friends.get(key)?.status === 'friend' : false
   const isMuted = key ? state.mutedUsers.has(key) : false
   const muteLabel = isMuted ? 'Unmute' : 'Mute'
   const dotClass = isAway ? 'bg-quibble-blurple' : 'bg-quibble-green'

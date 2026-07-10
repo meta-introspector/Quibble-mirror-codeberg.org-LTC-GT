@@ -19,6 +19,7 @@ function renderInvitePanelFriends (query: string) {
   let count = 0
 
   for (const [key, friend] of state.friends) {
+    if (friend.status !== 'friend') continue
     const name = friend.name || key.slice(0, 8)
     if (q && !name.toLowerCase().includes(q)) continue
 

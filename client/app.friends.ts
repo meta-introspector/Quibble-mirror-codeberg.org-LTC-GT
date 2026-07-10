@@ -33,7 +33,7 @@ function renderFriendsHome () {
   const container = dom.friendRows
   if (!container) return
 
-  const pendingCount = state.friendRequests.size
+  const pendingCount = [...state.friends.values()].filter((f) => f.status === 'pending-in' || f.status === 'pending-out').length
   if (dom.friendsPendingBadge) {
     dom.friendsPendingBadge.textContent = String(pendingCount)
     dom.friendsPendingBadge.classList.toggle('hidden', pendingCount === 0)
@@ -50,7 +50,7 @@ function renderFriendsHome () {
 }
 
 function renderAllTab (container: HTMLElement) {
-  const friends = [...state.friends.entries()]
+  const friends = [...state.friends.entries()].filter(([, f]) => f.status === 'friend')
 
   if (friends.length === 0 && state.rooms.size === 0) {
     renderFirstTimeEmpty(container)
@@ -73,8 +73,8 @@ function renderAllTab (container: HTMLElement) {
 }
 
 function renderPendingTab (container: HTMLElement) {
-  const incoming = [...state.friendRequests.entries()].filter(([, r]) => !r.outgoing)
-  const outgoing = [...state.friendRequests.entries()].filter(([, r]) => r.outgoing)
+  const incoming = [...state.friends.entries()].filter(([, f]) => f.status === 'pending-in')
+  const outgoing = [...state.friends.entries()].filter(([, f]) => f.status === 'pending-out')
 
   if (incoming.length === 0 && outgoing.length === 0) {
     renderEmpty(container, 'No pending requests', 'Click Add Friend to send one.')
@@ -98,8 +98,8 @@ function renderPendingTab (container: HTMLElement) {
     label.textContent = `Sent — ${outgoing.length}`
     container.appendChild(label)
 
-    for (const [, req] of outgoing) {
-      container.appendChild(buildOutgoingRow(req))
+    for (const [key, req] of outgoing) {
+      container.appendChild(buildOutgoingRow(key, req))
     }
   }
 }
@@ -134,7 +134,7 @@ function buildFriendRow (key: string, friend: { name?: string; avatar?: string |
   return row
 }
 
-function buildIncomingRow (key: string, req: { name: string; dmKey?: string; avatar?: string | null }): HTMLElement {
+function buildIncomingRow (key: string, req: { name: string; avatar?: string | null }): HTMLElement {
   const name    = req.name || key.slice(0, 8)
 
   const row = document.createElement('div')
@@ -153,21 +153,19 @@ function buildIncomingRow (key: string, req: { name: string; dmKey?: string; ava
     </div>
   `
   row.querySelector('.accept')?.addEventListener('click', () => {
-
-    send({ type: 'friend-accept', targetKey: key, targetName: req.name, targetAvatar: req.avatar ?? null, targetDmKey: req.dmKey })
-    state.friendRequests.delete(key)
-    renderFriendsHome()
+    // The server's friend record already carries their name/avatar/dmKey.
+    send({ type: 'friend-accept', targetKey: key })
   })
   row.querySelector('.decline')?.addEventListener('click', () => {
     send({ type: 'decline-friend-request', fromKey: key })
-    state.friendRequests.delete(key)
+    state.friends.delete(key)
     renderFriendsHome()
   })
   return row
 }
 
-function buildOutgoingRow (req: { name: string; avatar?: string | null }): HTMLElement {
-  const name    = req.name || 'Unknown'
+function buildOutgoingRow (key: string, req: { name: string; avatar?: string | null }): HTMLElement {
+  const name    = req.name || key.slice(0, 8)
 
   const row = document.createElement('div')
   row.className = 'flex items-center gap-3 px-4 py-3 border-b border-quibble-divider'
@@ -179,11 +177,18 @@ function buildOutgoingRow (req: { name: string; avatar?: string | null }): HTMLE
       <p class="text-sm font-medium text-quibble-text-m truncate">${esc(name)}</p>
       <p class="text-xs text-quibble-text-s">Outgoing · waiting to accept</p>
     </div>
+    <div class="flex gap-2">
+      ${actionCircle('cancel-request', 'Cancel Request', SVG_X, 'text-quibble-red hover:text-quibble-text')}
+    </div>
   `
+  row.querySelector('.cancel-request')?.addEventListener('click', () => {
+    send({ type: 'cancel-friend-request', targetKey: key })
+    state.friends.delete(key)
+    renderFriendsHome()
+  })
   return row
 }
 
-// ─── Empty states ─────────────────────────────────────────────────────────────
 
 function renderEmpty (container: HTMLElement, heading: string, body: string) {
   container.innerHTML = `
@@ -219,8 +224,6 @@ function renderFirstTimeEmpty (container: HTMLElement) {
   container.querySelector('#friendsEmptyJoinRoom')?.addEventListener('click', () => dom.btnAddRoom?.click())
   container.querySelector('#friendsEmptyAddFriend')?.addEventListener('click', openAddFriendModal)
 }
-
-// ─── Sidebar DM list ──────────────────────────────────────────────────────────
 
 function renderDmList () {
   const container = dom.dmList
@@ -332,20 +335,17 @@ dom.btnSendFriendRequest?.addEventListener('click', async () => {
     appAlert("That's your own public key!", { title: 'Oops' })
     return
   }
-  if (state.friends.has(friendKey)) {
+  if (state.friends.get(friendKey)?.status === 'friend') {
     appAlert('You are already friends with this user.', { title: 'Already Friends' })
     openDmWithFriend(friendKey)
     closeAddFriendModal()
     return
   }
 
-  send({ type: 'friend-request', roomKey: state.activeRoom, targetKey: friendKey, targetName: '' })
-  state.friendRequests.set(friendKey, {
-    name: friendKey.slice(0, 8),
-    roomKey: state.activeRoom ?? '',
-    outgoing: true,
-    avatar: state.profile.avatar || null
-  })
+  // The server echoes friend-updated (pending-out, or straight to friend when
+  // they had already requested us); this set is just optimistic UI.
+  send({ type: 'friend-request', targetKey: friendKey })
+  state.friends.set(friendKey, { status: 'pending-out', name: friendKey.slice(0, 8), avatar: null })
   closeAddFriendModal()
   friendsActiveTab = 'pending'
   renderFriendsHome()

@@ -5,55 +5,57 @@
 
 import b4a from 'b4a'
 import type { Quibble } from '../../lib/quibble.js'
-import type { NotificationEntry } from '../context.js'
-import type { DmPeer } from '../room/store.js'
+import type { Profile } from '../context.js'
+import type { FriendsStore } from './store.js'
+import { establishFriendDm, type EstablishDmDeps } from './handler.js'
+import type { PersistedRoom, DmPeer } from '../room/store.js'
 
-/** Handles incoming P2P friend events - joins the DM room on accept, or broadcasts the request to the UI. */
-export async function handleFriendMessageEvent (
-  msg: Record<string, unknown>,
-  opts: {
-    quibble: Quibble
-    persistRoom: (roomKey: string, link: string, encryptionKey?: string | null, type?: 'room' | 'dm', dmPeer?: DmPeer) => void
-    saveFriend: (key: string, name: string, avatar?: string | null) => void
-    removeFriend: (key: string) => { name?: string; avatar?: string | null } | null
-    updateDmPeerProfile: (friendKey: string, peerName?: string | null, peerAvatar?: string | null) => void
-    broadcast: (msg: Record<string, unknown>) => void
-    pushNotification: (type: NotificationEntry['type'], payload: Record<string, unknown>) => NotificationEntry
-    loadNotifications: () => NotificationEntry[]
-  }
-) {
-  const { quibble, persistRoom, saveFriend, removeFriend, updateDmPeerProfile, broadcast, pushNotification, loadNotifications } = opts
+export type FriendEventOpts = {
+  quibble: Quibble
+  identity: Identity
+  friends: FriendsStore
+  getDmRoomForFriend: (friendKey: string) => PersistedRoom | null
+  persistRoom: (roomKey: string, link: string, encryptionKey?: string | null, type?: 'room' | 'dm', dmPeer?: DmPeer) => void
+  updateDmPeerProfile: (friendKey: string, peerName?: string | null, peerAvatar?: string | null) => void
+  loadProfile: () => Profile
+  broadcast: (msg: Record<string, unknown>) => void
+}
 
-  if (msg.type === 'friend-decline') {
-    broadcast({ type: 'friend-request-declined', fromKey: msg.fromKey })
-    return
-  }
+export async function handleFriendMessageEvent (msg: Record<string, unknown>, opts: FriendEventOpts) {
+  const { quibble, identity, friends, getDmRoomForFriend, persistRoom, updateDmPeerProfile, loadProfile, broadcast } = opts
 
-  if (msg.type === 'friend-removed') {
-    const key = String(msg.fromKey || '')
-    if (!key) return
-    const removed = removeFriend(key)
-    // Snapshot the last-known name/avatar onto the room so the kept DM still
-    // renders after the friend entry is gone (see resolveDmPeer precedence).
-    if (removed) updateDmPeerProfile(key, removed.name ?? null, removed.avatar ?? null)
-    broadcast({ type: 'friend-removed', key })
-    return
-  }
+  const key = String(msg.fromKey || '')
+  if (!key) return
 
-  if (msg.type === 'friend-profile-update') {
-    const key = String(msg.fromKey || '')
-    if (!key) return
+  if (msg.type === 'friend-request') {
     const name = String(msg.fromName || '')
+    const dmKey = msg.dmKey ? String(msg.dmKey) : null
     const avatar = msg.fromAvatar ? String(msg.fromAvatar) : null
-    saveFriend(key, name, avatar)
-    broadcast({ type: 'friend-profile-updated', key, name: name || key.slice(0, 8), avatar })
+
+    const result = friends.requestReceived(key, name, dmKey, avatar)
+    if (result === 'friend') return // already friends; nothing to do
+
+    if (result === 'crossed') {
+      const ownKey = b4a.toString(identity.publicKey, 'hex')
+      if (ownKey >= key) return
+      const entry = friends.get(key)
+      if (!entry || entry.status !== 'pending-out') return
+      if (!friends.accepted(key, name, avatar)) return
+      const profile = loadProfile()
+      const deps: EstablishDmDeps = { quibble, identity, getDmRoomForFriend, persistRoom }
+      const dm = await establishFriendDm(deps, friends.get(key)!, identity.name, profile.avatar ?? null)
+      broadcast({ type: 'friend-updated', friend: friends.get(key), ...dm })
+      return
+    }
+
+    broadcast({ type: 'friend-updated', friend: friends.get(key) })
     return
   }
 
   if (msg.type === 'friend-accept') {
-    const key = String(msg.fromKey)
     const name = String(msg.fromName || '')
     const avatar = msg.fromAvatar ? String(msg.fromAvatar) : null
+    if (!friends.accepted(key, name, avatar)) return
     const dmRoomLink = msg.dmRoomLink ? String(msg.dmRoomLink) : null
     const dmEncryptionKey = msg._derivedEncKey ? String(msg._derivedEncKey) : null
 
@@ -74,31 +76,36 @@ export async function handleFriendMessageEvent (
       }
     }
 
-    saveFriend(key, name, avatar)
-    // Acknowledge the accept so the accepter can drop it from their pending
-    // queue (otherwise their buffered accept lingers, re-sent on every connect).
+    // Acknowledge so the accepter can drop the buffered accept from their outbox.
     quibble.sendFriendAck(key)
-    broadcast({ type: 'friend-saved', key, name: name || key.slice(0, 8), avatar, dmRoomKey: dmRoomKey ?? null, dmRoomLink: dmRoomLink ?? null })
-  } else {
-    const alreadyQueued = loadNotifications().some(
-      n => n.type === 'friend-request' && n.payload.fromKey === msg.fromKey
-    )
-    if (!alreadyQueued) {
-      pushNotification('friend-request', {
-        fromKey: msg.fromKey,
-        fromName: msg.fromName,
-        dmKey: msg.dmKey,
-        fromAvatar: msg.fromAvatar,
-        timestamp: msg.timestamp
-      })
-    }
-    broadcast({
-      type: 'friend-request-received',
-      fromKey: msg.fromKey,
-      fromName: msg.fromName,
-      dmKey: msg.dmKey,
-      fromAvatar: msg.fromAvatar,
-      timestamp: msg.timestamp
-    })
+    broadcast({ type: 'friend-updated', friend: friends.get(key), dmRoomKey: dmRoomKey ?? null, dmRoomLink: dmRoomLink ?? null })
+    return
+  }
+
+  if (msg.type === 'friend-decline') {
+    if (!friends.declined(key)) return
+    broadcast({ type: 'friend-removed', key })
+    return
+  }
+
+  if (msg.type === 'friend-cancel') {
+    if (!friends.cancelledByPeer(key)) return
+    broadcast({ type: 'friend-removed', key })
+    return
+  }
+
+  if (msg.type === 'friend-removed') {
+    const removed = friends.removed(key)
+    if (!removed) return
+    updateDmPeerProfile(key, removed.name ?? null, removed.avatar ?? null)
+    broadcast({ type: 'friend-removed', key })
+    return
+  }
+
+  if (msg.type === 'friend-profile-update') {
+    const name = String(msg.fromName || '')
+    const avatar = msg.fromAvatar ? String(msg.fromAvatar) : null
+    if (!friends.profileSeen(key, name, avatar)) return
+    broadcast({ type: 'friend-profile-updated', key, name: name || key.slice(0, 8), avatar })
   }
 }

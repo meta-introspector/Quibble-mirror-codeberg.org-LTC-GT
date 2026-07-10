@@ -316,8 +316,9 @@ interface ClientState {
   activeThreadRootId: string | null
   pinnedByRoomChannel: Map<string, Map<string, string>>
   messageReactionsByRoom: Map<string, Map<string, Map<string, Set<string>>>>
-  friends: Map<string, {name: string; avatar?: string | null }>
-  friendRequests: Map<string, {name: string; roomKey: string; outgoing?: boolean; avatar?: string | null; dmKey?: string }>
+  // All lifecycle records, not just confirmed friends — a "friend" in UI
+  // terms is an entry with status 'friend'; pending requests live here too.
+  friends: Map<string, { status: 'pending-out' | 'pending-in' | 'friend' | 'blocked'; name: string; avatar?: string | null }>
   mutedRooms: Set<string>
   mutedUsers: Set<string>
   linkPreviewCache: Map<string, Record<string, unknown>>

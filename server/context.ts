@@ -12,7 +12,7 @@
 import type { WebSocket } from 'ws'
 import type { Room } from '../lib/room.js'
 import type { Quibble } from '../lib/quibble.js'
-import type { FriendEntry } from './friends/store.js'
+import type { FriendsStore } from './friends/store.js'
 import type { DmPeer, PersistedRoom } from './room/store.js'
 
 /** A queued notification, persisted until the browser drains it. */
@@ -48,11 +48,8 @@ export interface SessionContext {
   profile: Profile
   senderHex: string
   saveProfile: (data: Partial<Profile> | null) => Profile
-  loadFriends: () => FriendEntry[]
-  saveFriend: (key: string, name: string, avatar?: string | null) => void
-  removeFriend: (key: string) => FriendEntry | null
-  getFriend: (key: string) => FriendEntry | null
-  hasFriend: (key: string) => boolean
+  /** The friends lifecycle store — all relationship changes go through its transitions. */
+  friends: FriendsStore
   persistRoom: (roomKey: string, link: string, encryptionKey?: string | null, type?: 'room' | 'dm', dmPeer?: DmPeer) => void
   unpersistRoom: (roomKey: string, link?: string | null) => void
   getDmRoomForFriend: (friendKey: string) => PersistedRoom | null

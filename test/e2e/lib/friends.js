@@ -16,12 +16,14 @@ export async function setupFriends (cdpA, cdpB, { aliceKey, bobKey }) {
 
   await evaluate(cdpB, `send({ type: 'friend-accept', targetKey: '${aliceKey}', targetName: 'Alice' })`)
 
+  // The DM room link lives on the room record now (friendKey), not the friend
+  // entry, so derive it via getDmRoomKeyForFriend rather than reading dmRoomKey.
   const dmRoomKey = await pollUntil(
-    () => evaluate(cdpA, `state.friends.get('${bobKey}')?.dmRoomKey`),
+    () => evaluate(cdpA, `getDmRoomKeyForFriend('${bobKey}')`),
     { timeoutMs: 25000, label: 'dmRoomKey on Alice' }
   )
   await pollUntil(
-    () => evaluate(cdpB, `state.friends.get('${aliceKey}')?.dmRoomKey`),
+    () => evaluate(cdpB, `getDmRoomKeyForFriend('${aliceKey}')`),
     { timeoutMs: 25000, label: 'dmRoomKey on Bob' }
   )
   info(`DM room: ${dmRoomKey?.slice(0, 16)}…`)

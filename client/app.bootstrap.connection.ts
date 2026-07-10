@@ -463,16 +463,6 @@ function handleServerMessage (msg: ServerEnvelope) {
       const nextName = String(msg.name || existing.name || key)
       const nextAvatar = msg.avatar === undefined ? (existing.avatar ?? null) : (msg.avatar ? String(msg.avatar) : null)
       state.friends.set(key, { ...existing, name: nextName, avatar: nextAvatar })
-
-      // Keep the DM room's cached peer name/avatar in sync (the room record
-      // owns the peer link and must render correctly after an unfriend).
-      for (const room of state.rooms.values()) {
-        if (room.type === 'dm' && room.friendKey === key) {
-          room.peerName = nextName
-          room.peerAvatar = nextAvatar
-        }
-      }
-
       const pending = state.friendRequests.get(key)
       if (pending) {
         state.friendRequests.set(key, { ...pending, name: nextName, avatar: nextAvatar })
@@ -525,8 +515,17 @@ function handleServerMessage (msg: ServerEnvelope) {
 
     case 'friend-removed': {
       if (!msg.key) break
-      // The DM room and its history are kept 
-      state.friends.delete(String(msg.key))
+      const removedKey = String(msg.key)
+      const removedFriend = state.friends.get(removedKey)
+      if (removedFriend) {
+        for (const room of state.rooms.values()) {
+          if (room.type === 'dm' && room.friendKey === removedKey) {
+            room.peerName = removedFriend.name ?? room.peerName ?? null
+            room.peerAvatar = removedFriend.avatar ?? room.peerAvatar ?? null
+          }
+        }
+      }
+      state.friends.delete(removedKey)
       renderFriendsHome()
       renderDmList()
       if (isActiveDmRoom()) updateComposerAccess()

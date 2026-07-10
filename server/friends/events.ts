@@ -15,7 +15,7 @@ export async function handleFriendMessageEvent (
     quibble: Quibble
     persistRoom: (roomKey: string, link: string, encryptionKey?: string | null, type?: 'room' | 'dm', dmPeer?: DmPeer) => void
     saveFriend: (key: string, name: string, avatar?: string | null) => void
-    removeFriend: (key: string) => unknown
+    removeFriend: (key: string) => { name?: string; avatar?: string | null } | null
     updateDmPeerProfile: (friendKey: string, peerName?: string | null, peerAvatar?: string | null) => void
     broadcast: (msg: Record<string, unknown>) => void
     pushNotification: (type: NotificationEntry['type'], payload: Record<string, unknown>) => NotificationEntry
@@ -30,11 +30,12 @@ export async function handleFriendMessageEvent (
   }
 
   if (msg.type === 'friend-removed') {
-    // The peer unfriended us. Drop the friendship on our side too; the shared
-    // DM room and its history stay (the room record owns the peer link).
     const key = String(msg.fromKey || '')
     if (!key) return
-    removeFriend(key)
+    const removed = removeFriend(key)
+    // Snapshot the last-known name/avatar onto the room so the kept DM still
+    // renders after the friend entry is gone (see resolveDmPeer precedence).
+    if (removed) updateDmPeerProfile(key, removed.name ?? null, removed.avatar ?? null)
     broadcast({ type: 'friend-removed', key })
     return
   }
@@ -45,9 +46,6 @@ export async function handleFriendMessageEvent (
     const name = String(msg.fromName || '')
     const avatar = msg.fromAvatar ? String(msg.fromAvatar) : null
     saveFriend(key, name, avatar)
-    // Keep the DM room's cached peer name/avatar in sync so the conversation
-    // still renders correctly after a future unfriend.
-    updateDmPeerProfile(key, name || null, avatar)
     broadcast({ type: 'friend-profile-updated', key, name: name || key.slice(0, 8), avatar })
     return
   }

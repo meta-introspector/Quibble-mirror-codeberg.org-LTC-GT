@@ -14,17 +14,13 @@ import type { PipelineContext } from '../context.js'
  * for the room stay restricted to that peer.
  */
 export async function handleRemoveFriend (ctx: PipelineContext) {
-  const { ws, quibble, removeFriend, msg } = ctx
+  const { ws, quibble, removeFriend, updateDmPeerProfile, msg } = ctx
   const targetKey = String(msg.targetKey || '').trim()
   if (!targetKey) return
-
   const removed = removeFriend(targetKey)
   if (!removed) return
-
-  // Sync the removal to the peer so their client drops the friendship too
-  // (the shared DM room stays on both sides; only the relationship syncs).
+  updateDmPeerProfile(targetKey, removed.name ?? null, removed.avatar ?? null)
   quibble.sendFriendRemoved(targetKey)
-
   ws.send(JSON.stringify({ type: 'friend-removed', key: targetKey }))
 }
 

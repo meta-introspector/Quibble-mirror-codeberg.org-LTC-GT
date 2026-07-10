@@ -238,16 +238,16 @@ function renderDmList () {
   }
 
   for (const [roomKey, dmRoom] of dmRooms) {
-    const friendKey   = dmRoom.friendKey || undefined
-    const friend      = friendKey ? state.friends.get(friendKey) : undefined
-    const name        = friend?.name || dmRoom.peerName || roomKey.slice(0, 8)
+    const peer        = resolveDmPeer(dmRoom)
+    const name        = peer?.name || roomKey.slice(0, 8)
+    const avatar      = peer?.avatar ?? null
     const isActive    = state.activeRoom === roomKey
-    const bg          = friendKey ? avatarBg(friendKey) : 'bg-quibble-active'
+    const bg          = peer ? avatarBg(peer.key) : 'bg-quibble-active'
 
     const btn = document.createElement('button')
     btn.className = `w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition-colors ${isActive ? 'bg-quibble-active text-quibble-text' : 'text-quibble-text-m hover:bg-quibble-hover hover:text-quibble-text'}`
     btn.innerHTML = `
-      ${(friend?.avatar || dmRoom.peerAvatar) ? `<img src="${esc(friend?.avatar || dmRoom.peerAvatar)}" class="w-7 h-7 rounded-full object-cover select-none shrink-0" alt="${esc(name)}">` : `<div class="w-7 h-7 rounded-full ${bg} flex items-center justify-center text-xs font-semibold text-white select-none shrink-0">${esc(name.charAt(0).toUpperCase())}</div>`}
+      ${avatar ? `<img src="${esc(avatar)}" class="w-7 h-7 rounded-full object-cover select-none shrink-0" alt="${esc(name)}">` : `<div class="w-7 h-7 rounded-full ${bg} flex items-center justify-center text-xs font-semibold text-white select-none shrink-0">${esc(name.charAt(0).toUpperCase())}</div>`}
       <span class="flex-1 text-sm truncate">${esc(name)}</span>
     `
     btn.addEventListener('click', () => selectRoom(roomKey))

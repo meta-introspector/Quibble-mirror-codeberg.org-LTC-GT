@@ -8,10 +8,10 @@
     "quibble": "./dist/bin/quibble.js"
   },
   "scripts": {
-    "test": "pnpm run build:ts && node --test dist/test/lib/messages.test.js dist/test/lib/friend-protocol.test.js dist/test/lib/identity.test.js dist/test/lib/rtc-config.test.js dist/test/client/peerjs-adapter.test.js dist/test/client/codec-preferences.test.js dist/test/server/typecheck.test.js dist/test/server/call-signal.test.js",
+    "test": "pnpm run build:ts && node --test dist/test/lib/messages.test.js dist/test/lib/friend-protocol.test.js dist/test/lib/identity.test.js dist/test/lib/rtc-config.test.js dist/test/client/peerjs-adapter.test.js dist/test/client/codec-preferences.test.js dist/test/server/typecheck.test.js dist/test/server/call-signal.test.js dist/test/server/friends-store.test.js dist/test/server/room-store.test.js",
     "test:lib": "pnpm run build:ts && node --test dist/test/lib/messages.test.js dist/test/lib/friend-protocol.test.js dist/test/lib/identity.test.js dist/test/lib/rtc-config.test.js",
     "test:client": "pnpm run build:ts && node --test dist/test/client/peerjs-adapter.test.js dist/test/client/codec-preferences.test.js",
-    "test:server": "pnpm run build:ts && node --test dist/test/server/typecheck.test.js dist/test/server/call-signal.test.js",
+    "test:server": "pnpm run build:ts && node --test dist/test/server/typecheck.test.js dist/test/server/call-signal.test.js dist/test/server/friends-store.test.js dist/test/server/room-store.test.js",
     "test:hyperdrive": "pnpm run build:ts && node --test dist/test/hyperdrive/build.test.js",
     "test:desktop": "bash test/desktop/build.sh",
     "test:dm-call": "node test/e2e/test-dm-call.js",

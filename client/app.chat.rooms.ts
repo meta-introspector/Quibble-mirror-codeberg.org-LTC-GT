@@ -222,21 +222,49 @@ function getDmRoomKeyForFriend (friendKey: string): string | null {
 }
 
 /**
- * Return the peer of the current DM room, or null if not a DM.
- * Read from the room record (which owns the peer link and survives
- * unfriending); `removed` is derived from the friends map, not stored.
+ * Single source of truth for "who is this DM room with?". Every surface that
+ * shows a DM peer's name/avatar must go through this so the precedence can't
+ * diverge between the header, the DM list, friend rows, etc.
+ *
+ * Precedence for name/avatar:
+ *   1. live friend entry           — current while you're friends
+ *   2. latest message they sent    — immutable, self-correcting from history
+ *   3. room record snapshot        — frozen at removal, survives unfriending
+ *   4. friend-key prefix           — last-ditch fallback
+ *
+ * `removed` is derived (friend entry absent), never stored.
  */
-function getActiveDmRoomFriend (): { key: string; name: string; avatar?: string | null; removed?: boolean } | null {
-  if (!state.activeRoom) return null
-  const room = state.rooms.get(state.activeRoom)
+function resolveDmPeer (room: ClientRoomMeta | undefined): { key: string; name: string; avatar: string | null; removed: boolean } | null {
   if (room?.type !== 'dm' || !room.friendKey) return null
-  const friend = state.friends.get(room.friendKey)
+  const friendKey = room.friendKey
+  const friend = state.friends.get(friendKey)
+
+  let lastMsgName: string | null = null
+  let lastMsgAvatar: string | null = null
+  const dmRoomKey = getDmRoomKeyForFriend(friendKey)
+  if (dmRoomKey) {
+    const msgs = state.messagesByRoom.get(dmRoomKey) || []
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i]?.sender === friendKey && msgs[i]?.senderName) {
+        lastMsgName = msgs[i].senderName || null
+        lastMsgAvatar = msgs[i].senderAvatar ?? null
+        break
+      }
+    }
+  }
+
   return {
-    key: room.friendKey,
-    name: friend?.name || room.peerName || room.friendKey.slice(0, 8),
-    avatar: friend?.avatar ?? room.peerAvatar ?? null,
+    key: friendKey,
+    name: friend?.name || lastMsgName || room.peerName || friendKey.slice(0, 8),
+    avatar: friend?.avatar ?? lastMsgAvatar ?? room.peerAvatar ?? null,
     removed: !friend
   }
+}
+
+/** Return the peer of the currently active DM room, or null if not a DM. */
+function getActiveDmRoomFriend (): { key: string; name: string; avatar?: string | null; removed?: boolean } | null {
+  if (!state.activeRoom) return null
+  return resolveDmPeer(state.rooms.get(state.activeRoom))
 }
 
 /** Rebuild the server icon sidebar from `state.rooms`. DM rooms are excluded. */

@@ -24,7 +24,6 @@ import { loadIdentity } from '../lib/identity.js'
 import { createProfileStore } from './profile/store.js'
 import { normalizePresenceStatus } from './profile/utils.js'
 import { createFriendsStore } from './friends/store.js'
-import { getFriend, hasFriend } from './friends/utils.js'
 import { createRoomStore } from './room/store.js'
 import { initQuibble } from './quibble-init.js'
 import { createCallTracker } from './calls/tracker.js'
@@ -134,12 +133,13 @@ const { quibble, storageDir } = await initQuibble(identity)
 // Profile persistence
 const { profilePath, loadProfile, saveProfile } = createProfileStore(identity)
 
-// Friends persistence
-const { loadFriends, saveFriend, removeFriend, loadPendingFriendMessages, savePendingFriendMessages } = createFriendsStore(identity)
+// Friends lifecycle store (state machine) + transport persistence
+const friends = createFriendsStore(identity)
+const { loadPendingFriendMessages, savePendingFriendMessages, loadFriendMessageTimestamps, saveFriendMessageTimestamps } = friends
 
 // Room persistence
 const roomsPath = join(identity.dir!, 'rooms.json')
-const { persistRoom, unpersistRoom, restorePersistedRooms, getRoomType } = createRoomStore(roomsPath, quibble)
+const { persistRoom, unpersistRoom, restorePersistedRooms, getRoomType, loadPersistedRooms, getDmRoomForFriend, updateDmPeerProfile } = createRoomStore(roomsPath, quibble)
 
 // Active calls
 const { setActiveCall, getActiveCall, clearActiveCallByRoomCallId, clearActiveCallsForRoom } = createCallTracker()
@@ -155,12 +155,17 @@ const { startWatching, stopWatching, cleanupConnection } = createRoomWatcher()
 
 await restorePersistedRooms()
 
-for (const { key, dmRoomKey } of loadFriends()) {
-  if (dmRoomKey) quibble.registerDmRoom(dmRoomKey, key)
+// DM rooms own their peer link (the room outlives the friendship), so the
+// writer-grant restriction is registered from the room store, not the friends list.
+for (const entry of loadPersistedRooms()) {
+  if (entry.type === 'dm' && entry.friendKey) quibble.registerDmRoom(entry.roomKey, entry.friendKey)
 }
 
 quibble.restorePendingFriendMessages(loadPendingFriendMessages());
 quibble.on('friend-pending-changed', (data: Map<string, Buffer[]>) => savePendingFriendMessages(data))
+
+quibble.restoreFriendMessageTimestamps(loadFriendMessageTimestamps())
+quibble.on('friend-timestamps-changed', (data: Map<string, number>) => saveFriendMessageTimestamps(data))
 
 
 _resolveP2PReady!()
@@ -194,15 +199,20 @@ wss.on('connection', async (ws) => {
     setupDone: profile.setupDone
   }))
 
-  ws.send(JSON.stringify({ type: 'friends-list', friends: loadFriends() }))
+  ws.send(JSON.stringify({ type: 'friends-list', friends: friends.list() }))
 
+  const persistedRooms = loadPersistedRooms()
   for (const [keyHex, room] of quibble.rooms) {
+    const persisted = persistedRooms.find((e) => e.roomKey === keyHex)
     ws.send(JSON.stringify({
       type: 'room-info',
       roomKey: keyHex,
       link: room.inviteLink,
       writable: room.writable,
-      roomType: getRoomType(keyHex)
+      roomType: getRoomType(keyHex),
+      friendKey: persisted?.friendKey ?? null,
+      peerName: persisted?.peerName ?? null,
+      peerAvatar: persisted?.peerAvatar ?? null
     }))
   }
 
@@ -231,13 +241,11 @@ wss.on('connection', async (ws) => {
       ctx.profile = updated
       return updated
     },
-    loadFriends,
-    saveFriend,
-    removeFriend,
-    getFriend: (key) => getFriend(loadFriends(), key),
-    hasFriend: (key) => hasFriend(loadFriends(), key),
+    friends,
     persistRoom,
     unpersistRoom,
+    getDmRoomForFriend,
+    updateDmPeerProfile,
     startWatching: (room, keyHex) => startWatching(room, keyHex, ws, {
       getSenderHex: () => pubKeyHex,
       getMentionName: () => ctx.profile.username || ctx.profile.fullName || identity.name,
@@ -335,7 +343,7 @@ quibble.swarm.on('connection', (socket: { on: (event: string, cb: () => void) =>
 
 // Friend message events
 quibble.on('friend-message', (msg: Record<string, unknown>) => {
-  handleFriendMessageEvent(msg, { quibble, persistRoom, saveFriend, broadcast, pushNotification, loadNotifications })
+  handleFriendMessageEvent(msg, { quibble, identity, friends, getDmRoomForFriend, persistRoom, updateDmPeerProfile, loadProfile, broadcast })
 })
 
 // WebRTC signaling — delivered directly over Protomux, never stored in Autobase

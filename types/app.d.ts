@@ -229,6 +229,10 @@ interface ClientRoomMeta {
   iconImage?: string | null
   imageData?: string | null
   mimeType?: string | null
+  // DM rooms own their peer link: the room outlives the friendship.
+  friendKey?: string | null
+  peerName?: string | null
+  peerAvatar?: string | null
   [key: string]: string | boolean | null | undefined
 }
 
@@ -312,8 +316,9 @@ interface ClientState {
   activeThreadRootId: string | null
   pinnedByRoomChannel: Map<string, Map<string, string>>
   messageReactionsByRoom: Map<string, Map<string, Map<string, Set<string>>>>
-  friends: Map<string, {name: string; dmRoomKey?: string; avatar?: string | null }>
-  friendRequests: Map<string, {name: string; roomKey: string; outgoing?: boolean; avatar?: string | null; dmKey?: string }>
+  // All lifecycle records, not just confirmed friends — a "friend" in UI
+  // terms is an entry with status 'friend'; pending requests live here too.
+  friends: Map<string, { status: 'pending-out' | 'pending-in' | 'friend' | 'blocked'; name: string; avatar?: string | null }>
   mutedRooms: Set<string>
   mutedUsers: Set<string>
   linkPreviewCache: Map<string, Record<string, unknown>>

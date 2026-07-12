@@ -342,10 +342,10 @@ dom.btnSendFriendRequest?.addEventListener('click', async () => {
     return
   }
 
-  // The server echoes friend-updated (pending-out, or straight to friend when
-  // they had already requested us); this set is just optimistic UI.
   send({ type: 'friend-request', targetKey: friendKey })
-  state.friends.set(friendKey, { status: 'pending-out', name: friendKey.slice(0, 8), avatar: null })
+  if (!state.friends.has(friendKey)) {
+    state.friends.set(friendKey, { status: 'pending-out', name: friendKey.slice(0, 8), avatar: null })
+  }
   closeAddFriendModal()
   friendsActiveTab = 'pending'
   renderFriendsHome()

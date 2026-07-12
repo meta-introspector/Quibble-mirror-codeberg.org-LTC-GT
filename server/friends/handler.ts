@@ -86,7 +86,9 @@ export async function handleFriendRequest (ctx: PipelineContext) {
     return
   }
 
-  if (!friends.requestSent(targetKey)) return
+  // Seed the record with the name we know them by (e.g. from the member
+  // list), so the Sent tab shows it instead of a key prefix.
+  if (!friends.requestSent(targetKey, String(msg.targetName || '').trim())) return
   quibble.sendFriendRequest(targetKey, identity.name, profile.avatar ?? null)
   ws.send(friendUpdatedMsg(friends.get(targetKey)!))
 }

@@ -61,10 +61,10 @@ export function createFriendsStore (identity: Identity) {
   // ─── Transitions ────────────────────────────────────────────────────────
 
   /** none → pending-out. Refused if any record exists for the key. */
-  function requestSent (key: string): boolean {
+  function requestSent (key: string, name?: string): boolean {
     const entries = loadAll()
     if (entries.some(e => e.key === key)) return false
-    entries.push({ key, status: 'pending-out', name: key.slice(0, 8), updatedAt: Date.now() })
+    entries.push({ key, status: 'pending-out', name: name || key.slice(0, 8), updatedAt: Date.now() })
     saveAll(entries)
     return true
   }

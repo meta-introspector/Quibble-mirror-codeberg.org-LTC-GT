@@ -183,6 +183,9 @@ export async function handleAddChannel (ctx: PipelineContext) {
   await room.append(systemMsg('channel-add', { kind, id, name: cleanName, modOnly }, identity))
 }
 
+const PREVIEW_MAX_CHARS = 128 * 1024
+const PREVIEW_DATA_URL_RE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/
+
 /** Decodes a base64 file payload, stores it in a Hypercore, and appends a file message to the room. */
 export async function handleUploadFile (ctx: PipelineContext) {
   const { ws, quibble, identity, msg } = ctx
@@ -205,6 +208,16 @@ export async function handleUploadFile (ctx: PipelineContext) {
     return
   }
 
+  let preview: string | null = null
+  if (msg.preview != null) {
+    const candidate = String(msg.preview)
+    if (candidate.length > PREVIEW_MAX_CHARS) {
+      ws.send(JSON.stringify({ type: 'error', message: 'Image preview is too large.' }))
+      return
+    }
+    if (PREVIEW_DATA_URL_RE.test(candidate)) preview = candidate
+  }
+
   const safeName = String(msg.fileName).replace(/[^a-zA-Z0-9._-]/g, '_')
   // sendFile expects a path on disk; write to a temp file then clean up in finally.
   const tempPath = join(os.tmpdir(), `quibble-upload-${Date.now()}-${Math.random().toString(16).slice(2)}-${safeName}`)
@@ -214,7 +227,8 @@ export async function handleUploadFile (ctx: PipelineContext) {
   try {
     await sendFile(tempPath, quibble.store, room, identity, {
       channelId,
-      threadRootId: msg.threadRootId ? String(msg.threadRootId) : undefined
+      threadRootId: msg.threadRootId ? String(msg.threadRootId) : undefined,
+      preview
     })
   } finally {
     try { unlinkSync(tempPath) } catch {}

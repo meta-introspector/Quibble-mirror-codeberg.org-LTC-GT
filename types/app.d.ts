@@ -44,6 +44,7 @@ interface FileMessage extends BaseMessage {
   size: number
   mimeType: string
   coreKey: string
+  preview?: string | null
   channelId: string | null
   threadRootId?: string
   dmKey?: string
@@ -91,6 +92,7 @@ interface QuibbleOpts {
 interface SendFileOpts {
   channelId?: string
   threadRootId?: string
+  preview?: string | null
 }
 
 // ─── ICE / RTC ───
@@ -263,6 +265,7 @@ interface ClientMessage {
   size?: number
   mimeType?: string
   coreKey?: string
+  preview?: string | null
   channelId?: string | null
   threadRootId?: string
   dmKey?: string

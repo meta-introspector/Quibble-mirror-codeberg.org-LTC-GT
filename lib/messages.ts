@@ -73,6 +73,7 @@ export function fileMsg (filename: string, size: number, mimeType: string, coreK
     size,
     mimeType: mimeType || 'application/octet-stream',
     coreKey: b4a.toString(coreKey, 'hex'), // Hypercore key holding the file blocks
+    preview: null, // optional small image data URL; set by sendFile when the upload is an image
     channelId,
     sender: b4a.toString(identity.publicKey, 'hex'),
     senderName: identity.name,

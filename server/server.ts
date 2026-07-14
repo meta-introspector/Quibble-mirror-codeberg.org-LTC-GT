@@ -30,7 +30,7 @@ import { createCallTracker } from './calls/tracker.js'
 import { createRoomWatcher } from './room/watcher.js'
 import { findOpenPort } from './net.js'
 import { parseIceServersFromEnv, getDefaultIceServers, getLanUrls } from './rtc.js'
-import { createHttpHandler } from './http-handler.js'
+import { createHttpHandler, type FileStore } from './http-handler.js'
 import { dispatchMessage } from './ws-dispatch.js'
 import { createBroadcaster } from './broadcast.js'
 import { handleFriendMessageEvent } from './friends/events.js'
@@ -95,10 +95,15 @@ function scheduleIdentityReload () {
   scheduleAppShutdown({ wipeLocal: false })
 }
 
+// The HTTP server starts before the P2P node; the /media/ route reads the
+// store through this ref, which is assigned once initQuibble resolves.
+let mediaStore: FileStore | null = null
+
 const httpServer = createServer(createHttpHandler({
   publicCompiled: PUBLIC_COMPILED,
   publicStatic: PUBLIC_STATIC,
-  onReset: scheduleLocalReset
+  onReset: scheduleLocalReset,
+  getStore: () => mediaStore
 }))
 
 // Early HTTP + WebSocket listen
@@ -128,6 +133,7 @@ const p2pReady: Promise<void> = new Promise(resolve => { _resolveP2PReady = reso
 // P2P Node
 const identity = await loadIdentity({ dir: IDENTITY_DIR })
 const { quibble, storageDir } = await initQuibble(identity)
+mediaStore = quibble.store as unknown as FileStore
 
 
 // Profile persistence

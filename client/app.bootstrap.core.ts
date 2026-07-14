@@ -33,14 +33,14 @@ const state: ClientState = {
   channelsByRoom: new Map(),
   activeTextChannelByRoom: new Map(),
   activeVoiceChannelByRoom: new Map(),
+  activeViewByRoom: new Map(),
   channelSearchQuery: '',
   activeSearchChannelId: null,
   searchResultsActive: false,
   activeThreadRootId: null,
   pinnedByRoomChannel: new Map(),
   messageReactionsByRoom: new Map(),
-  friends: new Map(), // pubKey -> { name }
-  friendRequests: new Map(), // pubKey -> { name, roomKey }
+  friends: new Map(), // pubKey -> { status, name, avatar } — all lifecycle records
   mutedRooms: new Set<string>(),
   mutedUsers: new Set<string>(),
   linkPreviewCache: new Map(),

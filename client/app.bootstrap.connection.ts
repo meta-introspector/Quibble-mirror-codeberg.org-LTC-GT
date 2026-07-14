@@ -260,11 +260,15 @@ interface ServerEnvelope {
   dmKey?: string
   fromAvatar?: string | null
   timestamp?: number
-  friends?: { key: string; name: string; dmRoomKey?: string; avatar?: string | null }[]
+  friends?: { key: string; status: 'pending-out' | 'pending-in' | 'friend' | 'blocked'; name: string; avatar?: string | null }[]
+  friend?: { key: string; status: 'pending-out' | 'pending-in' | 'friend' | 'blocked'; name: string; avatar?: string | null }
   key?: string
   dmRoomKey?: string | null
   dmRoomLink?: string | null
   roomType?: string
+  friendKey?: string | null
+  peerName?: string | null
+  peerAvatar?: string | null
   notifications?: { id: string; type: string; payload: Record<string, unknown>; timestamp: number; read: boolean }[]
   preferences?: { mutedRooms: string[], mutedUsers: string[] }
 }
@@ -401,11 +405,12 @@ function handleServerMessage (msg: ServerEnvelope) {
 
     case 'friends-list':
       if (!Array.isArray(msg.friends)) break
+      state.friends.clear()
       for (const f of msg.friends) {
-        if (f?.key && f?.name) {
+        if (f?.key && f?.status) {
           state.friends.set(String(f.key), {
-            name: String(f.name),
-            ...(f.dmRoomKey ? { dmRoomKey: String(f.dmRoomKey) } : {}),
+            status: f.status,
+            name: String(f.name || f.key.slice(0, 8)),
             ...(f.avatar !== undefined ? { avatar: f.avatar ? String(f.avatar) : null } : {})
           })
         }
@@ -413,46 +418,35 @@ function handleServerMessage (msg: ServerEnvelope) {
       renderFriendsHome()
       break
 
-    case 'friend-saved': {
-      if (!msg.key) break
-      const savedKey = String(msg.key)
-      const savedName = String(msg.name || msg.key)
-      const savedAvatar = msg.avatar === undefined ? undefined : (msg.avatar ? String(msg.avatar) : null)
-      const savedDmRoomKey = msg.dmRoomKey ? String(msg.dmRoomKey) : undefined
-      const savedDmRoomLink = msg.dmRoomLink ? String(msg.dmRoomLink) : undefined
-      const existingFriend = state.friends.get(savedKey)
+    // A lifecycle change: new pending record (either direction) or a pending
+    // record becoming a friendship (dmRoomKey/dmRoomLink present).
+    case 'friend-updated': {
+      const friend = msg.friend
+      if (!friend?.key || !friend?.status) break
+      const key = String(friend.key)
+      const becameFriend = friend.status === 'friend' && state.friends.get(key)?.status !== 'friend'
 
       // Update friends state BEFORE addRoom so renderServerList filters out the DM room immediately
-      state.friends.set(savedKey, {
-        name: savedName,
-        ...(savedDmRoomKey ? { dmRoomKey: savedDmRoomKey } : {}),
-        ...(savedAvatar !== undefined ? { avatar: savedAvatar } : (existingFriend?.avatar !== undefined ? { avatar: existingFriend.avatar } : {}))
+      state.friends.set(key, {
+        status: friend.status,
+        name: String(friend.name || key.slice(0, 8)),
+        avatar: friend.avatar ? String(friend.avatar) : null
       })
-      state.friendRequests.delete(savedKey)
 
-      if (savedDmRoomKey && savedDmRoomLink) {
-        addRoom(savedDmRoomKey, savedDmRoomLink, { writable: true, type: 'dm' })
-        send({ type: 'watch-room', roomKey: savedDmRoomKey })
-        requestRoomHistory(savedDmRoomKey, { count: 100 })
+      const dmRoomKey = msg.dmRoomKey ? String(msg.dmRoomKey) : undefined
+      const dmRoomLink = msg.dmRoomLink ? String(msg.dmRoomLink) : undefined
+      if (dmRoomKey && dmRoomLink) {
+        addRoom(dmRoomKey, dmRoomLink, { writable: true, type: 'dm', friendKey: key, peerName: String(friend.name || key.slice(0, 8)), peerAvatar: friend.avatar ? String(friend.avatar) : null })
+        send({ type: 'watch-room', roomKey: dmRoomKey })
+        requestRoomHistory(dmRoomKey, { count: 100 })
       }
 
-      openDmWithFriend(savedKey)
+      if (becameFriend) openDmWithFriend(key)
       renderFriendsHome()
       renderDmList()
       updateMemberList?.()
       break
     }
-
-    case 'friend-request-received':
-      if (!msg.fromKey) break
-      state.friendRequests.set(String(msg.fromKey), {
-        name: String(msg.fromName || msg.fromKey),
-        roomKey: '',
-        dmKey: msg.dmKey ? String(msg.dmKey) : undefined,
-        avatar: msg.fromAvatar === undefined ? undefined : (msg.fromAvatar ? String(msg.fromAvatar) : null)
-      })
-      renderFriendsHome()
-      break
 
     case 'friend-profile-updated': {
       if (!msg.key) break
@@ -463,42 +457,13 @@ function handleServerMessage (msg: ServerEnvelope) {
       const nextAvatar = msg.avatar === undefined ? (existing.avatar ?? null) : (msg.avatar ? String(msg.avatar) : null)
       state.friends.set(key, { ...existing, name: nextName, avatar: nextAvatar })
 
-      const pending = state.friendRequests.get(key)
-      if (pending) {
-        state.friendRequests.set(key, { ...pending, name: nextName, avatar: nextAvatar })
-      }
-
       renderFriendsHome()
       updateMemberList?.()
       renderMessages?.()
       const activeDmFriend = getActiveDmRoomFriend?.()
-      if (state.activeRoom && (activeDmFriend?.key === key || (existing.dmRoomKey && state.activeRoom === existing.dmRoomKey))) {
+      if (state.activeRoom && activeDmFriend?.key === key) {
         selectRoom(state.activeRoom)
       }
-      break
-    }
-
-    case 'friend-request-declined':
-      if (!msg.fromKey) break
-      state.friendRequests.delete(String(msg.fromKey))
-      renderFriendsHome()
-      break
-
-    case 'notifications': {
-      if (!Array.isArray(msg.notifications)) break
-      let changed = false
-      for (const n of msg.notifications) {
-        if (n.type === 'friend-request' && n.payload?.fromKey) {
-          state.friendRequests.set(String(n.payload.fromKey), {
-            name: String(n.payload.fromName || n.payload.fromKey),
-            roomKey: '',
-            dmKey: n.payload.dmKey ? String(n.payload.dmKey) : undefined,
-            avatar: n.payload.fromAvatar ? String(n.payload.fromAvatar) : null
-          })
-          changed = true
-        }
-      }
-      if (changed) renderFriendsHome()
       break
     }
 
@@ -517,18 +482,31 @@ function handleServerMessage (msg: ServerEnvelope) {
       if (!msg.key) break
       const removedKey = String(msg.key)
       const removedFriend = state.friends.get(removedKey)
-      state.friends.delete(removedKey)
-      if (removedFriend?.dmRoomKey) {
-        removeRoomLocal(removedFriend.dmRoomKey, { navigateHome: state.activeRoom === removedFriend.dmRoomKey })
+      if (removedFriend) {
+        for (const room of state.rooms.values()) {
+          if (room.type === 'dm' && room.friendKey === removedKey) {
+            room.peerName = removedFriend.name ?? room.peerName ?? null
+            room.peerAvatar = removedFriend.avatar ?? room.peerAvatar ?? null
+          }
+        }
       }
+      state.friends.delete(removedKey)
       renderFriendsHome()
+      renderDmList()
+      if (isActiveDmRoom()) updateComposerAccess()
       updateMemberList?.()
       break
     }
 
     case 'room-info':
       if (!msg.roomKey || !msg.link) break
-      addRoom(msg.roomKey, msg.link, { writable: msg.writable, type: msg.roomType === 'dm' ? 'dm' : 'room' })
+      addRoom(msg.roomKey, msg.link, {
+        writable: msg.writable,
+        type: msg.roomType === 'dm' ? 'dm' : 'room',
+        friendKey: msg.friendKey ? String(msg.friendKey) : null,
+        peerName: msg.peerName ? String(msg.peerName) : null,
+        peerAvatar: msg.peerAvatar ? String(msg.peerAvatar) : null
+      })
       send({ type: 'watch-room', roomKey: msg.roomKey })
       requestRoomHistory(msg.roomKey, { count: 100 })
       break

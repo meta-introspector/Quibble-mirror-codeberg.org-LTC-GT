@@ -516,6 +516,9 @@
   .max-h-\[90vh\] {
     max-height: 90vh;
   }
+  .max-h-\[320px\] {
+    max-height: 320px;
+  }
   .min-h-0 {
     min-height: calc(var(--spacing) * 0);
   }
@@ -602,6 +605,9 @@
   }
   .max-w-4xl {
     max-width: var(--container-4xl);
+  }
+  .max-w-\[320px\] {
+    max-width: 320px;
   }
   .max-w-full {
     max-width: 100%;
@@ -1346,6 +1352,9 @@
   }
   .uppercase {
     text-transform: uppercase;
+  }
+  .italic {
+    font-style: italic;
   }
   .tabular-nums {
     --tw-numeric-spacing: tabular-nums;

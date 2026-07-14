@@ -52,12 +52,8 @@ export class Quibble extends EventEmitter {
   _dmRoomFriends: Map<string, string>
   _friendChannelsBySocket: Map<unknown, { messages: { send(buf: Buffer): void }[]; open(): void; close(): void }>
   _pendingFriendMessages: Map<string, Buffer[]>
-  // Maps discoveryKey(targetIdentityKey) hex → targetIdentityKey hex.
-  // Populated when we join a target's inbox topic so the connection handler
-  // can reverse-map an incoming topic back to the identity it belongs to.
+  _lastFriendMsgTimestamps: Map<string, number>
   _inboxTopicToIdentity: Map<string, string>
-  // Maps socket → identityKey hex for sockets we have positively identified
-  // as belonging to a specific friend identity via inbox topic matching.
   _socketToFriendIdentity: Map<unknown, string>
   _callSignalChannelsBySocket: Map<unknown, { messages: { send(buf: Buffer): void }[]; open(): void; close(): void }>
 
@@ -83,6 +79,7 @@ export class Quibble extends EventEmitter {
     this._dmRoomFriends = new Map()
     this._friendChannelsBySocket = new Map()
     this._pendingFriendMessages = new Map()
+    this._lastFriendMsgTimestamps = new Map()
     this._inboxTopicToIdentity = new Map()
     this._socketToFriendIdentity = new Map()
     this._callSignalChannelsBySocket = new Map()
@@ -312,18 +309,37 @@ export class Quibble extends EventEmitter {
     if (!msg) return
 
     if (msg.targetKey !== ownKey) return
-    if (msg.type !== 'friend-request' && msg.type !== 'friend-accept' && msg.type !== 'friend-decline' && msg.type !== 'friend-profile-update') return
+    if (msg.type !== 'friend-request' && msg.type !== 'friend-accept' && msg.type !== 'friend-decline' && msg.type !== 'friend-profile-update' && msg.type !== 'friend-removed' && msg.type !== 'friend-ack' && msg.type !== 'friend-cancel') return
     const fromKey = String(msg.fromKey || '')
     if (!HEX_KEY_RE.test(fromKey)) return
 
-    if (msg.type === 'friend-decline') {
+    // Replay guard: drop anything at or below the sender's high-water mark.
+    // Only the authenticated sender can advance their own mark (crypto_box),
+    // so third parties can't abuse it. Also dedups outbox re-flushes.
+    const timestamp = Number(msg.timestamp) || 0
+    const lastSeen = this._lastFriendMsgTimestamps.get(fromKey) || 0
+    if (timestamp <= lastSeen) {
+      // A re-flushed accept means our ack was lost — re-ack so the accepter
+      // isn't stranded re-sending forever.
+      if (msg.type === 'friend-accept') this.sendFriendAck(fromKey)
+      return
+    }
+    this._lastFriendMsgTimestamps.set(fromKey, timestamp)
+    this.emit('friend-timestamps-changed', this._lastFriendMsgTimestamps)
+
+    // friend-ack acknowledges that the requester received our accept, so we can
+    // drop the buffered accept. decline/removed are terminal and clear likewise.
+    if (msg.type === 'friend-decline' || msg.type === 'friend-removed' || msg.type === 'friend-ack') {
       this._pendingFriendMessages.delete(fromKey)
       this.emit('friend-pending-changed', this._pendingFriendMessages)
-      this.emit('friend-message', msg)
+      if (msg.type !== 'friend-ack') this.emit('friend-message', msg)
       return
     }
 
     if (msg.type === 'friend-accept') {
+      // Authentication only — authorization (did we actually send them a
+      // request?) is the domain's job: the friends store `accepted()`
+      // transition refuses anything that isn't pending-out.
       const signature = String(msg.signature || '')
       if (!signature) return
       try {
@@ -407,6 +423,34 @@ export class Quibble extends EventEmitter {
     })
   }
 
+  /** Restores the replay-guard timestamp map on startup. */
+  restoreFriendMessageTimestamps (data: Map<string, number>) {
+    for (const [key, ts] of data) {
+      if (HEX_KEY_RE.test(String(key || '')) && typeof ts === 'number') {
+        this._lastFriendMsgTimestamps.set(String(key), ts)
+      }
+    }
+  }
+
+  /** Drops all buffered undelivered messages to a peer (used when cancelling a request). */
+  clearPendingFriendMessages (targetKeyHex: string) {
+    if (!this._pendingFriendMessages.delete(targetKeyHex)) return
+    this.emit('friend-pending-changed', this._pendingFriendMessages)
+  }
+
+  /**
+   * Tells a peer we cancelled our friend request so their pending-in entry
+   * clears too. Buffered like a request so it lands even if they are offline.
+   */
+  sendFriendCancel (targetKeyHex: string) {
+    this.sendFriendMessage(targetKeyHex, {
+      type: 'friend-cancel',
+      fromKey: b4a.toString(this.identity.publicKey, 'hex'),
+      targetKey: targetKeyHex,
+      timestamp: Date.now()
+    })
+  }
+
   /** Sends a profile update to an existing friend so name/avatar changes propagate after handshake. */
   sendFriendProfileUpdate (targetKeyHex: string, fromName: string, fromAvatar?: string | null) {
     this.sendFriendMessage(targetKeyHex, {
@@ -442,7 +486,39 @@ export class Quibble extends EventEmitter {
   sendFriendDecline (targetKeyHex: string) {
     const fromKey = b4a.toString(this.identity.publicKey, 'hex')
     const buf = encryptFriendMessage(
-      { type: 'friend-decline', fromKey, targetKey: targetKeyHex },
+      { type: 'friend-decline', fromKey, targetKey: targetKeyHex, timestamp: Date.now() },
+      this.identity.secretKey, fromKey, targetKeyHex
+    )
+    for (const channel of this._friendChannelsBySocket.values()) {
+      try { channel.messages[0].send(buf) } catch {}
+    }
+  }
+
+  /**
+   * Notifies a peer that we removed them as a friend, so their client can drop
+   * the friendship too. Buffered like a request so it lands even if they are
+   * offline now. The shared DM room is untouched — only the relationship syncs.
+   */
+  sendFriendRemoved (targetKeyHex: string) {
+    this.sendFriendMessage(targetKeyHex, {
+      type: 'friend-removed',
+      fromKey: b4a.toString(this.identity.publicKey, 'hex'),
+      targetKey: targetKeyHex,
+      timestamp: Date.now()
+    })
+  }
+
+  /**
+   * Acknowledges a received friend-accept so the accepter can drop its buffered
+   * accept from the pending queue. Fire-and-forget (not buffered): we only send
+   * this on receiving an accept, so a friend channel is already open. If it ever
+   * races, the accepter re-flushes its accept on the next connect and we re-ack —
+   * self-healing, and it avoids the ack itself accumulating in our own queue.
+   */
+  sendFriendAck (targetKeyHex: string) {
+    const fromKey = b4a.toString(this.identity.publicKey, 'hex')
+    const buf = encryptFriendMessage(
+      { type: 'friend-ack', fromKey, targetKey: targetKeyHex },
       this.identity.secretKey, fromKey, targetKeyHex
     )
     for (const channel of this._friendChannelsBySocket.values()) {
@@ -591,6 +667,7 @@ export class Quibble extends EventEmitter {
     }
     this._friendChannelsBySocket.clear()
     this._pendingFriendMessages.clear()
+    this._lastFriendMsgTimestamps.clear()
     this._inboxTopicToIdentity.clear()
     this._socketToFriendIdentity.clear()
     this._sockets.clear()

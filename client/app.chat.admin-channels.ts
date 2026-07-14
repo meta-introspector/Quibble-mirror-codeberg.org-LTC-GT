@@ -778,6 +778,16 @@ function getChannelById (roomKey: string, kind: 'text' | 'voice', id: string) {
 
 function updateComposerAccess () {
   if (!state.activeRoom) return
+  if (isActiveDmRoom()) {
+    const dmFriend = getActiveDmRoomFriend()
+    const blocked = !dmFriend || dmFriend.removed === true
+    dom.messageInput.disabled = blocked
+    dom.btnAttachFile.disabled = blocked
+    dom.btnEmoji.disabled = blocked
+    if (blocked) dom.messageInput.placeholder = 'You can no longer message this user'
+    updateMessageInputSize()
+    return
+  }
   const room = state.rooms.get(state.activeRoom)
   const textId = state.activeTextChannelByRoom.get(state.activeRoom) || 'general'
   const channel = getChannelById(state.activeRoom, 'text', textId)

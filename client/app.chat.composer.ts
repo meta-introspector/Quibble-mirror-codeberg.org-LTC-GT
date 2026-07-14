@@ -122,13 +122,15 @@ dom.fileInput.addEventListener('change', async (e: Event) => {
   if (!file || !state.activeRoom) return
 
   const dataBase64 = await fileToBase64(file)
+  const preview = await makeImagePreview(file)
   send({
     type: 'upload-file',
     roomKey: state.activeRoom,
     channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general',
     fileName: file.name,
     mimeType: file.type || 'application/octet-stream',
-    dataBase64
+    dataBase64,
+    preview
   })
 
   dom.fileInput.value = ''

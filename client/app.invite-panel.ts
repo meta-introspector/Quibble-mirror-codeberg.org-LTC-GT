@@ -19,6 +19,7 @@ function renderInvitePanelFriends (query: string) {
   let count = 0
 
   for (const [key, friend] of state.friends) {
+    if (friend.status !== 'friend') continue
     const name = friend.name || key.slice(0, 8)
     if (q && !name.toLowerCase().includes(q)) continue
 
@@ -41,7 +42,7 @@ function renderInvitePanelFriends (query: string) {
 
     const btn = row.querySelector('.invite-btn') as HTMLButtonElement
     btn.addEventListener('click', () => {
-      const dmRoomKey = state.friends.get(key)?.dmRoomKey
+      const dmRoomKey = getDmRoomKeyForFriend(key)
       if (dmRoomKey) {
         send({ type: 'send-message', roomKey: dmRoomKey, channelId: 'general', text: dom.invitePanelLink.value })
         btn.textContent = '✓ Sent'

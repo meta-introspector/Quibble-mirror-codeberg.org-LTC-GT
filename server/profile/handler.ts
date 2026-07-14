@@ -9,7 +9,7 @@ import { normalizePresenceStatus } from './utils.js'
 
 /** Updates the local user profile - name, avatar, presence - and sends a seed phrase backup on first setup. */
 export async function handleSetProfile (ctx: PipelineContext) {
-  const { ws, identity, profile, saveProfile, loadFriends, quibble, msg } = ctx
+  const { ws, identity, profile, saveProfile, friends, quibble, msg } = ctx
 
   const setupWasDone = Boolean(profile.setupDone)
   const previousName = String(profile.username || profile.fullName || identity.name || '')
@@ -39,7 +39,7 @@ export async function handleSetProfile (ctx: PipelineContext) {
   const profileChanged = previousName !== nextName || previousAvatar !== nextAvatar
 
   if (profileChanged) {
-    for (const friend of loadFriends()) {
+    for (const friend of friends.list('friend')) {
       const targetKey = String(friend?.key || '').trim()
       if (!targetKey) continue
       quibble.sendFriendProfileUpdate(targetKey, nextName, nextAvatar)

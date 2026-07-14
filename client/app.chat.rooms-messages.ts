@@ -468,8 +468,15 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
   const admins = state.roomAdmins.get(state.activeRoom || '') || new Set()
   const canDelete = msg.sender === state.identity?.publicKey || (!!state.identity?.publicKey && admins.has(state.identity.publicKey))
 
+  // Re-validate the preview at render time (defense in depth: old logs or an
+  // unpatched peer server could carry records the upload path never checked).
+  const previewHtml = isPreviewDataUrl(msg.preview)
+    ? `<img src="${msg.preview}" alt="${esc(msg.filename || 'image')}" title="Open full image" class="media-preview rounded-md max-w-[320px] max-h-[320px] mb-1 cursor-pointer object-contain">`
+    : ''
+
   const fileCard = `
     <div class="bg-quibble-serverbar rounded-md px-3 py-2 mt-1 max-w-full">
+      ${previewHtml}
       <div class="inline-flex items-center gap-3 max-w-full">
         <span class="text-xl">📎</span>
         <div class="min-w-0">
@@ -506,6 +513,11 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
       </div>
     `
   }
+
+  wrapper.querySelector('.media-preview')?.addEventListener('click', () => {
+    if (!msg.coreKey) return
+    window.open(buildMediaUrl(msg.coreKey, msg.filename || 'file', msg.mimeType || 'application/octet-stream'), '_blank')
+  })
 
   wrapper.querySelector('.download-btn')?.addEventListener('click', (ev) => {
     const btn = ev.currentTarget as HTMLElement

@@ -593,6 +593,10 @@ function handleServerMessage (msg: ServerEnvelope) {
       if (Number.isInteger(msg.msg?._seq)) seenSeq.add(Number(msg.msg._seq))
       roomMsgs.push(msg.msg)
 
+      // Live edit/delete/reaction events mutate state in place; the full-log
+      // rebuilds only run on history replay in the 'log' case.
+      const liveTargetId = applyLiveMessageEvent(msg.roomKey, msg.msg)
+
       const isReactionUpdate = msg.msg?.type === 'reaction' || (msg.msg?.type === 'system' && msg.msg.action === 'message-reaction')
       const isMutedRoom = state.mutedRooms.has(String(msg.roomKey))
       const isMutedUser = Boolean(msg.msg?.sender && state.mutedUsers.has(String(msg.msg.sender)))
@@ -610,9 +614,6 @@ function handleServerMessage (msg: ServerEnvelope) {
         if (action === 'room-profile-set') rebuildRoomProfile(msg.roomKey)
         if (action === 'custom-emoji-add' || action === 'custom-emoji-remove') rebuildRoomEmojiMap(msg.roomKey)
         if (action === 'message-pin' || action === 'message-unpin') rebuildPinnedMap(msg.roomKey)
-        if (action === 'message-edit') applyMessageEdits(msg.roomKey)
-        if (action === "message-delete") deleteMessageByID(msg.roomKey)
-        if (action === 'message-reaction') rebuildMessageReactions(msg.roomKey)
         if (action === 'room-ban' || action === 'room-unban' || action === 'room-kick' || action === 'room-unkick' || action === 'channel-kick' || action === 'channel-unkick') rebuildModerationState(msg.roomKey)
         if (action === 'presence-set' && state.activeRoom === msg.roomKey) updateMemberList()
         if (action === 'room-disband') {
@@ -655,10 +656,6 @@ function handleServerMessage (msg: ServerEnvelope) {
         if (action === 'call-start' || action === 'call-end' || action === 'call-join') addCallEventCard(msg.msg)
       }
 
-      if (msg.msg?.type === 'reaction') {
-        rebuildMessageReactions(msg.roomKey)
-      }
-
       if (state.activeRoom === msg.roomKey) {
         updateAdminControls()
         renderChannelLists()
@@ -667,13 +664,20 @@ function handleServerMessage (msg: ServerEnvelope) {
         renderAdminPanel()
         renderThreadPanel()
         renderFriendsHome()
-        if (msg.msg?.type === 'system' && (msg.msg.action === 'message-edit' || msg.msg.action === 'message-delete')) {
-          const targetId = String(msg.msg?.data?.messageId || '')
-          if (targetId) updateMessageEl(targetId)
-          else renderMessages()
-        } else if (isReactionUpdate) renderMessages()
-        else appendMessage(msg.msg)
-        if (!isReactionUpdate) scrollToBottom()
+        const isThreadReply = Boolean(msg.msg?.threadRootId)
+        if (liveTargetId) {
+          // Edit/delete/reaction: refresh only the affected row. When the
+          // target is a thread reply its row lives in the panel (rebuilt
+          // above); refresh the root's 🧵 link in the channel instead.
+          const target = roomMsgs.find((m) => m?.id && String(m.id) === liveTargetId)
+          updateMessageEl(target?.threadRootId ? String(target.threadRootId) : liveTargetId)
+        } else if (isThreadReply) {
+          // New thread replies don't appear in the channel; refresh the root's 🧵 link.
+          updateMessageEl(String(msg.msg.threadRootId))
+        } else if (!isReactionUpdate) {
+          appendMessage(msg.msg)
+          scrollToBottom()
+        }
         ensureUsernameUniquenessForRoom(String(msg.roomKey))
       } else {
         if (!isReactionUpdate && !isMutedRoom) markUnread(String(msg.roomKey))
@@ -791,48 +795,95 @@ function deleteMessageByID(roomKey: string) {
   }
 }
 
+/** Toggle one sender's reaction on a message inside a room's `messageId -> emoji -> senders` map. */
+function setMessageReactionState (byMessage: Map<string, Map<string, Set<string>>>, messageId: string, emoji: string, sender: string, on: boolean) {
+  if (!messageId || !emoji || !sender) return
+  const messageKey = String(messageId)
+  const emojiKey = String(emoji)
+  const senderKey = String(sender)
+
+  let byEmoji = byMessage.get(messageKey)
+  if (!byEmoji) {
+    byEmoji = new Map()
+    byMessage.set(messageKey, byEmoji)
+  }
+
+  let senders = byEmoji.get(emojiKey)
+  if (!senders) {
+    senders = new Set()
+    byEmoji.set(emojiKey, senders)
+  }
+
+  if (on) senders.add(senderKey)
+  else senders.delete(senderKey)
+
+  if (senders.size === 0) byEmoji.delete(emojiKey)
+  if (byEmoji.size === 0) byMessage.delete(messageKey)
+}
+
 function rebuildMessageReactions (roomKey: string) {
   const roomMsgs = state.messagesByRoom.get(roomKey) || []
   const byMessage = new Map()
 
-  const setReactionState = (messageId: string, emoji: string, sender: string, on: boolean) => {
-    if (!messageId || !emoji || !sender) return
-    const messageKey = String(messageId)
-    const emojiKey = String(emoji)
-    const senderKey = String(sender)
-
-    let byEmoji = byMessage.get(messageKey)
-    if (!byEmoji) {
-      byEmoji = new Map()
-      byMessage.set(messageKey, byEmoji)
-    }
-
-    let senders = byEmoji.get(emojiKey)
-    if (!senders) {
-      senders = new Set()
-      byEmoji.set(emojiKey, senders)
-    }
-
-    if (on) senders.add(senderKey)
-    else senders.delete(senderKey)
-
-    if (senders.size === 0) byEmoji.delete(emojiKey)
-    if (byEmoji.size === 0) byMessage.delete(messageKey)
-  }
-
   for (const entry of roomMsgs) {
     if (entry?.type === 'reaction' && entry?.targetId && entry?.emoji && entry?.sender) {
-      setReactionState(entry.targetId, entry.emoji, entry.sender, true)
+      setMessageReactionState(byMessage, entry.targetId, entry.emoji, entry.sender, true)
       continue
     }
 
     if (entry?.type !== 'system' || entry?.action !== 'message-reaction') continue
     if (!entry?.data?.messageId || !entry?.data?.emoji || !entry?.sender) continue
 
-    setReactionState(String(entry.data.messageId), String(entry.data.emoji), String(entry.sender), entry.data.on !== false)
+    setMessageReactionState(byMessage, String(entry.data.messageId), String(entry.data.emoji), String(entry.sender), entry.data.on !== false)
   }
 
   state.messageReactionsByRoom.set(roomKey, byMessage)
+}
+
+/**
+ * Apply a single live edit, delete, or reaction event in place.
+ */
+function applyLiveMessageEvent (roomKey: string, entry: ClientMessage): string {
+  const roomMsgs = state.messagesByRoom.get(roomKey) || []
+  const findById = (id: unknown) => roomMsgs.find((m) => m?.id && String(m.id) === String(id))
+  const reactionsFor = (key: string) => {
+    let byMessage = state.messageReactionsByRoom.get(key)
+    if (!byMessage) {
+      byMessage = new Map()
+      state.messageReactionsByRoom.set(key, byMessage)
+    }
+    return byMessage
+  }
+
+  if (entry?.type === 'reaction' && entry?.targetId && entry?.emoji && entry?.sender) {
+    setMessageReactionState(reactionsFor(roomKey), String(entry.targetId), String(entry.emoji), String(entry.sender), true)
+    return String(entry.targetId)
+  }
+
+  if (entry?.type !== 'system') return ''
+
+  if (entry.action === 'message-reaction' && entry?.data?.messageId && entry?.data?.emoji && entry?.sender) {
+    setMessageReactionState(reactionsFor(roomKey), String(entry.data.messageId), String(entry.data.emoji), String(entry.sender), entry.data.on !== false)
+    return String(entry.data.messageId)
+  }
+
+  if (entry.action === 'message-edit' && entry?.data?.messageId) {
+    const target = findById(entry.data.messageId)
+    if (!target || target.type !== 'text') return ''
+    target.text = String(entry.data.text || target.text || '')
+    target.editedAt = Number(entry.timestamp) || Date.now()
+    return String(entry.data.messageId)
+  }
+
+  if (entry.action === 'message-delete' && entry?.data?.messageId) {
+    const target = findById(entry.data.messageId)
+    if (!target || (target.type !== 'text' && target.type !== 'file')) return ''
+    target._deleted = true
+    target.text = ''
+    return String(entry.data.messageId)
+  }
+
+  return ''
 }
 
 

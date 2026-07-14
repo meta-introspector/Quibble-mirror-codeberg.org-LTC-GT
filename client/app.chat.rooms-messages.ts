@@ -516,14 +516,23 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
       </div>
     `
     : `
-      <div class="bg-quibble-serverbar rounded-md px-3 py-2 mt-1 max-w-full">
-        <div class="inline-flex items-center gap-3 max-w-full">
-          <span class="text-xl">📎</span>
+      <div class="mt-1 max-w-full">
+        <div class="flex items-center gap-3 bg-quibble-sidebar border border-quibble-divider rounded-lg px-4 py-3 w-fit max-w-[420px]">
+          <svg class="w-8 h-10 flex-shrink-0 text-quibble-text-m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <path d="M14 2v6h6"/>
+          </svg>
           <div class="min-w-0">
-            <div class="text-sm text-quibble-text truncate">${esc(msg.filename || 'file')}</div>
+            <button type="button" class="download-btn block max-w-[280px] truncate text-left text-[15px] text-[#00a8fc] hover:underline" data-core="${esc(msg.coreKey)}" data-name="${esc(msg.filename || 'download.bin')}" data-mime="${esc(msg.mimeType || 'application/octet-stream')}" title="Download ${esc(msg.filename || 'file')}">${esc(msg.filename || 'file')}</button>
             <div class="text-xs text-quibble-text-m">${formatBytes(msg.size || 0)}</div>
           </div>
-          <button class="download-btn ml-2 px-2 py-1 rounded bg-quibble-blurple text-white text-xs" data-core="${esc(msg.coreKey)}" data-name="${esc(msg.filename || 'download.bin')}" data-mime="${esc(msg.mimeType || 'application/octet-stream')}">Download</button>
+          <button type="button" class="download-btn ml-2 flex-shrink-0 text-quibble-text-m hover:text-quibble-text" data-core="${esc(msg.coreKey)}" data-name="${esc(msg.filename || 'download.bin')}" data-mime="${esc(msg.mimeType || 'application/octet-stream')}" title="Download" aria-label="Download">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"/>
+              <path d="m7 10 5 5 5-5"/>
+              <path d="M5 21h14"/>
+            </svg>
+          </button>
         </div>
         ${reactionBar}
         ${renderThreadLink(msg)}
@@ -558,14 +567,16 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
 
   wrapper.querySelector('.media-preview')?.addEventListener('click', () => openImageLightbox(msg))
 
-  wrapper.querySelector('.download-btn')?.addEventListener('click', (ev) => {
-    const btn = ev.currentTarget as HTMLElement
-    send({
-      type: 'download-file',
-      roomKey: state.activeRoom,
-      coreKey: btn.dataset.core,
-      fileName: btn.dataset.name,
-      mimeType: btn.dataset.mime
+  wrapper.querySelectorAll('.download-btn').forEach((button) => {
+    button.addEventListener('click', (ev) => {
+      const btn = ev.currentTarget as HTMLElement
+      send({
+        type: 'download-file',
+        roomKey: state.activeRoom,
+        coreKey: btn.dataset.core,
+        fileName: btn.dataset.name,
+        mimeType: btn.dataset.mime
+      })
     })
   })
 

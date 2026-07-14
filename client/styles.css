@@ -591,9 +591,6 @@
   .w-96 {
     width: calc(var(--spacing) * 96);
   }
-  .w-\[44px\] {
-    width: 44px;
-  }
   .w-\[68px\] {
     width: 68px;
   }
@@ -602,6 +599,9 @@
   }
   .w-\[380px\] {
     width: 380px;
+  }
+  .w-fit {
+    width: fit-content;
   }
   .w-full {
     width: 100%;
@@ -614,12 +614,6 @@
   }
   .max-w-4xl {
     max-width: var(--container-4xl);
-  }
-  .max-w-\[90vw\] {
-    max-width: 90vw;
-  }
-  .max-w-\[320px\] {
-    max-width: 320px;
   }
   .max-w-full {
     max-width: 100%;
@@ -1337,6 +1331,9 @@
   }
   .whitespace-pre-wrap {
     white-space: pre-wrap;
+  }
+  .text-\[\#00a8fc\] {
+    color: #00a8fc;
   }
   .text-\[\#da373c\] {
     color: #da373c;

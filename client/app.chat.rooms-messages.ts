@@ -233,6 +233,40 @@ function wireMessageReactionControls (container: HTMLElement, msg: ClientMessage
   })
 }
 
+/**
+ * Return the floating hover toolbar shared by text and file messages.
+ * Shown on `group-hover` of the message row; callers skip it while inline-editing.
+ */
+function renderMessageActionBar (opts: { canEdit?: boolean, canDelete?: boolean } = {}) {
+  return `
+    <div class="hidden group-hover:flex absolute -top-3 right-4 gap-0.5 bg-quibble-sidebar border border-quibble-divider rounded-lg p-0.5 shadow-md z-10">
+      <button type="button" class="reply-btn msg-action-btn">Reply</button>
+      ${opts.canEdit ? '<button type="button" class="edit-btn msg-action-btn">Edit</button>' : ''}
+      ${opts.canDelete ? '<button type="button" class="delete-btn msg-action-btn">Delete</button>' : ''}
+      <button type="button" class="pin-btn msg-action-btn">Pin</button>
+      <button type="button" class="thread-btn msg-action-btn">Thread</button>
+      <button type="button" class="reaction-add-btn msg-action-btn">React</button>
+    </div>
+  `
+}
+
+/** Wire action bar buttons (plus thread link and reaction chips) inside a message row. */
+function wireMessageActionBar (container: HTMLElement, msg: ClientMessage) {
+  container.querySelector('.reply-btn')?.addEventListener('click', () => beginReplyTo(msg))
+  container.querySelector('.edit-btn')?.addEventListener('click', () => beginInlineEdit(msg))
+  container.querySelector('.delete-btn')?.addEventListener('click', () => {
+    if (!msg.id || !state.activeRoom) return
+    send({ type: 'delete-message', roomKey: state.activeRoom, messageId: msg.id })
+  })
+  container.querySelector('.pin-btn')?.addEventListener('click', () => {
+    if (!msg.id || !state.activeRoom) return
+    send({ type: 'pin-message', roomKey: state.activeRoom, channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general', messageId: msg.id })
+  })
+  container.querySelector('.thread-btn')?.addEventListener('click', () => openThreadPanel(msg.id))
+  container.querySelector('.thread-link')?.addEventListener('click', () => openThreadPanel(msg.id))
+  wireMessageReactionControls(container, msg)
+}
+
 /** Return the correct message list container for DM (`dmMessages`) or room (`messages`). */
 function getMessagesContainer () {
   return isActiveDmRoom() ? dom.dmMessages : dom.messages
@@ -468,40 +502,47 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
   const admins = state.roomAdmins.get(state.activeRoom || '') || new Set()
   const canDelete = msg.sender === state.identity?.publicKey || (!!state.identity?.publicKey && admins.has(state.identity.publicKey))
 
-  // Re-validate the preview at render time (defense in depth: old logs or an
-  // unpatched peer server could carry records the upload path never checked).
   const previewHtml = isPreviewDataUrl(msg.preview)
     ? `<img src="${msg.preview}" alt="${esc(msg.filename || 'image')}" title="Open full image" class="media-preview rounded-md max-w-[320px] max-h-[320px] mb-1 cursor-pointer object-contain">`
     : ''
 
-  const fileCard = `
-    <div class="bg-quibble-serverbar rounded-md px-3 py-2 mt-1 max-w-full">
-      ${previewHtml}
-      <div class="inline-flex items-center gap-3 max-w-full">
-        <span class="text-xl">📎</span>
-        <div class="min-w-0">
-          <div class="text-sm text-quibble-text truncate">${esc(msg.filename || 'file')}</div>
-          <div class="text-xs text-quibble-text-m">${formatBytes(msg.size || 0)}</div>
-        </div>
-        <button class="download-btn ml-2 px-2 py-1 rounded bg-quibble-blurple text-white text-xs" data-core="${esc(msg.coreKey)}" data-name="${esc(msg.filename || 'download.bin')}" data-mime="${esc(msg.mimeType || 'application/octet-stream')}">Download</button>
-        <button class="reply-btn px-2 py-1 rounded bg-quibble-active text-quibble-text text-xs" data-id="${esc(msg.id || '')}">Reply</button>
-        <button class="pin-btn px-2 py-1 rounded bg-quibble-active text-quibble-text text-xs" data-id="${esc(msg.id || '')}">Pin</button>
-        <button class="thread-btn px-2 py-1 rounded bg-quibble-active text-quibble-text text-xs" data-id="${esc(msg.id || '')}">Thread</button>
-        <button class="reaction-add-btn px-2 py-1 rounded bg-quibble-active text-quibble-text text-xs" data-id="${esc(msg.id || '')}">React</button>
-        ${canDelete ? `<button class="delete-btn px-2 py-1 rounded bg-quibble-active text-quibble-text text-xs" data-id="${esc(msg.id || '')}">Delete</button>` : ''}
+  // Images render bare (just the preview); other files get the card with download.
+  const fileCard = previewHtml
+    ? `
+      <div class="mt-1 max-w-full">
+        ${previewHtml}
+        ${reactionBar}
+        ${renderThreadLink(msg)}
       </div>
-      ${reactionBar}
-      ${renderThreadLink(msg)}
-    </div>
-  `
+    `
+    : `
+      <div class="bg-quibble-serverbar rounded-md px-3 py-2 mt-1 max-w-full">
+        <div class="inline-flex items-center gap-3 max-w-full">
+          <span class="text-xl">📎</span>
+          <div class="min-w-0">
+            <div class="text-sm text-quibble-text truncate">${esc(msg.filename || 'file')}</div>
+            <div class="text-xs text-quibble-text-m">${formatBytes(msg.size || 0)}</div>
+          </div>
+          <button class="download-btn ml-2 px-2 py-1 rounded bg-quibble-blurple text-white text-xs" data-core="${esc(msg.coreKey)}" data-name="${esc(msg.filename || 'download.bin')}" data-mime="${esc(msg.mimeType || 'application/octet-stream')}">Download</button>
+        </div>
+        ${reactionBar}
+        ${renderThreadLink(msg)}
+      </div>
+    `
+
+  const actionBar = renderMessageActionBar({ canDelete })
 
   if (grouped) {
-    wrapper.className = 'flex pl-[72px] pr-4 py-0.5 relative group'
-    wrapper.innerHTML = `<div class="min-w-0 flex-1">${fileCard}</div>`
+    wrapper.className = 'flex pl-[72px] pr-4 py-0.5 relative group hover:bg-white/[0.02]'
+    wrapper.innerHTML = `
+      <span class="absolute left-4 top-1 text-[10px] text-quibble-text-m opacity-0 group-hover:opacity-100 w-[44px] text-right">${formatTimeShort(msg.timestamp)}</span>
+      <div class="min-w-0 flex-1">${fileCard}</div>
+      ${actionBar}
+    `
   } else {
     const avatar = getSenderAvatarMarkup(msg)
 
-    wrapper.className = 'flex gap-4 px-4 pt-4 pb-0.5'
+    wrapper.className = 'flex gap-4 px-4 pt-4 pb-0.5 relative group hover:bg-white/[0.02]'
     wrapper.innerHTML = `
       <div class="w-10 h-10 rounded-full bg-quibble-blurple flex items-center justify-center text-sm font-bold flex-shrink-0 overflow-hidden mt-0.5">${avatar}</div>
       <div class="min-w-0 flex-1">
@@ -511,13 +552,11 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
         </div>
         ${fileCard}
       </div>
+      ${actionBar}
     `
   }
 
-  wrapper.querySelector('.media-preview')?.addEventListener('click', () => {
-    if (!msg.coreKey) return
-    window.open(buildMediaUrl(msg.coreKey, msg.filename || 'file', msg.mimeType || 'application/octet-stream'), '_blank')
-  })
+  wrapper.querySelector('.media-preview')?.addEventListener('click', () => openImageLightbox(msg))
 
   wrapper.querySelector('.download-btn')?.addEventListener('click', (ev) => {
     const btn = ev.currentTarget as HTMLElement
@@ -530,31 +569,7 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
     })
   })
 
-  wrapper.querySelector('.pin-btn')?.addEventListener('click', (ev) => {
-    const id = (ev.currentTarget as HTMLElement).dataset.id
-    if (!id || !state.activeRoom) return
-    send({ type: 'pin-message', roomKey: state.activeRoom, channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general', messageId: id })
-  })
-
-  wrapper.querySelector('.delete-btn')?.addEventListener('click', (ev) => {
-    const id = (ev.currentTarget as HTMLElement).dataset.id
-    if (!id || !state.activeRoom) return
-    send({ type: 'delete-message', roomKey: state.activeRoom, messageId: id })
-  })
-
-  wrapper.querySelector('.thread-btn')?.addEventListener('click', (ev) => {
-    const id = (ev.currentTarget as HTMLElement).dataset.id
-    if (!id) return
-    openThreadPanel(id)
-  })
-
-  wrapper.querySelector('.thread-link')?.addEventListener('click', () => {
-    if (msg.id) openThreadPanel(msg.id)
-  })
-
-  wrapper.querySelector('.reply-btn')?.addEventListener('click', () => beginReplyTo(msg))
-
-  wireMessageReactionControls(wrapper, msg)
+  wireMessageActionBar(wrapper, msg)
 
   return wrapper
 }
@@ -565,7 +580,6 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
  * Grouped with the previous message when same sender within 7 minutes.
  */
 function createTextMessageEl (msg: ClientMessage, lastSender: string | null, lastTime: number) {
-  // Replies never group: they always show the quoted preview + author header.
   const grouped = !msg.replyToId && msg.sender === lastSender && (msg.timestamp - lastTime) < 420000
   const div = document.createElement('div')
   div.dataset.msgId = msg.id || ''
@@ -606,29 +620,10 @@ function createTextMessageEl (msg: ClientMessage, lastSender: string | null, las
         ${isEditing ? '' : reactionBar}
         ${isEditing ? '' : threadLink}
       </div>
-      <div class="${isEditing ? 'hidden' : 'hidden group-hover:flex'} absolute -top-3 right-4 gap-0.5 bg-quibble-sidebar border border-quibble-divider rounded-lg p-0.5 shadow-md z-10">
-        <button type="button" class="reply-btn msg-action-btn">Reply</button>
-        ${canEdit ? '<button type="button" class="edit-btn msg-action-btn">Edit</button>' : ''}
-        ${canDelete ? '<button type="button" class="delete-btn msg-action-btn">Delete</button>' : ''}
-        <button type="button" class="pin-btn msg-action-btn">Pin</button>
-        <button type="button" class="thread-btn msg-action-btn">Thread</button>
-        <button type="button" class="reaction-add-btn msg-action-btn">React</button>
-      </div>
+      ${isEditing ? '' : renderMessageActionBar({ canEdit, canDelete })}
     `
-    div.querySelector('.edit-btn')?.addEventListener('click', () => beginInlineEdit(msg))
-    div.querySelector('.delete-btn')?.addEventListener('click', () => {
-      if (!msg.id || !state.activeRoom) return
-      send({ type: 'delete-message', roomKey: state.activeRoom, messageId: msg.id })
-    })
     wireInlineEditEvents(div, msg)
-    div.querySelector('.pin-btn')?.addEventListener('click', () => {
-      if (!msg.id || !state.activeRoom) return
-      send({ type: 'pin-message', roomKey: state.activeRoom, channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general', messageId: msg.id })
-    })
-    div.querySelector('.thread-btn')?.addEventListener('click', () => openThreadPanel(msg.id))
-    div.querySelector('.thread-link')?.addEventListener('click', () => openThreadPanel(msg.id))
-    div.querySelector('.reply-btn')?.addEventListener('click', () => beginReplyTo(msg))
-    wireMessageReactionControls(div, msg)
+    wireMessageActionBar(div, msg)
     return div
   }
 
@@ -648,31 +643,12 @@ function createTextMessageEl (msg: ClientMessage, lastSender: string | null, las
       ${isEditing ? '' : reactionBar}
       ${isEditing ? '' : threadLink}
     </div>
-    <div class="${isEditing ? 'hidden' : 'hidden group-hover:flex'} absolute -top-3 right-4 gap-0.5 bg-quibble-sidebar border border-quibble-divider rounded-lg p-0.5 shadow-md z-10">
-      <button type="button" class="reply-btn msg-action-btn">Reply</button>
-      ${canEdit ? '<button type="button" class="edit-btn msg-action-btn">Edit</button>' : ''}
-      ${canDelete ? '<button type="button" class="delete-btn msg-action-btn">Delete</button>' : ''}
-      <button type="button" class="pin-btn msg-action-btn">Pin</button>
-      <button type="button" class="thread-btn msg-action-btn">Thread</button>
-      <button type="button" class="reaction-add-btn msg-action-btn">React</button>
-    </div>
+    ${isEditing ? '' : renderMessageActionBar({ canEdit, canDelete })}
   `
 
-  div.querySelector('.edit-btn')?.addEventListener('click', () => beginInlineEdit(msg))
-  div.querySelector('.delete-btn')?.addEventListener('click', () => {
-    if (!msg.id || !state.activeRoom) return
-    send({ type: 'delete-message', roomKey: state.activeRoom, messageId: msg.id })
-  })
   wireInlineEditEvents(div, msg)
-  div.querySelector('.pin-btn')?.addEventListener('click', () => {
-    if (!msg.id || !state.activeRoom) return
-    send({ type: 'pin-message', roomKey: state.activeRoom, channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general', messageId: msg.id })
-  })
-  div.querySelector('.thread-btn')?.addEventListener('click', () => openThreadPanel(msg.id))
-  div.querySelector('.thread-link')?.addEventListener('click', () => openThreadPanel(msg.id))
-  div.querySelector('.reply-btn')?.addEventListener('click', () => beginReplyTo(msg))
+  wireMessageActionBar(div, msg)
   div.querySelector('.reply-preview')?.addEventListener('click', () => jumpToMessage(msg.replyToId))
-  wireMessageReactionControls(div, msg)
 
   return div
 }

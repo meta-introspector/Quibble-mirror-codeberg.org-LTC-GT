@@ -39,7 +39,16 @@ async function makeImagePreview (file: File): Promise<string | null> {
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
 
-  const dataUrl = canvas.toDataURL(PREVIEW_MIMETYPE, 0.8)
+  let dataUrl = canvas.toDataURL(PREVIEW_MIMETYPE, 0.8)
+  if (!dataUrl.startsWith(`data:${PREVIEW_MIMETYPE}`)) {
+    // Engines without a webp encoder (WebKit/Safari, Tauri's WKWebView) fall
+    // back to PNG, which often exceeds PREVIEW_MAX_CHARS; re-encode as JPEG
+    // over a white backdrop since JPEG has no alpha channel.
+    ctx.globalCompositeOperation = 'destination-over'
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    dataUrl = canvas.toDataURL('image/jpeg', 0.8)
+  }
   return dataUrl.length <= PREVIEW_MAX_CHARS ? dataUrl : null
 }
 

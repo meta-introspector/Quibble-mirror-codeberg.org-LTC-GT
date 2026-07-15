@@ -278,7 +278,8 @@ export async function handleUploadFile (ctx: PipelineContext) {
     await sendFile(tempPath, quibble.store, room, identity, {
       channelId,
       threadRootId: msg.threadRootId ? String(msg.threadRootId) : undefined,
-      preview
+      preview,
+      fileName: safeName
     })
   } finally {
     try { unlinkSync(tempPath) } catch {}

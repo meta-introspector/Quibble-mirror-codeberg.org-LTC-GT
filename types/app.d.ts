@@ -94,6 +94,7 @@ interface SendFileOpts {
   channelId?: string
   threadRootId?: string
   preview?: string | null
+  fileName?: string
 }
 
 // ─── ICE / RTC ───

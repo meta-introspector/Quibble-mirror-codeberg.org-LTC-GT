@@ -687,14 +687,7 @@ function handleServerMessage (msg: ServerEnvelope) {
 
     case 'file-data': {
       const blob = base64ToBlob(String(msg.dataBase64 || ''), msg.mimeType || 'application/octet-stream')
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = String(msg.fileName || 'download.bin')
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 2000)
+      downloadBlobToDisk(String(msg.fileName || 'download.bin'), blob).catch(() => {})
       break
     }
 

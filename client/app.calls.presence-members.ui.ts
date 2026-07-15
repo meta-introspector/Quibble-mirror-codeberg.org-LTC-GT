@@ -231,14 +231,7 @@ async function startCallRecording (): Promise<void> {
     recording.chunks = []
     if (parts.length > 0) {
       const blob = new Blob(parts, { type: mime })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = buildRecordingFileName()
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 2000)
+      downloadBlobToDisk(buildRecordingFileName(), blob).catch(() => {})
     }
   }
 

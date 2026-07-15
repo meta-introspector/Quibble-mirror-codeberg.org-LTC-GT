@@ -387,6 +387,33 @@ function fileToDataURL (file: Blob): Promise<string> {
   })
 }
 
+/**
+ * Save a blob to disk. In the Tauri desktop app WKWebView/WebKitGTK ignore
+ * anchor `download` clicks, so use the native save dialog + fs plugin there;
+ * in the browser fall back to the usual object-URL anchor download.
+ */
+async function downloadBlobToDisk (fileName: string, blob: Blob): Promise<void> {
+  const tauri = (window as any).__TAURI__
+  if (tauri?.dialog?.save && tauri?.fs?.writeFile) {
+    try {
+      const path = await tauri.dialog.save({ defaultPath: fileName })
+      if (!path) return // user cancelled the save dialog
+      await tauri.fs.writeFile(path, new Uint8Array(await blob.arrayBuffer()))
+      return
+    } catch {
+      // fall through to the anchor download
+    }
+  }
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+
 function base64ToBlob (base64: string, type: string) {
   const bytes = atob(base64)
   const arr = new Uint8Array(bytes.length)

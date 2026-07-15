@@ -517,13 +517,13 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
     `
     : `
       <div class="mt-1 max-w-full">
-        <div class="flex items-center gap-3 bg-quibble-sidebar border border-quibble-divider rounded-lg px-4 py-3 w-fit max-w-[420px]">
+        <div class="flex items-center gap-3 bg-quibble-sidebar border border-quibble-divider rounded-lg px-4 py-3 w-[420px] max-w-full">
           <svg class="w-8 h-10 flex-shrink-0 text-quibble-text-m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
             <path d="M14 2v6h6"/>
           </svg>
-          <div class="min-w-0">
-            <button type="button" class="download-btn block max-w-[280px] truncate text-left text-[15px] text-[#00a8fc] hover:underline" data-core="${esc(msg.coreKey)}" data-name="${esc(msg.filename || 'download.bin')}" data-mime="${esc(msg.mimeType || 'application/octet-stream')}" title="Download ${esc(msg.filename || 'file')}">${esc(msg.filename || 'file')}</button>
+          <div class="min-w-0 flex-1">
+            <button type="button" class="download-btn block w-full truncate text-left text-[15px] text-[#00a8fc] hover:underline" data-core="${esc(msg.coreKey)}" data-name="${esc(msg.filename || 'download.bin')}" data-mime="${esc(msg.mimeType || 'application/octet-stream')}" title="Download ${esc(msg.filename || 'file')}">${esc(msg.filename || 'file')}</button>
             <div class="text-xs text-quibble-text-m">${formatBytes(msg.size || 0)}</div>
           </div>
           <button type="button" class="download-btn ml-2 flex-shrink-0 text-quibble-text-m hover:text-quibble-text" data-core="${esc(msg.coreKey)}" data-name="${esc(msg.filename || 'download.bin')}" data-mime="${esc(msg.mimeType || 'application/octet-stream')}" title="Download" aria-label="Download">

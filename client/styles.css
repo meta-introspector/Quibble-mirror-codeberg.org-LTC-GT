@@ -603,8 +603,8 @@
   .w-\[380px\] {
     width: 380px;
   }
-  .w-fit {
-    width: fit-content;
+  .w-\[420px\] {
+    width: 420px;
   }
   .w-full {
     width: 100%;
@@ -621,14 +621,8 @@
   .max-w-\[90vw\] {
     max-width: 90vw;
   }
-  .max-w-\[280px\] {
-    max-width: 280px;
-  }
   .max-w-\[320px\] {
     max-width: 320px;
-  }
-  .max-w-\[420px\] {
-    max-width: 420px;
   }
   .max-w-full {
     max-width: 100%;

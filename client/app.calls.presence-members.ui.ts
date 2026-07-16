@@ -231,14 +231,7 @@ async function startCallRecording (): Promise<void> {
     recording.chunks = []
     if (parts.length > 0) {
       const blob = new Blob(parts, { type: mime })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = buildRecordingFileName()
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 2000)
+      downloadBlobToDisk(buildRecordingFileName(), blob).catch(() => {})
     }
   }
 
@@ -518,7 +511,7 @@ function createMemberEl ({ key, name, avatar, isOnline, isAway = false, isSelf, 
   const div = document.createElement('div')
   div.className = 'flex items-center gap-3 px-2 py-1.5 rounded hover:bg-quibble-hover cursor-pointer group'
   const av = avatar ? `<img src="${avatar}" class="w-full h-full object-cover">` : getDefaultAvatar(name)
-  const isFriend = key ? state.friends.get(key)?.status === 'friend' : false
+  const isFriend = key ? state.friends.has(key) : false
   const isMuted = key ? state.mutedUsers.has(key) : false
   const muteLabel = isMuted ? 'Unmute' : 'Mute'
   const dotClass = isAway ? 'bg-quibble-blurple' : 'bg-quibble-green'
@@ -576,6 +569,7 @@ dom.btnHome.addEventListener('click', () => {
   dom.welcomeState.classList.remove('hidden')
   dom.chatArea.classList.add('hidden')
   dom.dmArea.classList.add('hidden')
+  closeThreadPanel()
   dom.messageComposer.classList.add('hidden')
   dom.membersSidebar.classList.add('hidden')
   dom.emojiPicker.classList.add('hidden')

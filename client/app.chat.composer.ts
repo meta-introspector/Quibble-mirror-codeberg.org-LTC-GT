@@ -1,7 +1,39 @@
+let composerReplyTarget: ClientMessage | null = null
+let composerReplyRoom: string | null = null
+
+/**
+ * Enter reply mode: the next sent message will reference `msg` via `replyToId`.
+ * Shows the "Replying to …" bar above the composer and focuses the input.
+ */
+function beginReplyTo (msg: ClientMessage) {
+  if (!msg?.id || !state.activeRoom) return
+  composerReplyTarget = msg
+  composerReplyRoom = state.activeRoom
+  if (dom.replyBarText) {
+    dom.replyBarText.textContent = `${msg.senderName || 'Unknown'}: ${(msg.text || msg.filename || '').slice(0, 120)}`
+  }
+  dom.replyBar?.classList.remove('hidden')
+  dom.messageInput?.focus()
+}
+
+/** Exit reply mode and hide the reply bar. */
+function cancelReplyTo () {
+  composerReplyTarget = null
+  composerReplyRoom = null
+  dom.replyBar?.classList.add('hidden')
+}
+
+dom.btnCancelReply?.addEventListener('click', () => cancelReplyTo())
+
 dom.messageInput.addEventListener('keydown', (e: KeyboardEvent) => {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
     sendMessage()
+    return
+  }
+  if (e.key === 'Escape' && composerReplyTarget) {
+    e.preventDefault()
+    cancelReplyTo()
   }
 })
 
@@ -66,13 +98,20 @@ function sendMessage () {
     return
   }
 
+  // Only attach the reply reference if the reply was started in the room we are sending to.
+  const replyToId = (composerReplyTarget && composerReplyRoom === state.activeRoom)
+    ? composerReplyTarget.id
+    : undefined
+
   send({
     type: 'send-message',
     roomKey: state.activeRoom,
     channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general',
-    text
+    text,
+    ...(replyToId ? { replyToId } : {})
   })
 
+  cancelReplyTo()
   dom.messageInput.value = ''
   updateMessageInputSize()
 }

@@ -69,18 +69,56 @@ function renderReactionBar (msg: ClientMessage) {
 
   const chips = entries.map((entry) => {
     const stateClasses = entry.reacted
-      ? 'bg-quibble-blurple text-white border-quibble-blurple'
-      : 'bg-quibble-serverbar text-quibble-text-s border-quibble-divider hover:bg-quibble-hover'
+      ? 'bg-quibble-mention border-quibble-blurple text-quibble-text'
+      : 'bg-quibble-serverbar text-quibble-text-s border-transparent hover:border-quibble-text-m'
 
     return `
-      <button class="reaction-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] ${stateClasses}" data-reaction="${esc(entry.emoji)}">
+      <button type="button" class="reaction-chip reaction-pill ${stateClasses}" data-reaction="${esc(entry.emoji)}" aria-pressed="${entry.reacted}">
         ${renderReactionGlyph(entry.emoji)}
-        <span>${entry.count}</span>
+        <span class="tabular-nums">${entry.count}</span>
       </button>
     `
   }).join('')
 
-  return `<div class="flex flex-wrap gap-1 mt-1">${chips}</div>`
+  const addButton = `
+    <button type="button" class="reaction-add-btn reaction-pill px-2 border-transparent bg-quibble-serverbar text-quibble-text-m hover:border-quibble-text-m" title="Add reaction" aria-label="Add reaction">＋</button>
+  `
+
+  return `<div class="flex flex-wrap gap-1.5 mt-1.5">${chips}${addButton}</div>`
+}
+
+/**
+ * Return the quoted-preview HTML shown above a message that replies to another
+ * (`msg.replyToId`), or `''`. Clicks are wired via the `.reply-preview` class.
+ */
+function renderReplyPreview (msg: ClientMessage) {
+  if (!msg?.replyToId || !state.activeRoom) return ''
+  const roomMsgs = state.messagesByRoom.get(state.activeRoom) || []
+  const original = roomMsgs.find((m) => m.id === msg.replyToId)
+  const name = original ? (original.senderName || 'Unknown') : 'Unknown'
+  const excerpt = original ? (original.text || original.filename || '(message)').slice(0, 90) : 'Original message not loaded'
+  const miniAvatar = original
+    ? `<span class="w-4 h-4 rounded-full bg-quibble-blurple flex items-center justify-center text-[8px] font-bold flex-shrink-0 overflow-hidden">${getSenderAvatarMarkup(original)}</span>`
+    : ''
+  return `
+    <button type="button" class="reply-preview relative flex items-center gap-1.5 max-w-full mb-0.5 text-[12px] text-quibble-text-m hover:text-quibble-text-s" title="Jump to original message">
+      <span class="reply-spine" aria-hidden="true"></span>
+      ${miniAvatar}
+      <span class="font-medium" style="color:${original ? getNameColor(original.sender) : 'inherit'}">${esc(name)}</span>
+      <span class="truncate">${esc(excerpt)}</span>
+    </button>
+  `
+}
+
+/** Scroll the message with `msgId` into view and flash-highlight it briefly. */
+function jumpToMessage (msgId: string | undefined) {
+  if (!msgId) return
+  const safeId = CSS?.escape ? CSS.escape(msgId) : msgId
+  const el = getMessagesContainer().querySelector(`[data-msg-id="${safeId}"]`) as HTMLElement | null
+  if (!el) return
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  el.classList.add('bg-quibble-mention')
+  setTimeout(() => el.classList.remove('bg-quibble-mention'), 1500)
 }
 
 /** Send a toggle-reaction event to the backend for the given message and emoji. */
@@ -193,6 +231,40 @@ function wireMessageReactionControls (container: HTMLElement, msg: ClientMessage
       toggleMessageReaction(msg, (button as HTMLElement).dataset.reaction)
     })
   })
+}
+
+/**
+ * Return the floating hover toolbar shared by text and file messages.
+ * Shown on `group-hover` of the message row; callers skip it while inline-editing.
+ */
+function renderMessageActionBar (opts: { canEdit?: boolean, canDelete?: boolean } = {}) {
+  return `
+    <div class="hidden group-hover:flex absolute -top-3 right-4 gap-0.5 bg-quibble-sidebar border border-quibble-divider rounded-lg p-0.5 shadow-md z-10">
+      <button type="button" class="reply-btn msg-action-btn">Reply</button>
+      ${opts.canEdit ? '<button type="button" class="edit-btn msg-action-btn">Edit</button>' : ''}
+      ${opts.canDelete ? '<button type="button" class="delete-btn msg-action-btn">Delete</button>' : ''}
+      <button type="button" class="pin-btn msg-action-btn">Pin</button>
+      <button type="button" class="thread-btn msg-action-btn">Thread</button>
+      <button type="button" class="reaction-add-btn msg-action-btn">React</button>
+    </div>
+  `
+}
+
+/** Wire action bar buttons (plus thread link and reaction chips) inside a message row. */
+function wireMessageActionBar (container: HTMLElement, msg: ClientMessage) {
+  container.querySelector('.reply-btn')?.addEventListener('click', () => beginReplyTo(msg))
+  container.querySelector('.edit-btn')?.addEventListener('click', () => beginInlineEdit(msg))
+  container.querySelector('.delete-btn')?.addEventListener('click', () => {
+    if (!msg.id || !state.activeRoom) return
+    send({ type: 'delete-message', roomKey: state.activeRoom, messageId: msg.id })
+  })
+  container.querySelector('.pin-btn')?.addEventListener('click', () => {
+    if (!msg.id || !state.activeRoom) return
+    send({ type: 'pin-message', roomKey: state.activeRoom, channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general', messageId: msg.id })
+  })
+  container.querySelector('.thread-btn')?.addEventListener('click', () => openThreadPanel(msg.id))
+  container.querySelector('.thread-link')?.addEventListener('click', () => openThreadPanel(msg.id))
+  wireMessageReactionControls(container, msg)
 }
 
 /** Return the correct message list container for DM (`dmMessages`) or room (`messages`). */
@@ -309,11 +381,44 @@ function getPreviousGroupableMessage (messages: ClientMessage[], startIndex: num
 
 /** Dispatch to the correct typed element builder based on `msg.type`. */
 function createMessageEl (msg: ClientMessage, lastSender: string | null, lastTime: number) {
+  if (msg._deleted) return createDeletedMessageEl(msg, lastSender, lastTime)
   if (msg.type === 'system') return createSystemMessageEl(msg)
   if (msg.type === 'file') return createFileMessageEl(msg, lastSender, lastTime)
   if (msg.type === 'voice') return createVoiceMessageEl(msg)
   if (msg.type === 'text') return createTextMessageEl(msg, lastSender, lastTime)
   return null
+}
+
+/**
+ * Build a tombstone row shown in place of a deleted message.
+ * Keeps the avatar + sender header when the message starts a group so
+ * following grouped messages don't lose their anchor.
+ */
+function createDeletedMessageEl (msg: ClientMessage, lastSender: string | null, lastTime: number) {
+  const grouped = msg.sender === lastSender && (msg.timestamp - lastTime) < 420000
+  const div = document.createElement('div')
+  div.dataset.msgId = msg.id || ''
+  const tombstone = '<div class="text-sm italic text-quibble-text-m leading-relaxed">This message was deleted</div>'
+
+  if (grouped) {
+    div.className = 'flex pl-[72px] pr-4 py-0.5'
+    div.innerHTML = `<div class="min-w-0 flex-1">${tombstone}</div>`
+    return div
+  }
+
+  const avatar = getSenderAvatarMarkup(msg)
+  div.className = 'flex gap-4 px-4 pt-4 pb-0.5'
+  div.innerHTML = `
+    <div class="w-10 h-10 rounded-full bg-quibble-blurple flex items-center justify-center text-sm font-bold flex-shrink-0 overflow-hidden mt-0.5">${avatar}</div>
+    <div class="min-w-0 flex-1">
+      <div class="flex items-baseline gap-2">
+        <span class="font-medium text-sm" style="color:${getNameColor(msg.sender)}">${esc(msg.senderName || 'Unknown')}</span>
+        <span class="text-[11px] text-quibble-text-m">${formatDate(msg.timestamp)}</span>
+      </div>
+      ${tombstone}
+    </div>
+  `
+  return div
 }
 
 /** Return avatar `<img>` or initials fallback HTML for the message sender. */
@@ -394,38 +499,59 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
   const wrapper = document.createElement('div')
   wrapper.dataset.msgId = msg.id || ''
   const reactionBar = renderReactionBar(msg)
+  const admins = state.roomAdmins.get(state.activeRoom || '') || new Set()
+  const canDelete = msg.sender === state.identity?.publicKey || (!!state.identity?.publicKey && admins.has(state.identity.publicKey))
 
-  // Re-validate the preview at render time (defense in depth: old logs or an
-  // unpatched peer server could carry records the upload path never checked).
   const previewHtml = isPreviewDataUrl(msg.preview)
     ? `<img src="${msg.preview}" alt="${esc(msg.filename || 'image')}" title="Open full image" class="media-preview rounded-md max-w-[320px] max-h-[320px] mb-1 cursor-pointer object-contain">`
     : ''
 
-  const fileCard = `
-    <div class="bg-quibble-serverbar rounded-md px-3 py-2 mt-1 max-w-full">
-      ${previewHtml}
-      <div class="inline-flex items-center gap-3 max-w-full">
-        <span class="text-xl">📎</span>
-        <div class="min-w-0">
-          <div class="text-sm text-quibble-text truncate">${esc(msg.filename || 'file')}</div>
-          <div class="text-xs text-quibble-text-m">${formatBytes(msg.size || 0)}</div>
-        </div>
-        <button class="download-btn ml-2 px-2 py-1 rounded bg-quibble-blurple text-white text-xs" data-core="${esc(msg.coreKey)}" data-name="${esc(msg.filename || 'download.bin')}" data-mime="${esc(msg.mimeType || 'application/octet-stream')}">Download</button>
-        <button class="pin-btn px-2 py-1 rounded bg-quibble-active text-quibble-text text-xs" data-id="${esc(msg.id || '')}">Pin</button>
-        <button class="thread-btn px-2 py-1 rounded bg-quibble-active text-quibble-text text-xs" data-id="${esc(msg.id || '')}">Thread</button>
-        <button class="reaction-add-btn px-2 py-1 rounded bg-quibble-active text-quibble-text text-xs" data-id="${esc(msg.id || '')}">React</button>
+  // Images render bare (just the preview); other files get the card with download.
+  const fileCard = previewHtml
+    ? `
+      <div class="mt-1 max-w-full">
+        ${previewHtml}
+        ${reactionBar}
+        ${renderThreadLink(msg)}
       </div>
-      ${reactionBar}
-    </div>
-  `
+    `
+    : `
+      <div class="mt-1 max-w-full">
+        <div class="flex items-center gap-3 bg-quibble-sidebar border border-quibble-divider rounded-lg px-4 py-3 w-[420px] max-w-full">
+          <svg class="w-8 h-10 flex-shrink-0 text-quibble-text-m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <path d="M14 2v6h6"/>
+          </svg>
+          <div class="min-w-0 flex-1">
+            <button type="button" class="download-btn block w-full truncate text-left text-[15px] text-[#00a8fc] hover:underline" data-core="${esc(msg.coreKey)}" data-name="${esc(msg.filename || 'download.bin')}" data-mime="${esc(msg.mimeType || 'application/octet-stream')}" title="Download ${esc(msg.filename || 'file')}">${esc(msg.filename || 'file')}</button>
+            <div class="text-xs text-quibble-text-m">${formatBytes(msg.size || 0)}</div>
+          </div>
+          <button type="button" class="download-btn ml-2 flex-shrink-0 text-quibble-text-m hover:text-quibble-text" data-core="${esc(msg.coreKey)}" data-name="${esc(msg.filename || 'download.bin')}" data-mime="${esc(msg.mimeType || 'application/octet-stream')}" title="Download" aria-label="Download">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"/>
+              <path d="m7 10 5 5 5-5"/>
+              <path d="M5 21h14"/>
+            </svg>
+          </button>
+        </div>
+        ${reactionBar}
+        ${renderThreadLink(msg)}
+      </div>
+    `
+
+  const actionBar = renderMessageActionBar({ canDelete })
 
   if (grouped) {
-    wrapper.className = 'flex pl-[72px] pr-4 py-0.5 relative group'
-    wrapper.innerHTML = `<div class="min-w-0 flex-1">${fileCard}</div>`
+    wrapper.className = 'flex pl-[72px] pr-4 py-0.5 relative group hover:bg-white/[0.02]'
+    wrapper.innerHTML = `
+      <span class="absolute left-4 top-1 text-[10px] text-quibble-text-m opacity-0 group-hover:opacity-100 w-[44px] text-right">${formatTimeShort(msg.timestamp)}</span>
+      <div class="min-w-0 flex-1">${fileCard}</div>
+      ${actionBar}
+    `
   } else {
     const avatar = getSenderAvatarMarkup(msg)
 
-    wrapper.className = 'flex gap-4 px-4 pt-4 pb-0.5'
+    wrapper.className = 'flex gap-4 px-4 pt-4 pb-0.5 relative group hover:bg-white/[0.02]'
     wrapper.innerHTML = `
       <div class="w-10 h-10 rounded-full bg-quibble-blurple flex items-center justify-center text-sm font-bold flex-shrink-0 overflow-hidden mt-0.5">${avatar}</div>
       <div class="min-w-0 flex-1">
@@ -435,38 +561,26 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
         </div>
         ${fileCard}
       </div>
+      ${actionBar}
     `
   }
 
-  wrapper.querySelector('.media-preview')?.addEventListener('click', () => {
-    if (!msg.coreKey) return
-    window.open(buildMediaUrl(msg.coreKey, msg.filename || 'file', msg.mimeType || 'application/octet-stream'), '_blank')
-  })
+  wrapper.querySelector('.media-preview')?.addEventListener('click', () => openImageLightbox(msg))
 
-  wrapper.querySelector('.download-btn')?.addEventListener('click', (ev) => {
-    const btn = ev.currentTarget as HTMLElement
-    send({
-      type: 'download-file',
-      roomKey: state.activeRoom,
-      coreKey: btn.dataset.core,
-      fileName: btn.dataset.name,
-      mimeType: btn.dataset.mime
+  wrapper.querySelectorAll('.download-btn').forEach((button) => {
+    button.addEventListener('click', (ev) => {
+      const btn = ev.currentTarget as HTMLElement
+      send({
+        type: 'download-file',
+        roomKey: state.activeRoom,
+        coreKey: btn.dataset.core,
+        fileName: btn.dataset.name,
+        mimeType: btn.dataset.mime
+      })
     })
   })
 
-  wrapper.querySelector('.pin-btn')?.addEventListener('click', (ev) => {
-    const id = (ev.currentTarget as HTMLElement).dataset.id
-    if (!id || !state.activeRoom) return
-    send({ type: 'pin-message', roomKey: state.activeRoom, channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general', messageId: id })
-  })
-
-  wrapper.querySelector('.thread-btn')?.addEventListener('click', (ev) => {
-    const id = (ev.currentTarget as HTMLElement).dataset.id
-    if (!id) return
-    openThreadPanel(id)
-  })
-
-  wireMessageReactionControls(wrapper, msg)
+  wireMessageActionBar(wrapper, msg)
 
   return wrapper
 }
@@ -477,12 +591,16 @@ function createFileMessageEl (msg: ClientMessage, lastSender: string | null, las
  * Grouped with the previous message when same sender within 7 minutes.
  */
 function createTextMessageEl (msg: ClientMessage, lastSender: string | null, lastTime: number) {
-  const grouped = msg.sender === lastSender && (msg.timestamp - lastTime) < 420000
+  const grouped = !msg.replyToId && msg.sender === lastSender && (msg.timestamp - lastTime) < 420000
   const div = document.createElement('div')
   div.dataset.msgId = msg.id || ''
   const reactionBar = renderReactionBar(msg)
+  const threadLink = renderThreadLink(msg)
+  const replyPreview = renderReplyPreview(msg)
   const previews = renderUrlPreviews(msg)
   const canEdit = msg.sender === state.identity?.publicKey
+  const admins = state.roomAdmins.get(state.activeRoom || '') || new Set()
+  const canDelete = canEdit || (!!state.identity?.publicKey && admins.has(state.identity.publicKey))
   const isEditing = canEdit && msg.id && msg.id === inlineEditMessageId
   const editedBadge = msg.editedAt ? '<span class="ml-1 text-[11px] text-quibble-text-m">(edited)</span>' : ''
   const editValue = esc(inlineEditDraft || msg.text || '')
@@ -504,38 +622,29 @@ function createTextMessageEl (msg: ClientMessage, lastSender: string | null, las
   `
 
   if (grouped) {
-    div.className = 'flex pl-[72px] pr-4 py-0.5 relative group'
+    div.className = 'flex pl-[72px] pr-4 py-0.5 relative group hover:bg-white/[0.02]'
     div.innerHTML = `
       <span class="absolute left-4 top-1 text-[10px] text-quibble-text-m opacity-0 group-hover:opacity-100 w-[44px] text-right">${formatTimeShort(msg.timestamp)}</span>
       <div class="min-w-0 flex-1">
         ${isEditing ? editField : `<div class="text-sm text-quibble-text-s leading-relaxed break-words">${formatContent(msg.text || '')}${editedBadge}</div>`}
         ${isEditing ? '' : previews}
         ${isEditing ? '' : reactionBar}
+        ${isEditing ? '' : threadLink}
       </div>
-      <div class="${isEditing ? 'hidden' : 'opacity-0 group-hover:opacity-100'} flex gap-1 ml-2">
-        ${canEdit ? '<button class="edit-btn px-2 py-0.5 rounded bg-quibble-active text-[11px]">Edit</button>' : ''}
-        <button class="pin-btn px-2 py-0.5 rounded bg-quibble-active text-[11px]">Pin</button>
-        <button class="thread-btn px-2 py-0.5 rounded bg-quibble-active text-[11px]">Thread</button>
-        <button class="reaction-add-btn px-2 py-0.5 rounded bg-quibble-active text-[11px]">React</button>
-      </div>
+      ${isEditing ? '' : renderMessageActionBar({ canEdit, canDelete })}
     `
-    div.querySelector('.edit-btn')?.addEventListener('click', () => beginInlineEdit(msg))
     wireInlineEditEvents(div, msg)
-    div.querySelector('.pin-btn')?.addEventListener('click', () => {
-      if (!msg.id || !state.activeRoom) return
-      send({ type: 'pin-message', roomKey: state.activeRoom, channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general', messageId: msg.id })
-    })
-    div.querySelector('.thread-btn')?.addEventListener('click', () => openThreadPanel(msg.id))
-    wireMessageReactionControls(div, msg)
+    wireMessageActionBar(div, msg)
     return div
   }
 
   const avatar = getSenderAvatarMarkup(msg)
 
-  div.className = 'flex gap-4 px-4 pt-4 pb-0.5'
+  div.className = 'flex gap-4 px-4 pt-4 pb-0.5 relative group hover:bg-white/[0.02]'
   div.innerHTML = `
     <div class="w-10 h-10 rounded-full bg-quibble-blurple flex items-center justify-center text-sm font-bold flex-shrink-0 overflow-hidden mt-0.5">${avatar}</div>
     <div class="min-w-0 flex-1">
+      ${replyPreview}
       <div class="flex items-baseline gap-2">
         <span class="font-medium text-sm" style="color:${getNameColor(msg.sender)}">${esc(msg.senderName || 'Unknown')}</span>
         <span class="text-[11px] text-quibble-text-m">${formatDate(msg.timestamp)}</span>
@@ -543,23 +652,14 @@ function createTextMessageEl (msg: ClientMessage, lastSender: string | null, las
       ${isEditing ? editField : `<div class="text-sm text-quibble-text-s leading-relaxed break-words">${formatContent(msg.text || '')}${editedBadge}</div>`}
       ${isEditing ? '' : previews}
       ${isEditing ? '' : reactionBar}
-      <div class="${isEditing ? 'hidden' : 'flex'} gap-1 mt-1">
-        ${canEdit ? '<button class="edit-btn px-2 py-0.5 rounded bg-quibble-active text-[11px]">Edit</button>' : ''}
-        <button class="pin-btn px-2 py-0.5 rounded bg-quibble-active text-[11px]">Pin</button>
-        <button class="thread-btn px-2 py-0.5 rounded bg-quibble-active text-[11px]">Thread</button>
-        <button class="reaction-add-btn px-2 py-0.5 rounded bg-quibble-active text-[11px]">React</button>
-      </div>
+      ${isEditing ? '' : threadLink}
     </div>
+    ${isEditing ? '' : renderMessageActionBar({ canEdit, canDelete })}
   `
 
-  div.querySelector('.edit-btn')?.addEventListener('click', () => beginInlineEdit(msg))
   wireInlineEditEvents(div, msg)
-  div.querySelector('.pin-btn')?.addEventListener('click', () => {
-    if (!msg.id || !state.activeRoom) return
-    send({ type: 'pin-message', roomKey: state.activeRoom, channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general', messageId: msg.id })
-  })
-  div.querySelector('.thread-btn')?.addEventListener('click', () => openThreadPanel(msg.id))
-  wireMessageReactionControls(div, msg)
+  wireMessageActionBar(div, msg)
+  div.querySelector('.reply-preview')?.addEventListener('click', () => jumpToMessage(msg.replyToId))
 
   return div
 }

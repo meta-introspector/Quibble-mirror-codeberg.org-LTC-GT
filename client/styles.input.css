@@ -2,6 +2,24 @@
 @config "../tailwind.config.cjs";
 @import "tailwindcss";
 
+@layer components {
+  /* Button inside the floating hover toolbar on a message row. */
+  .msg-action-btn { @apply px-2.5 py-1 rounded-md text-[12px] hover:bg-quibble-hover; }
+  /* Base shape shared by reaction chips and the add-reaction (＋) pill. */
+  .reaction-pill { @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[12px] transition-colors; }
+
+  .reply-spine {
+    position: absolute;
+    left: -36px;
+    top: 50%;
+    width: 32px;
+    height: 14px;
+    border-left: 2px solid #4e5058;
+    border-top: 2px solid #4e5058;
+    border-top-left-radius: 6px;
+  }
+}
+
 body { font-family: 'Geist', 'Segoe UI', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }

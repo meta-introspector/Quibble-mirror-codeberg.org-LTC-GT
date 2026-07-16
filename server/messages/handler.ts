@@ -53,6 +53,7 @@ export async function handleSendMessage (ctx: PipelineContext) {
 
   const chatMsg: TextMessage & { channelId?: string; threadRootId?: string } = { ...textMsg(String(msg.text || ''), identity), channelId }
   if (msg.threadRootId) chatMsg.threadRootId = String(msg.threadRootId)
+  if (msg.replyToId) chatMsg.replyToId = String(msg.replyToId)
   await room.append(chatMsg)
 }
 
@@ -88,6 +89,55 @@ export async function handleEditMessage (ctx: PipelineContext) {
     threadRootId: targetRecord.threadRootId ? String(targetRecord.threadRootId) : null
   }, identity))
 }
+
+export async function handleDeleteMessage(ctx: PipelineContext) {
+  const { ws, quibble, identity, msg } = ctx;
+
+  const room = quibble.rooms.get(String(msg.roomKey || ""));
+  if (!room || !msg.messageId) return;
+
+  const target = await findMessageById(room, String(msg.messageId));
+  if (!target || target.type !== "text" && target.type !== 'file') {
+    ws.send(
+      JSON.stringify({
+        type: "error",
+        message: "Message not found or can't detele.",
+      }),
+    );
+    return;
+  }
+
+  const senderHex = b4a.toString(identity.publicKey, "hex");
+  const canDelete =
+    target.sender === senderHex || (await isRoomAdmin(room, senderHex));
+  if (!canDelete) {
+    ws.send(
+      JSON.stringify({
+        type: "error",
+        message:
+          "Only the original sender or a room admin can delete this message.",
+      }),
+    );
+    return;
+  }
+
+  const targetRecord = target as unknown as Record<string, unknown>;
+  await room.append(
+    systemMsg(
+      "message-delete",
+      {
+        messageId: String(msg.messageId),
+        channelId: String(targetRecord.channelId || "general"),
+        dmKey: targetRecord.dmKey ? String(targetRecord.dmKey) : null,
+        threadRootId: targetRecord.threadRootId
+          ? String(targetRecord.threadRootId)
+          : null,
+      },
+      identity,
+    ),
+  );
+}
+
 
 /** Toggles an emoji reaction on a message - adds if not present, removes if already set. */
 export async function handleToggleMessageReaction (ctx: PipelineContext) {
@@ -228,7 +278,8 @@ export async function handleUploadFile (ctx: PipelineContext) {
     await sendFile(tempPath, quibble.store, room, identity, {
       channelId,
       threadRootId: msg.threadRootId ? String(msg.threadRootId) : undefined,
-      preview
+      preview,
+      fileName: safeName
     })
   } finally {
     try { unlinkSync(tempPath) } catch {}
@@ -254,6 +305,8 @@ export async function handlePinMessage (ctx: PipelineContext) {
     channelId: String(msg.channelId || 'general')
   }, identity))
 }
+
+
 
 /** Appends a message-unpin event to the room log; any non-banned member may unpin. */
 export async function handleUnpinMessage (ctx: PipelineContext) {

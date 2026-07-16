@@ -30,6 +30,7 @@ interface BaseMessage {
 interface TextMessage extends BaseMessage {
   type: 'text'
   text: string
+  replyToId?: string
 }
 
 interface SystemMessage extends BaseMessage {
@@ -93,6 +94,7 @@ interface SendFileOpts {
   channelId?: string
   threadRootId?: string
   preview?: string | null
+  fileName?: string
 }
 
 // ─── ICE / RTC ───
@@ -268,6 +270,7 @@ interface ClientMessage {
   preview?: string | null
   channelId?: string | null
   threadRootId?: string
+  replyToId?: string
   dmKey?: string
   dmParticipants?: string[]
   targetId?: string

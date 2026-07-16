@@ -32,7 +32,8 @@ const BLOCK_SIZE = 64 * 1024 // 64 KiB per Hypercore block
 export async function sendFile (filePath: string, store: CorestoreType, room: import('./room.js').Room, identity: Identity, opts: SendFileOpts = {}) {
   const resolved = path.resolve(filePath)
   const stat = fs.statSync(resolved)
-  const filename = path.basename(resolved)
+  // Uploads pass the original name via opts; the on-disk path may be a temp file.
+  const filename = opts.fileName || path.basename(resolved)
   const size = stat.size
 
   // Create a dedicated Hypercore for this file

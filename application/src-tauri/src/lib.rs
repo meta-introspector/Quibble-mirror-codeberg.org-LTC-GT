@@ -25,13 +25,13 @@ struct ServerProcess(Mutex<Option<Child>>);
 
 /// Spawn the Quibble Node.js backend server.
 fn spawn_server(project_root: &str) -> std::io::Result<Child> {
-    // We run `node dist/ui/server.js` from the project root.
+    // We run `node dist/server/server.js` from the project root.
     // The beforeDevCommand / beforeBuildCommand already ran `pnpm install && pnpm build:ts`,
     // so dist/ should exist.
     #[cfg(target_os = "windows")]
     {
         Command::new("cmd")
-            .args(["/C", "node", "dist/ui/server.js"])
+            .args(["/C", "node", "dist/server/server.js"])
             .current_dir(project_root)
             .env("PORT", "3000")
             .env("HOST", "127.0.0.1")
@@ -41,7 +41,7 @@ fn spawn_server(project_root: &str) -> std::io::Result<Child> {
     #[cfg(not(target_os = "windows"))]
     {
         Command::new("node")
-            .arg("dist/ui/server.js")
+            .arg("dist/server/server.js")
             .current_dir(project_root)
             .env("PORT", "3000")
             .env("HOST", "127.0.0.1")
@@ -83,6 +83,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_fs::init())
         .setup(|app| {
             // Determine project root (one level up from application/)
             let project_root = {

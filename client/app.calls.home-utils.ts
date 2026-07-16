@@ -50,60 +50,6 @@ dom.btnClearPinView?.addEventListener('click', () => {
   dom.pinnedBar?.classList.add('hidden')
 })
 
-function openThreadPanel (rootId: string) {
-  state.activeThreadRootId = rootId
-  renderThreadPanel()
-}
-
-function closeThreadPanel () {
-  state.activeThreadRootId = null
-  dom.threadPanel?.classList.add('hidden')
-  if (dom.threadMessages) dom.threadMessages.innerHTML = ''
-}
-
-function renderThreadPanel () {
-  if (!state.activeRoom || !dom.threadPanel) return
-  if (!state.activeThreadRootId) {
-    dom.threadPanel.classList.add('hidden')
-    return
-  }
-
-  const roomMsgs = state.messagesByRoom.get(state.activeRoom) || []
-  const root = roomMsgs.find((m) => m.id === state.activeThreadRootId)
-  if (!root) {
-    closeThreadPanel()
-    return
-  }
-
-  dom.threadPanel.classList.remove('hidden')
-  dom.threadRoot.textContent = `${root.senderName || 'Unknown'}: ${(root.text || root.filename || '').slice(0, 120)}`
-  dom.threadMessages.innerHTML = ''
-
-  const replies = roomMsgs.filter((m) => m.threadRootId === state.activeThreadRootId)
-  for (const msg of replies) {
-    const row = document.createElement('div')
-    row.className = 'bg-quibble-serverbar rounded p-2 text-xs'
-    row.innerHTML = `<p class="text-quibble-text">${esc(msg.senderName || 'Unknown')}</p><p class="text-quibble-text-s mt-1">${formatContent(msg.text || msg.filename || '')}</p>`
-    dom.threadMessages.appendChild(row)
-  }
-}
-
-dom.btnCloseThread?.addEventListener('click', () => closeThreadPanel())
-dom.btnSendThread?.addEventListener('click', () => {
-  if (!state.activeThreadRootId) return
-  const text = (dom.threadInput?.value || '').trim()
-  if (!text || !state.activeRoom) return
-
-  send({
-    type: 'send-message',
-    roomKey: state.activeRoom,
-    channelId: state.activeTextChannelByRoom.get(state.activeRoom) || 'general',
-    text,
-    threadRootId: state.activeThreadRootId
-  })
-  dom.threadInput.value = ''
-})
-
 function addCallEventCard (msg: ClientMessage, opts: { persist?: boolean } = {}) {
   if (!state.activeRoom || !msg?.data) return
   if (!callMatchesCurrentView(msg.data, state.activeRoom)) return
@@ -439,6 +385,33 @@ function fileToDataURL (file: Blob): Promise<string> {
     reader.onerror = reject
     reader.readAsDataURL(file)
   })
+}
+
+/**
+ * Save a blob to disk. In the Tauri desktop app WKWebView/WebKitGTK ignore
+ * anchor `download` clicks, so use the native save dialog + fs plugin there;
+ * in the browser fall back to the usual object-URL anchor download.
+ */
+async function downloadBlobToDisk (fileName: string, blob: Blob): Promise<void> {
+  const tauri = (window as any).__TAURI__
+  if (tauri?.dialog?.save && tauri?.fs?.writeFile) {
+    try {
+      const path = await tauri.dialog.save({ defaultPath: fileName })
+      if (!path) return // user cancelled the save dialog
+      await tauri.fs.writeFile(path, new Uint8Array(await blob.arrayBuffer()))
+      return
+    } catch {
+      // fall through to the anchor download
+    }
+  }
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
 function base64ToBlob (base64: string, type: string) {

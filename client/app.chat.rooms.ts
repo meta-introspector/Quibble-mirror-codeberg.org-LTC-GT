@@ -146,6 +146,7 @@ function selectRoom (keyHex: string) {
 
     dom.chatArea.classList.add('hidden')
     dom.dmArea.classList.remove('hidden')
+    closeThreadPanel()
 
     dom.roomTitle.textContent = `@${displayName}`
     dom.channelItems.classList.add('hidden')

@@ -75,7 +75,7 @@ steps:
       - |
         API="$CI_FORGE_URL/api/v1/repos/$CI_REPO"
         LATEST=$(curl -sf -H "Authorization: token $RELEASE_TOKEN" "$API/releases/latest" | jq -r '.tag_name // empty' || true)
-        # note: no shell ${...} expansions in here — Woodpecker substitutes them away before the shell runs
+        # note: avoid dollar-brace shell expansions in here — Woodpecker substitutes them away before the shell runs
         case "$LATEST" in
           "$VERSION_MAJOR.$VERSION_MINOR".*)
             PATCH=$(echo "$LATEST" | cut -d. -f3)

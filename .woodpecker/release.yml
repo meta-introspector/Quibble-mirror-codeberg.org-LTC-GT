@@ -1,0 +1,54 @@
+# Bump these to change the version line. First release on a new line uses
+# VERSION_PATCH as-is; after that the patch auto-increments from the latest
+# release (e.g. base 0.0.1 -> 0.0.1, 0.0.2, ... ; change base to 1.9.9 -> 1.9.9, 1.9.10, ...).
+variables:
+  - &version_major "0"
+  - &version_minor "0"
+  - &version_patch "1"
+
+when:
+  - event: push
+    branch: main
+
+depends_on:
+  - test-client
+  - test-desktop
+  - test-hyperdrive
+  - test-lib
+  - test-server
+
+steps:
+  - name: release
+    image: alpine:3
+    environment:
+      VERSION_MAJOR: *version_major
+      VERSION_MINOR: *version_minor
+      VERSION_PATCH: *version_patch
+      RELEASE_TOKEN:
+        from_secret: release_token
+    commands:
+      - apk add --no-cache curl jq git
+      - |
+        API="$CI_FORGE_URL/api/v1/repos/$CI_REPO"
+        LATEST=$(curl -sf -H "Authorization: token $RELEASE_TOKEN" "$API/releases/latest" | jq -r '.tag_name // empty' || true)
+        case "$LATEST" in
+          "$VERSION_MAJOR.$VERSION_MINOR".*)
+            NEXT="$VERSION_MAJOR.$VERSION_MINOR.$(( ${LATEST##*.} + 1 ))" ;;
+          *)
+            # no releases yet, or the major.minor base changed: start fresh from the vars
+            NEXT="$VERSION_MAJOR.$VERSION_MINOR.$VERSION_PATCH" ;;
+        esac
+        # release notes: one line per commit landed on main since the last release
+        git config --global --add safe.directory "$(pwd)"
+        git fetch --tags --force 2>/dev/null || true
+        BODY=$(git log --first-parent --pretty='- %s' "$LATEST..$CI_COMMIT_SHA" 2>/dev/null || true)
+        [ -n "$BODY" ] || BODY="- $(git log -1 --pretty=%s "$CI_COMMIT_SHA")"
+        echo "Latest release: '$LATEST' -> creating $NEXT"
+        jq -n --arg tag "$NEXT" --arg sha "$CI_COMMIT_SHA" --arg body "$BODY" \
+          '{tag_name: $tag, name: $tag, target_commitish: $sha, body: $body}' \
+        | curl -sf -X POST \
+            -H "Authorization: token $RELEASE_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d @- \
+            "$API/releases" > /dev/null
+        echo "Released $NEXT"

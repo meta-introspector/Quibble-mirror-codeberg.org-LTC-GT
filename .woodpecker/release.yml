@@ -35,7 +35,8 @@ steps:
       - pnpm install
       - pnpm run build:ts
       - mkdir -p release-assets
-      - cd application/src-tauri && npx @tauri-apps/cli build --bundles appimage && cd ../..
+      # Woodpecker sets CI=woodpecker; tauri-cli only accepts true/false
+      - cd application/src-tauri && CI=true npx @tauri-apps/cli build --bundles appimage && cd ../..
       - find application/src-tauri/target -name '*.AppImage' -exec cp {} release-assets/ \;
       - ls -l release-assets
 
@@ -56,7 +57,7 @@ steps:
       - mkdir -p release-assets
       - rustup target add x86_64-pc-windows-msvc
       - curl -sL https://github.com/rust-cross/cargo-xwin/releases/latest/download/cargo-xwin-x86_64-unknown-linux-musl.tar.gz | tar xz -C $HOME/.cargo/bin
-      - cd application/src-tauri && npx @tauri-apps/cli build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis && cd ../..
+      - cd application/src-tauri && CI=true npx @tauri-apps/cli build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis && cd ../..
       - find application/src-tauri/target -name '*setup*.exe' -exec cp {} release-assets/ \;
       - ls -l release-assets
 

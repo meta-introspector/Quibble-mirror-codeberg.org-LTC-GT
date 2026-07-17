@@ -18,6 +18,48 @@ depends_on:
   - test-server
 
 steps:
+  - name: build-linux-appimage
+    image: node:22
+    environment:
+      # appimagetool/linuxdeploy need FUSE, which docker lacks; extract-and-run avoids it
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+      NO_STRIP: "true"
+    commands:
+      - apt-get update -qq
+      - apt-get install -y -qq curl build-essential pkg-config libssl-dev
+          libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+      - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
+      - export PATH="$HOME/.cargo/bin:$PATH"
+      - npm install -g pnpm
+      - pnpm config set minimum-release-age 0
+      - pnpm install
+      - pnpm run build:ts
+      - mkdir -p release-assets
+      - cd application/src-tauri && npx @tauri-apps/cli build --bundles appimage && cd ../..
+      - find application/src-tauri/target -name '*.AppImage' -exec cp {} release-assets/ \;
+      - ls -l release-assets
+
+  # ponytail: experimental Linux->Windows cross-compile; failure:ignore so it never blocks a release
+  - name: build-windows-nsis
+    image: node:22
+    failure: ignore
+    commands:
+      - apt-get update -qq
+      - apt-get install -y -qq curl build-essential pkg-config libssl-dev
+          nsis lld llvm clang
+      - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
+      - export PATH="$HOME/.cargo/bin:$PATH"
+      - npm install -g pnpm
+      - pnpm config set minimum-release-age 0
+      - pnpm install
+      - pnpm run build:ts
+      - mkdir -p release-assets
+      - rustup target add x86_64-pc-windows-msvc
+      - curl -sL https://github.com/rust-cross/cargo-xwin/releases/latest/download/cargo-xwin-x86_64-unknown-linux-musl.tar.gz | tar xz -C $HOME/.cargo/bin
+      - cd application/src-tauri && npx @tauri-apps/cli build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis && cd ../..
+      - find application/src-tauri/target -name '*setup*.exe' -exec cp {} release-assets/ \;
+      - ls -l release-assets
+
   - name: release
     image: alpine:3
     environment:
@@ -44,11 +86,20 @@ steps:
         BODY=$(git log --first-parent --pretty='- %s' "$LATEST..$CI_COMMIT_SHA" 2>/dev/null || true)
         [ -n "$BODY" ] || BODY="- $(git log -1 --pretty=%s "$CI_COMMIT_SHA")"
         echo "Latest release: '$LATEST' -> creating $NEXT"
-        jq -n --arg tag "$NEXT" --arg sha "$CI_COMMIT_SHA" --arg body "$BODY" \
+        RELEASE_ID=$(jq -n --arg tag "$NEXT" --arg sha "$CI_COMMIT_SHA" --arg body "$BODY" \
           '{tag_name: $tag, name: $tag, target_commitish: $sha, body: $body}' \
         | curl -sf -X POST \
             -H "Authorization: token $RELEASE_TOKEN" \
             -H "Content-Type: application/json" \
             -d @- \
-            "$API/releases" > /dev/null
-        echo "Released $NEXT"
+            "$API/releases" | jq -r '.id')
+        echo "Released $NEXT (id $RELEASE_ID)"
+        # attach any binaries the build steps produced
+        for f in release-assets/*; do
+          [ -f "$f" ] || continue
+          echo "Uploading $(basename "$f")"
+          curl -sf -X POST \
+            -H "Authorization: token $RELEASE_TOKEN" \
+            -F "attachment=@$f" \
+            "$API/releases/$RELEASE_ID/assets?name=$(basename "$f")" > /dev/null
+        done

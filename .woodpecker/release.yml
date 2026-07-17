@@ -47,8 +47,9 @@ steps:
     failure: ignore
     commands:
       - apt-get update -qq
+      # libayatana-appindicator3-dev: tauri-cli probes the host for it even on cross builds
       - apt-get install -y -qq curl build-essential pkg-config libssl-dev
-          nsis lld llvm clang
+          nsis lld llvm clang libayatana-appindicator3-dev
       - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
       - export PATH="$HOME/.cargo/bin:$PATH"
       - npm install -g pnpm

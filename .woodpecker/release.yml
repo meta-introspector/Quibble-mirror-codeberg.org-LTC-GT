@@ -28,6 +28,7 @@ steps:
       - apt-get update -qq
       - apt-get install -y -qq curl build-essential pkg-config libssl-dev
           libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+          xdg-utils file
       - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path
       - export PATH="$HOME/.cargo/bin:$PATH"
       - npm install -g pnpm
@@ -36,7 +37,7 @@ steps:
       - pnpm run build:ts
       - mkdir -p release-assets
       # Woodpecker sets CI=woodpecker; tauri-cli only accepts true/false
-      - cd application/src-tauri && CI=true npx @tauri-apps/cli build --bundles appimage && cd ../..
+      - ( cd application/src-tauri && CI=true npx @tauri-apps/cli build --bundles appimage )
       - find application/src-tauri/target -name '*.AppImage' -exec cp {} release-assets/ \;
       - ls -l release-assets
 
@@ -57,7 +58,7 @@ steps:
       - mkdir -p release-assets
       - rustup target add x86_64-pc-windows-msvc
       - curl -sL https://github.com/rust-cross/cargo-xwin/releases/latest/download/cargo-xwin-x86_64-unknown-linux-musl.tar.gz | tar xz -C $HOME/.cargo/bin
-      - cd application/src-tauri && CI=true npx @tauri-apps/cli build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis && cd ../..
+      - ( cd application/src-tauri && CI=true npx @tauri-apps/cli build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis )
       - find application/src-tauri/target -name '*setup*.exe' -exec cp {} release-assets/ \;
       - ls -l release-assets
 

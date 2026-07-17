@@ -41,8 +41,6 @@ async function apply (
   view: { append(v: unknown): Promise<void>; length: number; get(i: number): Promise<unknown> },
   host: { addWriter(key: Buffer, opts?: { indexer?: boolean }): Promise<void> }
 ) {
-  // Admin state - lazily loaded from the pre-batch view on first privileged op.
-  // null = not yet loaded; empty set = loaded, no admins established yet (initial setup).
   let admins: Set<string> | null = null
   let owner: string | null = null
 
@@ -119,7 +117,9 @@ export class Room extends EventEmitter {
   base: AutobaseType | null
   _messageKey: Buffer | null
   _viewLen: number
-  _pollInterval: ReturnType<typeof setInterval> | null
+  _onViewUpdate: (() => void) | null
+  _draining: boolean
+  _drainPending: boolean
   _watchers: Set<(msg: RoomMessage, seq: number) => void>
 
   constructor (store: CorestoreType, opts: RoomConstructorOpts = {}) {
@@ -132,7 +132,9 @@ export class Room extends EventEmitter {
     this.base = null
     this._messageKey = null
     this._viewLen = 0
-    this._pollInterval = null
+    this._onViewUpdate = null
+    this._draining = false
+    this._drainPending = false
     this._watchers = new Set()
   }
 
@@ -155,6 +157,14 @@ export class Room extends EventEmitter {
     this._messageKey = deriveMessageKey(base.key)
 
     this._viewLen = base.view ? base.view.length : 0
+
+    const viewCore = (base.view as unknown as {
+      core?: { download?: (range: { start: number; end: number }) => unknown }
+      download?: (range: { start: number; end: number }) => unknown
+    })
+    try {
+      (viewCore.core?.download ?? viewCore.download)?.call(viewCore.core ?? viewCore, { start: 0, end: -1 })
+    } catch {}
 
     // If we created the room, add ourselves as the first writer+indexer
     // (creator is the bootstrap).
@@ -235,50 +245,66 @@ export class Room extends EventEmitter {
 
     return () => {
       this._watchers.delete(cb)
-      if (this._watchers.size === 0 && this._pollInterval) {
-        clearInterval(this._pollInterval)
-        this._pollInterval = null
-      }
+      if (this._watchers.size === 0) this._stopWatchPump()
     }
   }
 
   _ensureWatchPump () {
-    if (this._pollInterval) return
+    if (this._onViewUpdate) return
 
-    const poll = async () => {
-      try {
-        await this.base!.update()
-      } catch {
-        return
-      }
+    this._onViewUpdate = () => { void this._drainNewEntries() }
+    this.base!.on('update', this._onViewUpdate)
 
-      if (!this.base?.view) return
-      const len = this.base.view.length
-      if (len <= this._viewLen) return
+    // Catch up on anything appended before the listener attached.
+    this.base!.update().catch(() => {}).then(() => this._drainNewEntries())
+  }
 
-      const start = this._viewLen
-      this._viewLen = len
+  _stopWatchPump () {
+    if (this._onViewUpdate && this.base) this.base.off('update', this._onViewUpdate)
+    this._onViewUpdate = null
+  }
 
-      for (let seq = start; seq < len; seq++) {
-        let decoded = null
-        try {
-          const msg = await this.base.view.get(seq)
-          decoded = decodeMessage(msg, this._messageKey)
-        } catch {
-          decoded = null
-        }
-        if (!decoded) continue
-
-        for (const watcher of this._watchers) {
-          try {
-            watcher(decoded, seq)
-          } catch {}
-        }
-      }
+  /**
+   * Decode and deliver view entries beyond `_viewLen` to all watchers.
+   * Re-entrancy safe: a drain is async and an Autobase 'update' can fire
+   * mid-drain — the pending flag folds those into one follow-up pass.
+   */
+  async _drainNewEntries () {
+    if (this._draining) {
+      this._drainPending = true
+      return
     }
+    this._draining = true
+    try {
+      do {
+        this._drainPending = false
+        const view = this.base?.view
+        if (!view) break
+        const len = view.length
+        if (len <= this._viewLen) continue
 
-    this._pollInterval = setInterval(poll, 500)
-    poll()
+        const start = this._viewLen
+        this._viewLen = len
+
+        for (let seq = start; seq < len; seq++) {
+          let decoded = null
+          try {
+            decoded = decodeMessage(await view.get(seq), this._messageKey)
+          } catch {
+            decoded = null
+          }
+          if (!decoded) continue
+
+          for (const watcher of this._watchers) {
+            try {
+              watcher(decoded, seq)
+            } catch {}
+          }
+        }
+      } while (this._drainPending)
+    } finally {
+      this._draining = false
+    }
   }
 
   // ─── Writer management ───
@@ -302,7 +328,7 @@ export class Room extends EventEmitter {
   // ─── Cleanup ───
 
   async close () {
-    if (this._pollInterval) clearInterval(this._pollInterval)
+    this._stopWatchPump()
     this._watchers.clear()
     if (this.base) await this.base.close()
     this.emit('close')

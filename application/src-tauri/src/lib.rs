@@ -2,10 +2,8 @@ use std::process::{Child, Command};
 use std::sync::Mutex;
 use tauri::{
     menu::{MenuBuilder, MenuItemBuilder},
-    tray::TrayIconBuilder,
     Manager, RunEvent, WindowEvent,
 };
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 /// Apply platform-specific workarounds before Tauri starts.
 fn apply_platform_workarounds() {
@@ -18,6 +16,32 @@ fn apply_platform_workarounds() {
             std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
         }
     }
+}
+
+/// Tell the user (once ever, tracked by a marker file in the app data dir)
+/// that closing the window left Quibble running in the system tray.
+fn notify_minimized_to_tray_once(app_handle: &tauri::AppHandle) {
+    use tauri_plugin_notification::NotificationExt;
+
+    let Ok(dir) = app_handle.path().app_data_dir() else {
+        return;
+    };
+    let marker = dir.join(".tray-notice-shown");
+    if marker.exists() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(&marker, b"1");
+
+    let _ = app_handle
+        .notification()
+        .builder()
+        .title("Quibble is still running")
+        .body(
+            "Quibble keeps listening for peers from the system tray. \
+             Right-click the tray icon to reopen or quit.",
+        )
+        .show();
 }
 
 /// Holds the spawned Node.js server process so we can kill it on exit.
@@ -84,6 +108,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             // Determine project root (one level up from application/)
             let project_root = {
@@ -153,17 +178,13 @@ pub fn run() {
                 .item(&quit_item)
                 .build()?;
 
-            let tray_icon = app
-                .default_window_icon()
-                .cloned()
-                .expect("default window icon must be set in tauri.conf.json");
-
-            let _tray = TrayIconBuilder::new()
-                .menu(&menu)
-                .show_menu_on_left_click(true)
-                .tooltip("Quibble – P2P Chat")
-                .icon(tray_icon)
-                .on_menu_event(|app_handle, event| match event.id().as_ref() {
+            // The tray icon itself ("main-tray", icons/tray_icon.png) is created
+            // from tauri.conf.json; here we only attach its menu and handlers.
+            let tray = app
+                .tray_by_id("main-tray")
+                .expect("tray 'main-tray' must be defined in tauri.conf.json");
+            tray.set_menu(Some(menu))?;
+            tray.on_menu_event(|app_handle, event| match event.id().as_ref() {
                     "open" => {
                         if let Some(window) = app_handle.get_webview_window("main") {
                             let _ = window.show();
@@ -176,58 +197,38 @@ pub fn run() {
                         app_handle.exit(0);
                     }
                     _ => {}
-                })
-                .on_tray_icon_event(|tray, event| {
-                    if let tauri::tray::TrayIconEvent::DoubleClick { .. } = event {
-                        let app_handle = tray.app_handle();
-                        if let Some(window) = app_handle.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                        }
+                });
+            tray.on_tray_icon_event(|tray, event| {
+                if let tauri::tray::TrayIconEvent::DoubleClick { .. } = event {
+                    let app_handle = tray.app_handle();
+                    if let Some(window) = app_handle.get_webview_window("main") {
+                        let _ = window.show();
+                        let _ = window.set_focus();
                     }
-                })
-                .build(app)?;
+                }
+            });
 
             Ok(())
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                // Prevent the default close behavior
+                // Closing the window minimizes to the tray instead of quitting;
+                // the server keeps listening for peers. Quit via the tray menu.
                 api.prevent_close();
-
-                let app_handle = window.app_handle().clone();
-                let window_clone = window.clone();
-
-                // Ask the user: minimize to tray or quit completely?
-                app_handle
-                    .dialog()
-                    .message(
-                        "Would you like to minimize Quibble to the system tray \
-                         (keeps listening for peers in the background) \
-                         or quit completely?",
-                    )
-                    .title("Close Quibble")
-                    .kind(MessageDialogKind::Info)
-                    .buttons(MessageDialogButtons::OkCancelCustom(
-                        "Minimize to Tray".to_string(),
-                        "Quit".to_string(),
-                    ))
-                    .show(move |minimize_to_tray| {
-                        if minimize_to_tray {
-                            // Hide the window (minimize to tray)
-                            let _ = window_clone.hide();
-                        } else {
-                            // Quit completely
-                            let state = app_handle.state::<ServerProcess>();
-                            kill_server(state.inner());
-                            app_handle.exit(0);
-                        }
-                    });
+                let _ = window.hide();
+                notify_minimized_to_tray_once(window.app_handle());
             }
         })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app_handle, event| {
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Reopen { .. } = &event {
+                if let Some(window) = app_handle.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+            }
             if let RunEvent::ExitRequested { api, .. } = &event {
                 // Prevent exit when all windows are closed (keep tray alive)
                 api.prevent_exit();

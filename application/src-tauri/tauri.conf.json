@@ -26,10 +26,10 @@
     ],
     "trayIcon": {
       "id": "main-tray",
-      "iconPath": "icons/icon.png",
+      "iconPath": "icons/tray_icon.png",
       "iconAsTemplate": true,
       "tooltip": "Quibble – P2P Chat",
-      "menuOnLeftClick": false
+      "showMenuOnLeftClick": false
     },
     "security": {
       "csp": null
@@ -39,11 +39,8 @@
     "active": true,
     "targets": "all",
     "icon": [
-      "icons/32x32.png",
-      "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
+         "icons/icon.icns",
+         "icons/icon.ico"
     ],
     "category": "SocialNetworking",
     "shortDescription": "A Libre P2P Chat Application",

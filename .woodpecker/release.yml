@@ -57,7 +57,7 @@ steps:
       - pnpm run build:ts
       - mkdir -p release-assets
       - rustup target add x86_64-pc-windows-msvc
-      - curl -sL https://github.com/rust-cross/cargo-xwin/releases/latest/download/cargo-xwin-x86_64-unknown-linux-musl.tar.gz | tar xz -C $HOME/.cargo/bin
+      - curl -sfL https://github.com/rust-cross/cargo-xwin/releases/download/v0.23.0/cargo-xwin-v0.23.0.x86_64-unknown-linux-musl.tar.gz | tar xz -C $HOME/.cargo/bin
       - ( cd application/src-tauri && CI=true npx @tauri-apps/cli build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis )
       - find application/src-tauri/target -name '*setup*.exe' -exec cp {} release-assets/ \;
       - ls -l release-assets
@@ -75,9 +75,11 @@ steps:
       - |
         API="$CI_FORGE_URL/api/v1/repos/$CI_REPO"
         LATEST=$(curl -sf -H "Authorization: token $RELEASE_TOKEN" "$API/releases/latest" | jq -r '.tag_name // empty' || true)
+        # note: no shell ${...} expansions in here — Woodpecker substitutes them away before the shell runs
         case "$LATEST" in
           "$VERSION_MAJOR.$VERSION_MINOR".*)
-            NEXT="$VERSION_MAJOR.$VERSION_MINOR.$(( ${LATEST##*.} + 1 ))" ;;
+            PATCH=$(echo "$LATEST" | cut -d. -f3)
+            NEXT="$VERSION_MAJOR.$VERSION_MINOR.$(( PATCH + 1 ))" ;;
           *)
             # no releases yet, or the major.minor base changed: start fresh from the vars
             NEXT="$VERSION_MAJOR.$VERSION_MINOR.$VERSION_PATCH" ;;
@@ -95,6 +97,7 @@ steps:
             -H "Content-Type: application/json" \
             -d @- \
             "$API/releases" | jq -r '.id')
+        [ -n "$RELEASE_ID" ] && [ "$RELEASE_ID" != "null" ] || { echo "failed to create release $NEXT"; exit 1; }
         echo "Released $NEXT (id $RELEASE_ID)"
         # attach any binaries the build steps produced
         for f in release-assets/*; do

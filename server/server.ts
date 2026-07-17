@@ -352,12 +352,12 @@ quibble.on('friend-message', (msg: Record<string, unknown>) => {
   handleFriendMessageEvent(msg, { quibble, identity, friends, getDmRoomForFriend, persistRoom, updateDmPeerProfile, loadProfile, broadcast })
 })
 
-// WebRTC signaling — delivered directly over Protomux, never stored in Autobase
+// WebRTC signaling — delivered directly over Protomux, never stored in Autobase.
 quibble.on('call-signal', (payload: Record<string, unknown>) => {
   broadcast({
-    type: 'message',
+    type: 'call-signal',
     roomKey: payload.roomKey,
-    msg: { type: 'system', action: 'call-signal', data: payload }
+    payload
   })
 })
 

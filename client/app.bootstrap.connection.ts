@@ -244,6 +244,7 @@ interface ServerEnvelope {
   messages?: ClientMessage[]
   nextBeforeSeq?: number | null
   msg?: ClientMessage
+  payload?: Record<string, unknown>
   dataBase64?: string
   mimeType?: string
   fileName?: string
@@ -578,6 +579,12 @@ function handleServerMessage (msg: ServerEnvelope) {
       break
     }
 
+    case 'call-signal': {
+      if (!msg.roomKey || !msg.payload) break
+      onIncomingCallSignal(msg.payload as unknown as ClientMessage, String(msg.roomKey))
+      break
+    }
+
     case 'message': {
       if (!msg.roomKey || !msg.msg) break
       if (!state.messagesByRoom.has(msg.roomKey)) state.messagesByRoom.set(msg.roomKey, [])
@@ -646,7 +653,6 @@ function handleServerMessage (msg: ServerEnvelope) {
 
         if (action === 'call-start') onIncomingCallStart(msg.msg, String(msg.roomKey))
         if (action === 'call-join') onIncomingCallJoin(msg.msg, String(msg.roomKey))
-        if (action === 'call-signal') onIncomingCallSignal(msg.msg, String(msg.roomKey))
         if (action === 'call-end') onIncomingCallEnd(msg.msg, String(msg.roomKey))
         if (action === 'call-leave') {
           if (typeof onIncomingCallLeave === 'function') {

@@ -530,7 +530,6 @@ async function joinCall (callId: string, mode: string, channelId: string, option
 async function onIncomingCallStart (msg: ClientMessage, roomKey: string): Promise<void> {
   if (!callMatchesCurrentView(msg?.data, roomKey)) return
   if (msg.sender === state.identity?.publicKey) return
-  if (state.activeCall) return
 
   const data = (msg.data || {}) as Record<string, unknown>
   const callId = String(data.callId || '')
@@ -544,12 +543,27 @@ async function onIncomingCallStart (msg: ClientMessage, roomKey: string): Promis
   }
   if (!callId) return
 
+  if (state.activeCall) {
+    const GLARE_WINDOW_MS = 30_000
+    const isGlare = state.activeCall.roomKey === roomKey &&
+      String(state.activeCall.channelId || 'general') === channelId &&
+      String(state.activeCall.scope || 'text') === scope.scope &&
+      state.activeCall.id !== callId &&
+      Math.abs(Date.now() - Number(msg.timestamp || 0)) < GLARE_WINDOW_MS
+    const remoteKey = String(msg.sender || '')
+    const myKey = String(state.identity?.publicKey || '')
+    if (!isGlare || !remoteKey || !myKey || remoteKey > myKey) return
+
+    await endCall(true)
+    joinCall(callId, mode, channelId, { scope: scope.scope, peerId: starterPeerId })
+    return
+  }
+
   const isDm = state.rooms.get(roomKey)?.type === 'dm'
   if (!isDm && scope.scope === 'text') {
     return
   }
 
-  // Voice channels follow Discord: no ringing, no prompt. Activity shows in
   // the channel list and the user clicks Join when they want to connect.
   if (scope.scope === 'voice') {
     if (typeof renderChannelLists === 'function') renderChannelLists()
@@ -693,7 +707,6 @@ async function endCall (notifyRemote: boolean): Promise<void> {
   if (typeof renderChannelLists === 'function') renderChannelLists()
 }
 
-/* ─── Compat stubs (referenced by other scripts) ───────────────────── */
 
 /** Return the ICE server list from the current RTC config. */
 function getRtcIceServers () {

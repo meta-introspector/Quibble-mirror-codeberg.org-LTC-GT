@@ -439,7 +439,7 @@ function getSenderAvatarMarkup (msg: ClientMessage) {
  * Returns null for action types that should not appear in the message list.
  */
 function createSystemMessageEl (msg: ClientMessage) {
-  if (msg.action === 'call-signal' || msg.action === 'call-start' || msg.action === 'call-join' || msg.action === 'call-end') return null
+  if (msg.action === 'call-start' || msg.action === 'call-join' || msg.action === 'call-end') return null
   if (msg.action === 'message-edit') return null
   if (msg.action === 'presence-set') return null
   if (msg.action === 'friend-request' || msg.action === 'friend-accept') return null

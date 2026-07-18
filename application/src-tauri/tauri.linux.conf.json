@@ -1,0 +1,11 @@
+{
+  "app": {
+    "trayIcon": {
+      "id": "main-tray",
+      "iconPath": "icons/tray_icon_linux.png",
+      "iconAsTemplate": false,
+      "tooltip": "Quibble – P2P Chat",
+      "showMenuOnLeftClick": true
+    }
+  }
+}

@@ -198,15 +198,6 @@ pub fn run() {
                     }
                     _ => {}
                 });
-            tray.on_tray_icon_event(|tray, event| {
-                if let tauri::tray::TrayIconEvent::DoubleClick { .. } = event {
-                    let app_handle = tray.app_handle();
-                    if let Some(window) = app_handle.get_webview_window("main") {
-                        let _ = window.show();
-                        let _ = window.set_focus();
-                    }
-                }
-            });
 
             Ok(())
         })
